@@ -2,6 +2,13 @@
 
 Stand: 5. November 2026
 
+## Sprintstand vom 15. Dezember 2026
+
+- Die Klassenstatistik ist lokal auf die eigene Klasse beschränkt. Schüler ohne Klasse erhalten eine leere Liste. Bei gemischten Partien sehen Schüler nur Mitspielernamen aus ihrer Klasse. Aktive Lehrkräfte und Admins haben klassenübergreifenden Zugriff. Der Live-Rollout vom 5. November dokumentiert die frühere Regel.
+- David hat bestätigt, dass ein separater Ollama-Dienst auf LeoCloud grundsätzlich möglich ist. Der Backend-Dienst hat aktuell ein Speicherlimit von 512 MiB. David hat im Projekt-Namespace Berechtigungen zum Erstellen von Deployments und Services. Daraus folgen keine bestätigte Hardwarezuteilung und kein laufender Ollama-Dienst.
+- Fabian verantwortet Modellwahl und lokalen PDF-Test. Für die Dimensionierung des separaten Dienstes werden Modellvariante, Speicherbedarf und gemessene Generierungszeit benötigt. David übernimmt die Anbindung und den Betrieb. Der Dienst soll intern über einen Kubernetes-Service erreichbar sein.
+- Davids persönliches Inhaltsverzeichnis liegt unter [docs/da-inhaltsverzeichnis-david.md](docs/da-inhaltsverzeichnis-david.md).
+
 ## Klassenstatistik für Schüler: live am 5. November, 11:05 Uhr
 
 - David bestätigt ausdrücklich, dass Schüler **alle Klassen wie Lehrkräfte** lesen dürfen. Auf Basis `c187223` sind der Statistik-Leseendpunkt, die authentifizierte Route und der Navigationslink entsprechend geöffnet. Filter, Summen, Schülerverläufe und DTO-Inhalte bleiben unverändert; keine Migration.

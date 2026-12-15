@@ -2,7 +2,7 @@
   <nav><a routerLink="/home">← Startseite</a><a routerLink="/games">Alle Spiele</a></nav>
   <span class="eyebrow">Spielübersicht</span>
   <h1>Klassenstatistik</h1>
-  <p>Alle Schülerpunkte und Klassensummen aus abgeschlossenen Solo- und Multiplayer-Spielen.</p>
+  <p>Schülerpunkte und Klassensummen aus abgeschlossenen Solo- und Multiplayer-Spielen.</p>
   <p class="hint">
     Demos und abgebrochene Spiele zählen nicht. Die Klassensumme ist die Summe der Schülerpunkte.
     Bei Teamspielen erhält jedes Mitglied den Teamwert.
@@ -11,15 +11,17 @@
     <p class="error" role="alert">{{ error() }}</p>
   }
   <div class="filters">
-    <label
-      >Klasse
-      <select [ngModel]="schoolClass()" (ngModelChange)="selectClass($event)">
-        <option value="">Alle Klassen</option>
-        @for (name of classes(); track name) {
-          <option [value]="name">{{ name }}</option>
-        }
-      </select>
-    </label>
+    @if (canAssignClasses()) {
+      <label
+        >Klasse
+        <select [ngModel]="schoolClass()" (ngModelChange)="selectClass($event)">
+          <option value="">Alle Klassen</option>
+          @for (name of classes(); track name) {
+            <option [value]="name">{{ name }}</option>
+          }
+        </select>
+      </label>
+    }
     <label
       >Ab Datum<input type="date" [ngModel]="since()" (ngModelChange)="since.set($event)"
     /></label>
@@ -46,7 +48,7 @@
   } @else if (!error()) {
     <section class="overview" aria-label="Zusammenfassung der Auswahl">
       <div>
-        <span>{{ schoolClass() || 'Alle Klassen' }}</span
+        <span>{{ schoolClass() || (canAssignClasses() ? 'Alle Klassen' : 'Eigene Klasse') }}</span
         ><strong>{{ totalPoints() | number: '1.0-0' }}</strong
         ><span>Punkte gesamt</span>
       </div>

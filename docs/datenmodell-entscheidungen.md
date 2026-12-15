@@ -103,3 +103,8 @@ Der Cloud-Rollout bleibt ausdrücklich ausgeschlossen.
 ## Ergänzung vom 5. November 2026: Lesende Klassenstatistik für Schüler
 
 David bestätigt ausdrücklich: Schüler dürfen **alle Klassen wie Lehrkräfte** in der Klassenstatistik sehen. Die Freigabe gilt für aktive angemeldete Konten und umfasst die bestehende lesende Auswertung mit Schülern, Punkten, Spielhäufigkeiten und Mitspielern. Sie ersetzt den bisherigen Ausschluss von Schülern aus dieser Ansicht. Änderungen an Klassenzuordnungen und sonstige Verwaltungsrechte bleiben Lehrkräften und Admins vorbehalten; konkrete Begriffe und Antworten werden weiterhin nicht in der Statistik angezeigt.
+
+
+## Sprintentscheidung vom 15. Dezember 2026 zur Klassenstatistik
+
+Auf Basis des Protokolls von Frau Prof. Ivcevic und des beauftragten Sprintumfangs sehen Schüler nur die Statistik ihrer aktuell gespeicherten Klasse. Bei gemeinsamen Partien sind für Schüler nur Mitspielernamen aus dieser Klasse sichtbar. Schüler ohne Klassenzuordnung erhalten eine leere Liste. Aktive Lehrkräfte und Admins sehen weiterhin alle Klassen. Diese Entscheidung ersetzt die klassenübergreifende Schülerfreigabe vom 5. November.

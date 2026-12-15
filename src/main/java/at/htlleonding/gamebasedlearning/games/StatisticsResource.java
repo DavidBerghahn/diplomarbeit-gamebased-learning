@@ -38,9 +38,17 @@ public class StatisticsResource {
     public List<Student> statistics(@Context HttpHeaders headers) {
         AppUser viewer = users.getOrCreateFromIdentity(auth.currentUser(headers));
         if (!viewer.active) throw new ForbiddenException();
-        // The project's admin accounts are students too; their permissions must not hide their results.
-        List<AppUser> students = em.createQuery("select u from AppUser u where u.role in :roles order by u.schoolClass, u.displayName", AppUser.class)
-                .setParameter("roles", List.of(UserRole.STUDENT, UserRole.ADMIN)).getResultList();
+        boolean allClasses = viewer.role == UserRole.TEACHER || viewer.role == UserRole.ADMIN;
+        String viewerClass = allClasses ? null : SchoolClass.normalize(viewer.schoolClass);
+        if (!allClasses && viewerClass == null) return List.of();
+
+        // Admin accounts can also have student results.
+        var studentsQuery = em.createQuery("select u from AppUser u where u.role in :roles"
+                + (allClasses ? "" : " and upper(trim(u.schoolClass)) = :schoolClass")
+                + " order by u.schoolClass, u.displayName", AppUser.class)
+                .setParameter("roles", List.of(UserRole.STUDENT, UserRole.ADMIN));
+        if (!allClasses) studentsQuery.setParameter("schoolClass", viewerClass);
+        List<AppUser> students = studentsQuery.getResultList();
         return students.stream().map(student -> {
             List<Object[]> rows = em.createNativeQuery("select s.id, s.game_id, v.title, v.game_type, s.mode, s.finished_at, p.score "
                     + "from session_participants p join game_sessions s on s.id=p.session_id "
@@ -49,9 +57,12 @@ public class StatisticsResource {
             String schoolClass = SchoolClass.normalize(student.schoolClass);
             return new Student(student.id.toString(), student.displayName, schoolClass == null ? "Ohne Klasse" : schoolClass,
                     rows.stream().map(row -> {
-                        List<String> players = em.createNativeQuery("select u.display_name from session_participants p "
-                                + "join app_user u on u.id=p.user_id where p.session_id=?1 order by u.display_name", String.class)
-                                .setParameter(1, row[0]).getResultList();
+                        var playersQuery = em.createNativeQuery("select u.display_name from session_participants p "
+                                + "join app_user u on u.id=p.user_id where p.session_id=?1"
+                                + (allClasses ? "" : " and upper(trim(u.school_class))=?2")
+                                + " order by u.display_name", String.class).setParameter(1, row[0]);
+                        if (!allClasses) playersQuery.setParameter(2, viewerClass);
+                        List<String> players = playersQuery.getResultList();
                         return new Play(row[0].toString(), (String)row[1], (String)row[2], (String)row[3],
                                 (String)row[4], row[5].toString(), ((Number)row[6]).intValue(), players);
                     }).toList());

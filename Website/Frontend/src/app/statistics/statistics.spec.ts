@@ -138,27 +138,24 @@ describe('Klassenstatistik', () => {
     expect(fixture.nativeElement.querySelector('.class-section')).toBeNull();
   });
 
-  it('lets students read and filter every class without offering class assignment', async () => {
+  it('shows only the class returned for a student and hides class controls', async () => {
     auth.loadProfile.mockResolvedValue(profile('STUDENT'));
+    api.request.mockResolvedValue(students().filter((student) => student.schoolClass === '5BHITM'));
     const studentFixture = TestBed.createComponent(Statistics);
     studentFixture.detectChanges();
     await studentFixture.whenStable();
     studentFixture.detectChanges();
     const studentView = studentFixture.nativeElement as HTMLElement;
     const studentComponent = studentFixture.componentInstance;
-    expect(studentView.querySelectorAll('.class-section')).toHaveLength(3);
-    expect(studentComponent.totalPoints()).toBe(30);
-    expect(studentView.textContent).not.toContain('Klassen zuordnen');
-    expect(studentView.textContent).not.toContain('Zuordnen');
-    expect(studentView.querySelector('.assignment')).toBeNull();
-    studentComponent.selectClass('4AHITM');
-    studentFixture.detectChanges();
-    expect(studentComponent.totalPoints()).toBe(3);
     expect(studentView.querySelectorAll('.class-section')).toHaveLength(1);
-    const emil = studentComponent.students().find((s) => s.id === 'emil')!;
-    studentComponent.classInputs[emil.id] = '5BHITM';
+    expect(studentComponent.totalPoints()).toBe(25);
+    expect(studentView.querySelector('.overview')?.textContent).toContain('Eigene Klasse');
+    expect(studentView.querySelector('select')).toBeNull();
+    expect(studentView.querySelector('.assignment')).toBeNull();
+    const anna = studentComponent.students()[0];
+    studentComponent.classInputs[anna.id] = '4AHITM';
     const requestCount = api.request.mock.calls.length;
-    await studentComponent.assignClass(emil);
+    await studentComponent.assignClass(anna);
     expect(api.request).toHaveBeenCalledTimes(requestCount);
   });
 

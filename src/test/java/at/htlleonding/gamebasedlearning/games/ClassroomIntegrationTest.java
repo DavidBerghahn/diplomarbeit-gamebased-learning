@@ -131,7 +131,7 @@ class ClassroomIntegrationTest {
         }
     }
 
-    @Test void activeStudentsAndTeachersSeeAllClassesWithoutAnswerContent() {
+    @Test void activeStudentsSeeOnlyTheirClassWhileTeachersSeeAllClasses() {
         io.restassured.RestAssured.given().get("/api/statistics").then().statusCode(401);
         AppUser student=user(UserRole.STUDENT), teacher=user(UserRole.TEACHER), other=user(UserRole.STUDENT);
         QuarkusTransaction.requiringNew().run(()->em.find(AppUser.class,other.id).schoolClass="4OTHER");
@@ -150,9 +150,14 @@ class ClassroomIntegrationTest {
         assertFalse(json.contains("Aussage"));assertFalse(json.contains("answerData"));
         resource.auth=auth(student);
         var studentView=resource.statistics(null);
-        assertEquals(data.stream().map(StatisticsResource.Student::id).toList(),
-                studentView.stream().map(StatisticsResource.Student::id).toList());
-        assertTrue(studentView.stream().anyMatch(s->s.id().equals(other.id.toString()) && s.schoolClass().equals("4OTHER")));
+        assertFalse(studentView.isEmpty());
+        assertTrue(studentView.stream().allMatch(s -> s.schoolClass().equals("5TEST")));
+        assertFalse(studentView.stream().anyMatch(s -> s.id().equals(other.id.toString())));
+        resource.auth=auth(users.getById(other.id));
+        var otherView=resource.statistics(null);
+        assertFalse(otherView.isEmpty());
+        assertTrue(otherView.stream().allMatch(s -> s.schoolClass().equals("4OTHER")));
+        resource.auth=auth(student);
         assertEquals(46,studentView.stream().filter(s->s.id().equals(student.id.toString())).findFirst().orElseThrow().plays().getFirst().score());
         QuarkusTransaction.requiringNew().run(()->em.find(AppUser.class,student.id).active=false);
         assertThrows(jakarta.ws.rs.ForbiddenException.class,()->resource.statistics(null));
@@ -162,6 +167,39 @@ class ClassroomIntegrationTest {
             }
         };
         assertThrows(jakarta.ws.rs.NotAuthorizedException.class,()->resource.statistics(null));
+    }
+
+    @Test void statisticsHideOtherClassesInMixedGamesAndRequireStudentClass() {
+        AppUser teacher = user(UserRole.TEACHER);
+        AppUser student = user(UserRole.STUDENT);
+        AppUser other = user(UserRole.STUDENT);
+        AppUser unassigned = user(UserRole.STUDENT);
+        users.assignSchoolClass(other.id, "4OTHER");
+        QuarkusTransaction.requiringNew().run(() -> em.find(AppUser.class, unassigned.id).schoolClass = null);
+        Game game = game("JustOne", teacher);
+        Instant now = Instant.now();
+        var round = new CompletedRoundStore.Round(UUID.randomUUID(), CompletedRoundStore.State.COMPLETED,
+                game.id, game.currentVersionId, teacher.id, "MULTIPLAYER", now.minusSeconds(10), now,
+                List.of(new CompletedRoundStore.Team("Team 1", 1, 1)),
+                List.of(
+                        new CompletedRoundStore.Participant(student.id, "Team 1", 1, 1, now.minusSeconds(5), List.of()),
+                        new CompletedRoundStore.Participant(other.id, "Team 1", 1, 1, now.minusSeconds(5), List.of()),
+                        new CompletedRoundStore.Participant(unassigned.id, "Team 1", 1, 1, now.minusSeconds(5), List.of())));
+        store.saveJustOne(round, List.of(new CompletedRoundStore.Attempt(UUID.randomUUID(), "Team 1", true, false)));
+        StatisticsResource resource = new StatisticsResource();
+        resource.users = users;
+        resource.em = em;
+        resource.auth = auth(student);
+        var result = resource.statistics(null).stream().filter(s -> s.id().equals(student.id.toString()))
+                .findFirst().orElseThrow().plays().getFirst();
+        assertEquals(List.of(student.displayName), result.players());
+        resource.auth = auth(users.getById(unassigned.id));
+        assertTrue(resource.statistics(null).isEmpty());
+        resource.auth = auth(teacher);
+        result = resource.statistics(null).stream().filter(s -> s.id().equals(student.id.toString()))
+                .findFirst().orElseThrow().plays().getFirst();
+        assertEquals(Set.of(student.displayName, other.displayName, unassigned.displayName),
+                Set.copyOf(result.players()));
     }
 
     private at.htlleonding.gamebasedlearning.auth.AuthProvider auth(AppUser user) {
