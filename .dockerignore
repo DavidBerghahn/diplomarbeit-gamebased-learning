@@ -1,4 +1,7 @@
 .git
+.local-data
+tools/ollama-smart10/.venv
+tools/ollama-smart10/__pycache__
 .github
 k8s
 docs

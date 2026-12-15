@@ -1,10 +1,29 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
 import { ApiService } from '../api.service';
 import { Game, Question, Smart10Mode } from '../model/game.model';
 import { parseGameCsv, csvTemplate } from '../game-csv';
+
+export interface AiProposal {
+  proposal: {
+    title: string;
+    question: string;
+    cards: {
+      position: number;
+      statement: string;
+      answer: boolean;
+      explanation: string;
+      source: { page: number; quote: string };
+    }[];
+  };
+  filename: string;
+  sha256: string;
+  model: string;
+  seconds: number;
+  warnings: string[];
+}
 
 @Component({
   selector: 'app-create-game',
@@ -15,6 +34,7 @@ import { parseGameCsv, csvTemplate } from '../game-csv';
 export class CreateGame implements OnInit {
   private readonly games = inject(GameRestService);
   private readonly api = inject(ApiService);
+  private readonly router = inject(Router);
   selectedGameType: 'smart10' | 'just-one' = 'smart10';
   smart10Mode: Smart10Mode = 'TRUE_FALSE';
   creationMode: 'new-questions' | 'reuse-game' | 'reuse-questions' = 'new-questions';
@@ -33,6 +53,102 @@ export class CreateGame implements OnInit {
   csvMessage = '';
   library: Question[] = [];
   selectedQuestions = new Set<number>();
+  aiFile: File | null = null;
+  aiPages = '1-2';
+  readonly aiBusy = signal(false);
+  readonly aiError = signal('');
+  readonly aiResult = signal<AiProposal | null>(null);
+  aiReviewed = false;
+  readonly aiImported = signal(false);
+  chooseAiPdf(event: Event): void {
+    if (this.aiBusy()) return;
+    this.aiFile = (event.target as HTMLInputElement).files?.[0] ?? null;
+    this.aiResult.set(null);
+    this.aiReviewed = false;
+    this.aiImported.set(false);
+    this.aiError.set('');
+    if (
+      this.aiFile &&
+      (!this.aiFile.name.toLowerCase().endsWith('.pdf') || this.aiFile.size > 5 * 1024 * 1024)
+    ) {
+      this.aiFile = null;
+      this.aiError.set('Bitte eine PDF-Datei mit höchstens 5 MiB auswählen.');
+    }
+  }
+  async generateAi(): Promise<void> {
+    if (this.aiBusy() || this.justOne || this.smart10Mode !== 'TRUE_FALSE') return;
+    this.aiError.set('');
+    if (!this.aiFile || !this.aiPages.trim()) {
+      this.aiError.set('Bitte ein PDF und die Seiten auswählen.');
+      return;
+    }
+    this.aiBusy.set(true);
+    this.aiResult.set(null);
+    this.aiReviewed = false;
+    this.aiImported.set(false);
+    try {
+      const pdfBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result).split(',')[1]);
+        reader.onerror = () => reject(new Error('PDF konnte nicht gelesen werden.'));
+        reader.readAsDataURL(this.aiFile!);
+      });
+      this.aiResult.set(
+        await this.api.request<AiProposal>('/api/ai/smart10', {
+          filename: this.aiFile.name,
+          pdfBase64,
+          pages: this.aiPages.trim(),
+        }),
+      );
+    } catch (error) {
+      this.aiError.set(error instanceof Error ? error.message : 'KI-Generierung fehlgeschlagen.');
+    } finally {
+      this.aiBusy.set(false);
+    }
+  }
+  importAi(): void {
+    const result = this.aiResult();
+    if (
+      !result ||
+      !this.aiReviewed ||
+      this.aiImported() ||
+      this.aiBusy() ||
+      this.justOne ||
+      this.smart10Mode !== 'TRUE_FALSE' ||
+      this.creationMode !== 'new-questions'
+    )
+      return;
+    const proposal = result.proposal;
+    this.questions = this.questions.filter(
+      (q) => q.frage.trim() || q.karten?.some((c) => c.text.trim()),
+    );
+    this.questions.push({
+      typ: 'TRUE_FALSE',
+      modus: 'TRUE_FALSE',
+      frage: proposal.question,
+      antwortmoeglichkeiten: [],
+      karten: proposal.cards.map((c) => ({
+        position: c.position,
+        text: c.statement,
+        loesung: c.answer,
+      })),
+    });
+    if (!this.gameName.trim()) this.gameName = proposal.title;
+    this.aiImported.set(true);
+    this.submitted = false;
+    this.saved = null;
+  }
+  downloadAi(): void {
+    if (!this.aiResult()) return;
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(this.aiResult(), null, 2)], { type: 'application/json' }),
+    );
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'smart10-ki-vorschlag.json';
+    link.click();
+    URL.revokeObjectURL(url);
+  }
   async ngOnInit(): Promise<void> {
     this.newQuestion();
     try {
@@ -168,6 +284,7 @@ export class CreateGame implements OnInit {
         });
       }
       this.submitted = true;
+      await this.router.navigate(['/myGames'], { info: { gameCreated: true } });
     } catch (error) {
       this.saveError = error instanceof Error ? error.message : 'Speichern fehlgeschlagen';
     } finally {

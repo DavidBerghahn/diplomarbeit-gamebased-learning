@@ -14,11 +14,24 @@ persistierende Spielabläufe bis zur ausdrücklichen Freischaltung deaktiviert.
 
 ## Lokaler Ollama-Prototyp
 
-Fabians eigenständiger Ablauf **PDF → ausgewählte Seiten → Ollama → Smart10-JSON**
-liegt unter [tools/ollama-smart10](tools/ollama-smart10/README.md).
-Enthalten sind ein eigenes Text-PDF, lokale Startskripte, Quellenvalidierung,
-Messdaten und eine manuelle Prüfliste. Die spätere Backend-/Editor-Anbindung und
-Fortschritt/Belohnungen bleiben getrennte Schritte.
+Der Ablauf **PDF → ausgewählte Seiten → Ollama → Smart10-Vorschau** ist unter
+`http://localhost:4200/createGame` in die Spielerstellung integriert. Nach Anmeldung
+als Lehrkraft/Admin Smart10 und „Wahr oder falsch“ auswählen. Unter „Fragen aus PDF
+mit KI erstellen“ eine Text-PDF bis 5 MiB und maximal sechs physische Seiten wählen.
+Vorschau und Quellen prüfen, die Bestätigung setzen und in den Editor übernehmen.
+Erst „Spiel speichern“ legt ein Spiel an. Quellen sind zusätzlich als JSON downloadbar;
+das bestehende Spielschema speichert diese Quellen noch nicht.
+
+Backend, Frontend und der lokale Ollama-Dienst müssen laufen. Die Dev-Konfiguration
+nutzt `http://127.0.0.1:11434` mit `qwen3.5:4b-q4_K_M`. Für einen späteren Serverbetrieb
+sind `OLLAMA_ENABLED=true`, `OLLAMA_URL` und gegebenenfalls `OLLAMA_MODEL` zu setzen.
+In Prod ist die KI-Anbindung standardmäßig deaktiviert. Uploads werden nur im
+Arbeitsspeicher verarbeitet und nicht dauerhaft gespeichert. Die Antwort kann
+mehrere Minuten benötigen; Fortschrittsverwaltung und Belohnungen bleiben später.
+
+Der ursprüngliche eigenständige CLI-Prototyp, Startskripte und Messdaten bleiben unter
+[tools/ollama-smart10](tools/ollama-smart10/README.md) erhalten. Das Backend nutzt
+PDFBox und die Ollama-HTTP-API direkt und benötigt dafür kein Python.
 
 ## Für Teammitglieder mit Codex
 

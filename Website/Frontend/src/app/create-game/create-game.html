@@ -84,6 +84,105 @@
         }
       </section>
       @if (creationMode === 'new-questions') {
+        @if (!justOne && smart10Mode === 'TRUE_FALSE') {
+          <section class="panel ai-panel" aria-labelledby="ai-title">
+            <h2 id="ai-title">Fragen aus PDF mit KI erstellen</h2>
+            <p>
+              Lade dein Unterrichts-PDF hoch und wähle die Seiten. Die KI schlägt eine zentrale
+              Frage mit zwölf Wahr/Falsch-Karten vor.
+            </p>
+            <div class="form-grid">
+              <label class="field"
+                >PDF-Datei (max. 5 MiB)
+                <input
+                  type="file"
+                  accept=".pdf,application/pdf"
+                  [disabled]="aiBusy()"
+                  (change)="chooseAiPdf($event)"
+                />
+              </label>
+              <label class="field"
+                >PDF-Seiten
+                <input
+                  name="aiPages"
+                  [(ngModel)]="aiPages"
+                  [disabled]="aiBusy()"
+                  placeholder="1-2 oder 1,3"
+                />
+              </label>
+            </div>
+            <p>
+              Physische PDF-Seiten ab 1, höchstens sechs Seiten. Der Text muss auswählbar sein.
+              Gesendet werden nur die ausgewählten Texte an den konfigurierten KI-Dienst.
+            </p>
+            <button type="button" (click)="generateAi()" [disabled]="aiBusy() || !aiFile">
+              {{ aiBusy() ? 'KI erstellt Vorschlag …' : 'KI-Vorschlag erzeugen' }}
+            </button>
+            @if (aiBusy()) {
+              <p role="status">
+                Das kann bei einem kurzen Auszug etwa zwei bis drei Minuten dauern. Deine
+                vorhandenen Fragen bleiben erhalten.
+              </p>
+            }
+            @if (aiError()) {
+              <p role="alert" class="submit-error">{{ aiError() }}</p>
+            }
+            @if (aiResult(); as result) {
+              <div class="ai-preview">
+                <h3>{{ result.proposal.title }}</h3>
+                <p>
+                  <strong>{{ result.proposal.question }}</strong>
+                </p>
+                <p>{{ result.filename }} · {{ result.seconds.toFixed(1) }} Sekunden</p>
+                <p>
+                  Quellenzitate wurden technisch geprüft. Lösungen und Begründungen können trotzdem
+                  falsch sein. Bitte jede Karte mit deinem PDF abgleichen.
+                </p>
+                @for (warning of result.warnings; track $index) {
+                  <p class="submit-error">{{ warning }}</p>
+                }
+                <ol class="ai-cards">
+                  @for (card of result.proposal.cards; track card.position) {
+                    <li>
+                      <strong>{{ card.statement }}</strong>
+                      <p>Lösung: {{ card.answer ? 'Wahr' : 'Falsch' }} · {{ card.explanation }}</p>
+                      <details>
+                        <summary>Quelle: PDF-Seite {{ card.source.page }}</summary>
+                        <blockquote>{{ card.source.quote }}</blockquote>
+                      </details>
+                    </li>
+                  }
+                </ol>
+                <label class="field"
+                  ><input
+                    type="checkbox"
+                    name="aiReviewed"
+                    [(ngModel)]="aiReviewed"
+                    [disabled]="aiImported()"
+                  />
+                  Ich habe alle zwölf Lösungen und Quellen geprüft. Ich passe die Inhalte vor dem
+                  Speichern bei Bedarf an.</label
+                >
+                <div class="bottom-actions">
+                  <button type="button" (click)="downloadAi()">
+                    Vorschlag mit Quellen herunterladen
+                  </button>
+                  <button
+                    type="button"
+                    (click)="importAi()"
+                    [disabled]="!aiReviewed || aiImported()"
+                  >
+                    {{ aiImported() ? 'In den Editor übernommen' : 'In den Editor übernehmen' }}
+                  </button>
+                </div>
+                <p>
+                  Die Übernahme speichert noch kein Spiel. Quellen bleiben in dieser Vorschau und im
+                  Download; das gespeicherte Spiel enthält die bearbeiteten Fragen und Lösungen.
+                </p>
+              </div>
+            }
+          </section>
+        }
         <section class="panel">
           <h2>CSV importieren</h2>
           <p>Importiere eine Datei anhand der Vorlage und prüfe die Inhalte vor dem Speichern.</p>

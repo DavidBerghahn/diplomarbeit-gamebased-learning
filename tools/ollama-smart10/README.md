@@ -1,5 +1,10 @@
 # Lokaler PDF/Ollama-Prototyp
 
+**Browserintegration:** Inzwischen ist ein PDF-Upload in der regulären Spielerstellung
+unter `http://localhost:4200/createGame` verfügbar (Lehrkraft-/Admin-Login, Smart10,
+Wahr/Falsch). Diese Anleitung beschreibt weiterhin das eigenständige CLI.
+Die Browseranbindung verwendet einen Quarkus-Endpunkt mit PDFBox und benötigt kein Python.
+
 Dieser Prototyp erzeugt **eine zentrale Smart10-Frage mit zwölf Wahr/Falsch-Karten**
 aus ausgewählten Seiten eines deutschsprachigen PDFs. Er läuft eigenständig und
 legt noch kein Spiel an. Fortschritt, Belohnungen, Backend-/Editor-Anbindung und

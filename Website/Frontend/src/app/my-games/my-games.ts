@@ -1,6 +1,6 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
 import { Game, GameStatus } from '../model/game.model';
 
@@ -12,6 +12,10 @@ import { Game, GameStatus } from '../model/game.model';
 })
 export class MyGames implements OnInit {
   private readonly gameRestService = inject(GameRestService);
+  readonly showCreatedNotice = signal(
+    (inject(Router).currentNavigation()?.extras.info as { gameCreated?: boolean } | undefined)
+      ?.gameCreated === true,
+  );
 
   readonly games = signal<Game[]>([]);
   readonly loading = signal(true);

@@ -2,6 +2,26 @@
 
 Stand: 15. Dezember 2026
 
+## GitHub-Veröffentlichung und Bibliothek aufgeräumt (15. Dezember)
+
+- Nutzer beauftragt das Entfernen des gesamten Bereichs „Eigene Spiele starten“ auf „Meine Spiele“ sowie Pull, Commit und GitHub-Push aller bisher lokalen Änderungen. Entwürfe, private und veröffentlichte Spiele samt Statusverwaltung und Erfolgsmeldung bleiben erhalten. LeoCloud-Rollout ausdrücklich ausgenommen.
+- Änderungen vor `git pull --ff-only origin main` einschließlich neuer Dateien gesichert und danach konfliktfrei wiederhergestellt; Remote war auf Ausgangscommit `d373846` bereits aktuell. Lokale Datenbank, Ollama-Modelle und Laufartefakte bleiben ignoriert.
+- Nach Entfernung erneut geprüft: 84 Frontendtests, Produktionsbuild, OpenSpec-Validierung und Diff-Prüfung erfolgreich. Backend: 77 Tests, keine Fehler, acht übersprungen (sieben PostgreSQL-Tests ohne Instanz, ein opt-in Live-Ollama-Test; früherer erfolgreicher Live-Lauf unten dokumentiert). Bestehende GitHub-CI baut beim Push ein Image; sie führt keinen Kubernetes-Rollout aus.
+
+## Weiterleitung nach Spielerstellung (15. Dezember)
+
+- Nach erfolgreichem Erstellen beziehungsweise Kopieren eines Spiels öffnet der Editor automatisch `/myGames`. Dort wird der eigene Katalog neu geladen und eine schließbare Meldung „Spiel erstellt!“ angezeigt. Die Meldung wird nur für diese Navigation übergeben und erscheint nicht erneut bei einem späteren normalen Seitenaufruf. Speicherfehler lassen den Editor samt Inhalt geöffnet.
+- 84 Frontendtests und Produktionsbuild erfolgreich, einschließlich Router-Integration für Weiterleitung, aktualisierte Spielliste, Meldung und deren Schließen sowie Fehlerfall ohne Navigation. Bestehende PDF/Ollama-Arbeit erhalten; kein Commit, Push oder Rollout.
+
+## Browserintegration PDF/Ollama (15. Dezember)
+
+- Nutzer stellt nach dem Skriptprototyp ausdrücklich klar, dass die Anbindung im Browser integriert sein soll. Dieser Folgeauftrag ersetzt die frühere Abgrenzung nur für die Browser-/Backendanbindung. Fortschritt, Badges, Commit/Push und Cloud-Rollout bleiben außerhalb dieses Auftrags. Ausgangspunkt d373846, zuvor sauber.
+- Unter `http://localhost:4200/createGame`: Lehrkraft/Admin anmelden, Smart10/Wahr-Falsch, neue Inhalte wählen. PDF bis 5 MiB und maximal sechs physische Seiten hochladen, Vorschlag generieren, alle Lösungen und Quellen prüfen, Bestätigung setzen und in den Editor übernehmen. Vorhandene Inhalte bleiben erhalten; Übernahme speichert kein Spiel. Quellen bleiben in Vorschau und JSON-Download; das bestehende Spielschema speichert sie noch nicht.
+- Authentifizierter POST `/api/ai/smart10`, PDFBox 3.0.8 und native Ollama-HTTP-Anbindung. Ziel/Modell ausschließlich serverseitig konfiguriert, keine Nutzer-URLs, keine Weiterleitungen, keine dauerhaften Uploads. Eine Generierung pro Instanz, Kontext-/Seiten-/Antwortgrenzen, 600-Sekunden-Zeitlimit. Aktive Lehrkraft-/Adminrechte serverseitig erforderlich. Schüler/inaktive Konten abgewiesen; ohne Anmeldung HTTP 401 live geprüft.
+- Dev aktiviert; Prod standardmäßig aus. Für spätere Bereitstellung `OLLAMA_ENABLED=true`, `OLLAMA_URL` auf den internen Dienst und gegebenenfalls `OLLAMA_MODEL` setzen. Kein Python im Backend erforderlich. `.local-data/` und lokale Python-Artefakte aus dem Docker-Buildkontext ausgeschlossen. Keine Migration und keine Änderung bestehender Daten.
+- Verifikation: 82 Frontendtests und Produktionsbuild erfolgreich. Vollständiger Backendlauf: 77 Tests, davon 69 ausgeführt und acht übersprungen (sieben PostgreSQL-Migrationstests ohne Testinstanz, ein opt-in Live-Ollama-Test). Anschließend die sechs KI-Tests inklusive echtem Ollama-Lauf separat erfolgreich, keine übersprungen: zwölf Karten mit passenden PDF-Zitaten in 141,048 Sekunden. Messartefakt lokal unter `.local-data/browser-ollama-backend-result.json`. Das ist kein manueller Schul-Login-/Browser-End-to-End-Nachweis.
+- Lokale Dienste zum Abschluss gestartet: Frontend 4200, Backend 8080, Ollama 11434. Browserroute HTTP 200 und Backend/DB UP geprüft. OpenSpec `browser-ollama-smart10`, keine Veröffentlichung durchgeführt.
+
 ## Fabians lokaler PDF/Ollama-Prototyp (15. Dezember)
 
 - Ausgangspunkt main `08469b9`, zuvor sauber. Der Nutzer hat die lokale Ollama-Anbindung beauftragt, Fortschritt/Belohnungen bleiben später. Umsetzung gemäß seiner bestehenden Entscheidung in diesem Chat. Anschließend hat der Nutzer ausdrücklich Pull, Commit und GitHub-Push beauftragt. Der Pull war bereits aktuell. Backend-/Frontendumbau und LeoCloud-Rollout bleiben außerhalb dieses Auftrags.
