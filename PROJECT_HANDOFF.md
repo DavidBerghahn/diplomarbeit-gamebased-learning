@@ -1,6 +1,17 @@
 # Projektübergabe: Diplomarbeit Game-based Learning
 
-Stand: 5. November 2026
+Stand: 15. Dezember 2026
+
+## Fabians lokaler PDF/Ollama-Prototyp (15. Dezember)
+
+- Ausgangspunkt main `08469b9`, zuvor sauber. Der Nutzer hat die lokale Ollama-Anbindung beauftragt, Fortschritt/Belohnungen bleiben später. Umsetzung gemäß seiner bestehenden Entscheidung in diesem Chat. Anschließend hat der Nutzer ausdrücklich Pull, Commit und GitHub-Push beauftragt. Der Pull war bereits aktuell. Backend-/Frontendumbau und LeoCloud-Rollout bleiben außerhalb dieses Auftrags.
+- Eigenständiges Werkzeug unter `tools/ollama-smart10/`: physische PDF-Seiten auswählen, pypdf-Extraktion, lokale Ollama-HTTP-Anfrage, zwölf Karten mit Quellenzitaten, strenge Struktur-/Quellenprüfung und Messdaten/Prüfliste je Lauf. Keine Datenbankschreibzugriffe. Startskripte unterstützen normales Ollama und die ignorierte lokale Standalone-Laufzeit.
+- Ollama 0.40.22 und `qwen3.5:4b-q4_K_M` lokal eingerichtet. Programme/Modelle und private Laufartefakte liegen unter `.local-data/`, nicht in Git. Der lokale Python-Pfad ist ebenfalls nur dort vermerkt. CPU-Ausführung auf Intel Core Ultra 7 258V mit rund 32 GB RAM; integrierte GPU standardmäßig nicht verwendet. Ein beobachteter Modellrunner-Prozess-Peak betrug 4516 MiB.
+- Eigenes zweitseitiges Text-PDF unter `output/pdf/smart10-unterrichtsbeispiel.pdf`, beide Seiten gerendert und visuell geprüft. Keine fremden Unterrichtsunterlagen nötig. Reproduzierbar über `tools/ollama-smart10/run-demo.ps1`, Details im dortigen README.
+- Echt gemessener geprüfter Lauf: Modellanfrage 152,641 s, vollständiger Ablauf 152,916 s, zwölf unterschiedliche Aussagen und zwölf passende Quellenzitate. Beim assistierten Quellenabgleich alle zwölf Lösungen korrekt; zwei Begründungen separat präzisiert. Originalausgabe, Einstellungen, Modelldigest, Messwerte, überarbeitete Fassung und Einzelprüfung liegen unter `tools/ollama-smart10/examples/`. Keine Lehrkraftfreigabe behauptet; diese bleibt erforderlich.
+- Frühere Versuche mit falschen Lösungen trotz gültigem JSON sind in `examples/demo-report.md` dokumentiert. Die Anbindung gibt deshalb keine automatische fachliche Freigabe. Ein Wiederholungslauf wurde beim Ende der lokalen Dienstsitzung unterbrochen; kein Laufzeit-/Qualitätsergebnis daraus ableiten.
+- Dienst anschließend erneut lokal gestartet. Wiederholung nach Neustart: Modellanfrage 171,353 s, vollständiger Ablauf 171,577 s; erneut zwölf Karten und zwölf Zitatnachweise. Abweichende Formulierungen trotz gleichem Seed; zwei unklare Formulierungen sind in der Auswertung hervorgehoben. Unveränderte Wiederholungsausgabe und Messwerte liegen als `repeat-output.json` und `repeat-metrics.json` vor. Ollama ist zum Abschluss lokal erreichbar; ein Neustart später erfolgt mit dem mitgelieferten Startskript.
+- 15 gezielte Python-Tests erfolgreich, einschließlich HTTP-Vertrag, Fremdhost-/Weiterleitungsablehnung, Kontextgrenze, beschädigtem/verschlüsseltem/Scan-PDF, erfundenen Quellen und Prüfhinweisen. Bedeutungsvolle Programmierzeichen wie # und ; werden nicht bei der Aussageprüfung entfernt. Bestehende Java-/Angular-Dateien unverändert; deren Tests für diesen eigenständigen Prototyp nicht erneut ausgeführt. Neuer OpenSpec-Change: `local-ollama-pdf-smart10`.
 
 ## Sprintstand vom 15. Dezember 2026
 

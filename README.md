@@ -12,6 +12,14 @@ Import befinden sich in „Spiel erstellen“, Klassenstatistik und gehostete Er
 sind über die Startseite erreichbar. In Produktion bleiben Migration und
 persistierende Spielabläufe bis zur ausdrücklichen Freischaltung deaktiviert.
 
+## Lokaler Ollama-Prototyp
+
+Fabians eigenständiger Ablauf **PDF → ausgewählte Seiten → Ollama → Smart10-JSON**
+liegt unter [tools/ollama-smart10](tools/ollama-smart10/README.md).
+Enthalten sind ein eigenes Text-PDF, lokale Startskripte, Quellenvalidierung,
+Messdaten und eine manuelle Prüfliste. Die spätere Backend-/Editor-Anbindung und
+Fortschritt/Belohnungen bleiben getrennte Schritte.
+
 ## Für Teammitglieder mit Codex
 
 Die gemeinsamen Projektregeln stehen in [`AGENTS.md`](AGENTS.md). Wer eigene

@@ -1,0 +1,31 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "question", "cards"],
+  "properties": {
+    "title": {"type": "string", "minLength": 3, "maxLength": 120},
+    "question": {"type": "string", "minLength": 10, "maxLength": 400},
+    "cards": {
+      "type": "array", "minItems": 12, "maxItems": 12,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["position", "statement", "answer", "explanation", "source"],
+        "properties": {
+          "position": {"type": "integer", "minimum": 1, "maximum": 12},
+          "statement": {"type": "string", "minLength": 10, "maxLength": 400},
+          "answer": {"type": "boolean"},
+          "explanation": {"type": "string", "minLength": 10, "maxLength": 600},
+          "source": {
+            "type": "object", "additionalProperties": false,
+            "required": ["page", "quote"],
+            "properties": {
+              "page": {"type": "integer", "minimum": 1},
+              "quote": {"type": "string", "minLength": 12, "maxLength": 600}
+            }
+          }
+        }
+      }
+    }
+  }
+}

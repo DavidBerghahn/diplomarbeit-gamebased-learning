@@ -1,0 +1,140 @@
+{
+  "proposal": {
+    "title": "Grundlagen der Programmierung in Python: Daten, Steuerung und Funktionen",
+    "question": "Welche Aussagen über die grundlegenden Konzepte der Programmierung in Python sind korrekt?",
+    "cards": [
+      {
+        "position": 1,
+        "answer": true,
+        "source": {
+          "page": 1,
+          "quote": "01 In Python weist x = 5 dem Namen x den ganzzahligen Wert 5 zu."
+        },
+        "statement": "In Python weist die Anweisung x = 5 dem Variablennamen x den ganzzahligen Wert 5 zu.",
+        "explanation": "Laut Seite 1 ist dies korrekt: 'In Python weist x = 5 dem Namen x den ganzzahligen Wert 5 zu.'"
+      },
+      {
+        "position": 2,
+        "answer": false,
+        "source": {
+          "page": 1,
+          "quote": "02 Ein boolescher Wert ist in Python entweder True oder False."
+        },
+        "statement": "Ein boolescher Wert ist in Python entweder 'TRUE' oder 'FALSE' mit Großbuchstaben geschrieben.",
+        "explanation": "Laut Seite 1 sind die booleschen Werte 'True' und 'False' (kleines t und F), nicht in Großbuchstaben."
+      },
+      {
+        "position": 3,
+        "answer": true,
+        "source": {
+          "page": 1,
+          "quote": "03 Ein String ist eine Zeichenkette und kann Text enthalten."
+        },
+        "statement": "Ein String ist eine Zeichenkette und kann Text enthalten.",
+        "explanation": "Laut Seite 1 ist dies korrekt: 'Ein String ist eine Zeichenkette und kann Text enthalten.'"
+      },
+      {
+        "position": 4,
+        "answer": false,
+        "source": {
+          "page": 1,
+          "quote": "04 Ein Integer beschreibt eine ganze Zahl, zum Beispiel -3 oder 12."
+        },
+        "statement": "Ein Integer beschreibt eine reelle Zahl, zum Beispiel 3.14 oder -5.5.",
+        "explanation": "Laut Seite 1 ist ein Integer eine ganze Zahl wie -3 oder 12, keine reelle Zahl."
+      },
+      {
+        "position": 5,
+        "answer": true,
+        "source": {
+          "page": 1,
+          "quote": "05 Eine Liste kann mehrere Elemente speichern."
+        },
+        "statement": "Eine Liste kann mehrere Elemente speichern.",
+        "explanation": "Laut Seite 1 ist dies korrekt: 'Eine Liste kann mehrere Elemente speichern.'"
+      },
+      {
+        "position": 6,
+        "answer": false,
+        "source": {
+          "page": 1,
+          "quote": "06 Das erste Element einer Python-Liste hat den Index 0."
+        },
+        "statement": "Das erste Element einer Python-Liste hat den Index 1.",
+        "explanation": "Laut Seite 1 ist der Index des ersten Elements 0, nicht 1."
+      },
+      {
+        "position": 7,
+        "answer": true,
+        "source": {
+          "page": 1,
+          "quote": "07 Mit len(liste) lässt sich die Anzahl der Elemente einer Liste ermitteln."
+        },
+        "statement": "Mit len(liste) lässt sich die Anzahl der Elemente einer Liste ermitteln.",
+        "explanation": "Laut Seite 1 ist dies korrekt: 'Mit len(liste) lässt sich die Anzahl der Elemente einer Liste ermitteln.'"
+      },
+      {
+        "position": 8,
+        "answer": false,
+        "source": {
+          "page": 1,
+          "quote": "08 Außerhalb einer Zeichenkette beginnt ein Kommentar in Python mit dem Zeichen #."
+        },
+        "statement": "Außerhalb einer Zeichenkette beginnt ein Kommentar in Python mit dem Zeichen ;.",
+        "explanation": "Laut Seite 1 beginnt ein Kommentar außerhalb einer Zeichenkette mit dem Zeichen '#', nicht ';'."
+      },
+      {
+        "position": 9,
+        "answer": true,
+        "source": {
+          "page": 2,
+          "quote": "09 Eine if-Anweisung führt ihren eingerückten Block nur aus, wenn die Bedingung wahr ist."
+        },
+        "statement": "Eine if-Anweisung führt ihren eingerückten Block nur aus, wenn die Bedingung wahr ist.",
+        "explanation": "Laut Seite 2 ist dies korrekt: 'Eine if-Anweisung führt ihren eingerückten Block nur aus, wenn die Bedingung wahr ist.'"
+      },
+      {
+        "position": 10,
+        "answer": false,
+        "source": {
+          "page": 2,
+          "quote": "10 Bei einer einfachen if/else-Verzweigung wird der else-Zweig ausgeführt, wenn die if-Bedingung falsch ist."
+        },
+        "statement": "Bei einer einfachen if/else-Verzweigung wird der else-Zweig ausgeführt, wenn die if-Bedingung wahr ist.",
+        "explanation": "Laut Seite 2 wird der else-Zweig ausgeführt, wenn die if-Bedingung falsch ist, nicht wenn sie wahr ist."
+      },
+      {
+        "position": 11,
+        "answer": true,
+        "source": {
+          "page": 2,
+          "quote": "11 Eine for-Schleife durchläuft die Elemente einer Folge, zum Beispiel einer Liste."
+        },
+        "statement": "Eine for-Schleife durchläuft die Elemente einer Folge, zum Beispiel einer Liste.",
+        "explanation": "Laut Seite 2 ist dies korrekt: 'Eine for-Schleife durchläuft die Elemente einer Folge, zum Beispiel einer Liste.'"
+      },
+      {
+        "position": 12,
+        "answer": false,
+        "source": {
+          "page": 2,
+          "quote": "12 Eine while-Schleife wiederholt ihren Block, solange ihre Bedingung wahr ist."
+        },
+        "statement": "Eine while-Schleife wiederholt ihren Block, solange ihre Bedingung falsch ist.",
+        "explanation": "Laut Seite 2 wird der Block einer while-Schleife solange wiederholt, solange die Bedingung wahr ist, nicht wenn sie falsch ist."
+      }
+    ]
+  },
+  "verification": {
+    "card_count": 12,
+    "source_quotes_matched": 12,
+    "truth_values_reviewed": false,
+    "review_required": true,
+    "note": "Zitatnachweis ist keine fachliche Lösungsprüfung."
+  },
+  "input": {
+    "file": "smart10-unterrichtsbeispiel.pdf",
+    "sha256": "424c194c22e14962af232ac3fd84f2e7a7cdd2c245e675a57c35afccf44ca52f"
+  },
+  "run_id": "20261215T103535023919Z-0d3897"
+}
