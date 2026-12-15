@@ -2,6 +2,15 @@
 
 Stand: 15. Dezember 2026
 
+## Fortschrittsanzeige für PDF/KI (15. Dezember)
+
+- Nutzer beauftragt nun ausdrücklich die zuvor zurückgestellte Fortschrittsanzeige. Ausgangspunkt sauberer `main` auf `96b146b`. Umsetzung weiter in diesem Chat gemäß bestehender Nutzerentscheidung; kein Commit, Push oder LeoCloud-Rollout in diesem Auftrag.
+- Anschließender Nutzerauftrag: nach erneutem Pull die Fortschrittsanzeige committen und auf GitHub pushen, LeoCloud weiterhin ausnehmen. Änderungen einschließlich neuer Dateien vor dem Pull gesichert und konfliktfrei wiederhergestellt; `origin/main` war auf `96b146b` bereits aktuell. Getesteter Code unverändert, Diff und OpenSpec erneut geprüft. Lokale Datenbank, Modelle und Laufartefakte bleiben außerhalb von Git.
+- Editor unter `/createGame`: vier Schritte (PDF auslesen, KI vorbereiten, zwölf Karten erstellen, Quellen prüfen), tatsächlich vollständig empfangene Karten als Zähler/Balken, verstrichene Sekunden und Abbruch. Vorbereitung/Prüfung zeigen unbestimmten Fortschritt; kein erfundener Gesamtzeit-Prozentwert. Manuelle Quellenprüfung und bestätigte Übernahme bleiben erforderlich. Kein Spiel wird automatisch angelegt.
+- Authentifizierter POST `/api/ai/smart10/stream` überträgt JSON-Ereignisse als SSE; Ollama antwortet dafür gestreamt. Der bisherige JSON-Endpunkt bleibt kompatibel. Gemeinsame Generierungssperre, begrenzte Antwortgrößen und 600-Sekunden-Zeitlimit einschließlich Antwortlesen. Aktive Lehrkraft-/Adminrechte vor Verarbeitung; keine persistente Auftragsliste oder Uploads. Browserabbruch/Seitenwechsel beendet den Request und unterbricht den Worker. Kein Fortsetzen nach Neuladen. SSE ohne Cache/Transformation und mit ausgeschalteter Proxy-Pufferung angefordert; Cloud-Proxys nicht live geprüft.
+- Verifikation: 91 Frontendtests und Produktionsbuild erfolgreich. Vollständiges Backend: 85 Tests, keine Fehler, neun übersprungen (sieben PostgreSQL-Tests ohne Instanz, zwei opt-in Modelltests). HTTP-Integration beweist Zwischenstand mit fünf Karten vor Abschluss, Rechteprüfung und Worker-Unterbrechung beim Verbindungsabbruch; weitere Tests prüfen Kartenzählung, unvollständige Antworten, ungültige Quellen, gemeinsame Sperre und Zeitlimit samt Freigabe.
+- Separater echter lokaler Streaming-Lauf erfolgreich: zwölf Karten, keine Warnungen, 148,50 Sekunden. Erste Karte nach 45,2 Sekunden, zwölfte nach 148,0 Sekunden; Quellenprüfung danach erfolgreich. 16 gemessene Phasen-/Kartenereignisse und Ergebnis nur lokal unter `.local-data/browser-ollama-progress-result.json`. Live-Nachweis betrifft den Generator; kein neuer manueller Schullogin-/Browser-End-to-End-Test behauptet. OpenSpec `pdf-generation-progress` dokumentiert diesen Folgeauftrag.
+
 ## GitHub-Veröffentlichung und Bibliothek aufgeräumt (15. Dezember)
 
 - Nutzer beauftragt das Entfernen des gesamten Bereichs „Eigene Spiele starten“ auf „Meine Spiele“ sowie Pull, Commit und GitHub-Push aller bisher lokalen Änderungen. Entwürfe, private und veröffentlichte Spiele samt Statusverwaltung und Erfolgsmeldung bleiben erhalten. LeoCloud-Rollout ausdrücklich ausgenommen.

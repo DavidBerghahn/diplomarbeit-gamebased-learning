@@ -27,7 +27,21 @@ nutzt `http://127.0.0.1:11434` mit `qwen3.5:4b-q4_K_M`. Für einen späteren Ser
 sind `OLLAMA_ENABLED=true`, `OLLAMA_URL` und gegebenenfalls `OLLAMA_MODEL` zu setzen.
 In Prod ist die KI-Anbindung standardmäßig deaktiviert. Uploads werden nur im
 Arbeitsspeicher verarbeitet und nicht dauerhaft gespeichert. Die Antwort kann
-mehrere Minuten benötigen; Fortschrittsverwaltung und Belohnungen bleiben später.
+mehrere Minuten benötigen. Im Browser werden PDF-Auswertung, KI-Vorbereitung,
+die tatsächlich erzeugten Karten (0–12) und die abschließende Quellenprüfung angezeigt.
+Der Balken zählt Karten und schätzt keine verbleibende Zeit. Während Vorbereitung
+und Prüfung bleibt er unbestimmt. Verstrichene Sekunden und „Abbrechen“ sind direkt
+darunter sichtbar. Abbruch oder Verlassen der Seite beendet die Verbindung; es gibt
+keine dauerhaften Aufträge und keine Wiederaufnahme nach Neuladen. Vorhandene
+Editorinhalte bleiben erhalten, Spiele werden weiterhin erst explizit gespeichert.
+Belohnungen bleiben ein späterer Schritt.
+
+Der zusätzliche authentifizierte POST `/api/ai/smart10/stream` liefert Fortschritt
+und das geprüfte Ergebnis als Server-Sent Events. Der ursprüngliche JSON-Endpunkt
+`/api/ai/smart10` bleibt verfügbar. Beide erlauben zusammen höchstens eine laufende
+Generierung pro Backend-Instanz; das Zeitlimit beträgt 600 Sekunden einschließlich
+des Lesens der Ollama-Antwort. Die Fortschrittsanzeige benötigt Backend und Frontend
+auf diesem Stand. Reverse-Proxys müssen SSE ungepuffert weiterleiten.
 
 Der ursprüngliche eigenständige CLI-Prototyp, Startskripte und Messdaten bleiben unter
 [tools/ollama-smart10](tools/ollama-smart10/README.md) erhalten. Das Backend nutzt

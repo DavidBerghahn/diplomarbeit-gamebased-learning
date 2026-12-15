@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
+import jakarta.annotation.PreDestroy;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.Response;
 import org.apache.pdfbox.Loader;
@@ -17,7 +18,10 @@ import java.security.MessageDigest;
 import java.text.Normalizer;
 import java.time.Duration;
 import java.util.*;
-import java.util.concurrent.Semaphore;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import com.fasterxml.jackson.core.JsonToken;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
@@ -28,15 +32,27 @@ public class PdfSmart10Service {
     @ConfigProperty(name="gamebased.ollama.model") String model;
     @ConfigProperty(name="gamebased.ollama.timeout-seconds", defaultValue="600") int timeout;
     private final Semaphore slot = new Semaphore(1);
+    private final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor(task -> {
+        Thread thread = new Thread(task, "pdf-ai-deadline");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER).build();
     public record Input(String filename, String pdfBase64, String pages) { }
     public record Result(JsonNode proposal, String filename, String sha256, String model, double seconds, List<String> warnings) { }
+    public record Progress(String stage, int cards) { }
+
+    @PreDestroy
+    void close() { deadlines.shutdownNow(); }
 
     static WebApplicationException fail(int status, String message) {
         return new WebApplicationException(Response.status(status).entity(Map.of("message",message)).build());
     }
     public Result generate(Input input) {
+        return generate(input, null);
+    }
+    public Result generate(Input input, Consumer<Progress> progress) {
         if (!enabled) throw fail(503,"Die PDF-KI ist auf diesem Server noch nicht eingerichtet.");
         if (input==null || input.filename()==null || !input.filename().toLowerCase(Locale.ROOT).endsWith(".pdf")
                 || input.filename().length()>200 || input.pdfBase64()==null || input.pdfBase64().length()>7_000_000)
@@ -44,6 +60,7 @@ public class PdfSmart10Service {
         if (!slot.tryAcquire()) throw fail(429,"Die KI bearbeitet bereits einen Auftrag. Bitte später erneut versuchen.");
         long start=System.nanoTime();
         try {
+            report(progress, "EXTRACTING", 0);
             byte[] data;
             try { data=Base64.getDecoder().decode(input.pdfBase64()); }
             catch (IllegalArgumentException invalid) { throw fail(400,"Ungültiger PDF-Upload."); }
@@ -72,7 +89,7 @@ public class PdfSmart10Service {
                 tuple.add(ordered);
             }
             ObjectNode request=mapper.createObjectNode();
-            request.put("model",model).put("stream",false).put("think",false).set("format",format);
+            request.put("model",model).put("stream",progress != null).put("think",false).set("format",format);
             request.putArray("messages").addObject().put("role","system").put("content",system);
             ((ArrayNode)request.path("messages")).addObject().put("role","user").put("content",prompt);
             request.putObject("options").put("num_ctx",16384).put("num_predict",4096).put("temperature",0.7)
@@ -83,17 +100,33 @@ public class PdfSmart10Service {
             HttpRequest http=HttpRequest.newBuilder(URI.create(baseUrl.replaceAll("/+$","")+"/api/chat"))
                     .timeout(Duration.ofSeconds(timeout)).header("Content-Type","application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(request.toString())).build();
+            report(progress, "PREPARING", 0);
             var response=client.send(http,HttpResponse.BodyHandlers.ofInputStream());
             JsonNode raw;
             try(var body=response.body()) {
                 if(response.statusCode()!=200) throw fail(502,"Ollama konnte keinen Vorschlag erzeugen (HTTP "+response.statusCode()+"). Modell und Dienst prüfen.");
-                byte[] bytes=body.readNBytes(1_000_001);
-                if(bytes.length>1_000_000) throw fail(502,"Die KI-Antwort ist zu groß.");
-                raw=mapper.readTree(bytes);
+                AtomicBoolean expired = new AtomicBoolean();
+                long remaining = TimeUnit.SECONDS.toNanos(timeout) - (System.nanoTime() - start);
+                var deadline = deadlines.schedule(() -> {
+                    expired.set(true);
+                    try { body.close(); } catch(IOException ignored) { }
+                }, Math.max(0, remaining), TimeUnit.NANOSECONDS);
+                try {
+                    if(progress != null) raw=readStream(body, progress);
+                    else {
+                        byte[] bytes=body.readNBytes(1_000_001);
+                        if(bytes.length>1_000_000) throw fail(502,"Die KI-Antwort ist zu groß.");
+                        raw=mapper.readTree(bytes);
+                    }
+                } finally {
+                    deadline.cancel(false);
+                    if(expired.get()) throw fail(504,"Die KI hat das Zeitlimit erreicht. Bitte einen kleineren Auszug versuchen.");
+                }
             }
             if(raw==null || !raw.path("done").asBoolean() || raw.path("done_reason").asText().equals("length")
                     || !raw.path("message").path("content").isTextual()) throw fail(502,"Die KI-Antwort ist unvollständig. Bitte erneut versuchen.");
             JsonNode proposal=mapper.readTree(raw.path("message").path("content").asText());
+            report(progress, "VALIDATING", completedCards(raw.path("message").path("content").asText()));
             var warnings=validate(proposal,pages);
             return new Result(proposal,input.filename(),HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data)),
                     model,(System.nanoTime()-start)/1e9,warnings);
@@ -104,6 +137,62 @@ public class PdfSmart10Service {
         catch(IOException error) { throw fail(502,"Die KI-Antwort konnte nicht gelesen werden oder Ollama ist nicht erreichbar."); }
         catch(Exception error) { throw fail(502,"Die KI konnte keinen gültigen Vorschlag erzeugen."); }
         finally { slot.release(); }
+    }
+
+    private static void report(Consumer<Progress> consumer, String stage, int cards) {
+        if(Thread.currentThread().isInterrupted()) throw new CancellationException();
+        if(consumer != null) consumer.accept(new Progress(stage, cards));
+    }
+
+    private JsonNode readStream(InputStream body, Consumer<Progress> progress) throws IOException {
+        StringBuilder content = new StringBuilder();
+        int previous = 0, total = 0;
+        boolean started = false;
+        try(var reader = new BufferedReader(new InputStreamReader(body, StandardCharsets.UTF_8))) {
+            while(true) {
+                StringBuilder line = new StringBuilder();
+                int ch;
+                while((ch=reader.read()) != -1 && ch != '\n') {
+                    if(++total > 8_000_000 || line.length() >= 65_536) throw fail(502,"Die KI-Antwort ist zu groß.");
+                    line.append((char)ch);
+                }
+                if(ch == -1 && line.isEmpty()) break;
+                if(line.toString().isBlank()) continue;
+                JsonNode chunk = mapper.readTree(line.toString());
+                if(chunk.has("error")) throw fail(502,"Ollama hat die Generierung abgebrochen. Bitte Dienst und Modell prüfen.");
+                String delta = chunk.path("message").path("content").asText("");
+                content.append(delta);
+                if(content.length() > 1_000_000) throw fail(502,"Die KI-Antwort ist zu groß.");
+                if(!delta.isEmpty() && !started) {
+                    started = true;
+                    report(progress, "GENERATING", 0);
+                }
+                int cards = completedCards(content.toString());
+                if(cards > previous) { previous = cards; report(progress, "GENERATING", cards); }
+                if(chunk.path("done").asBoolean()) {
+                    ObjectNode result = mapper.createObjectNode().put("done", true)
+                            .put("done_reason", chunk.path("done_reason").asText());
+                    result.putObject("message").put("content", content.toString());
+                    return result;
+                }
+                if(Thread.currentThread().isInterrupted()) throw new CancellationException();
+            }
+        }
+        throw fail(502,"Die KI-Verbindung wurde vorzeitig beendet. Bitte erneut versuchen.");
+    }
+
+    int completedCards(String partial) {
+        int count = 0;
+        try(var parser = mapper.getFactory().createParser(partial)) {
+            while(parser.nextToken() != null) {
+                var context = parser.getParsingContext();
+                if(parser.currentToken() == JsonToken.END_OBJECT && context.inArray()
+                        && context.getParent() != null && context.getParent().inObject()
+                        && context.getParent().getParent() != null && context.getParent().getParent().inRoot()
+                        && "cards".equals(context.getParent().getCurrentName())) count++;
+            }
+        } catch(IOException incomplete) { /* Only fully closed card objects count. */ }
+        return Math.min(12, count);
     }
     static String normalize(String text) {
         return Normalizer.normalize(text,Normalizer.Form.NFKC).replace("\u00ad","")

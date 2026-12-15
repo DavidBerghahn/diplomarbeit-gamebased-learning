@@ -5,6 +5,13 @@ import at.htlleonding.gamebasedlearning.users.*;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.*;
+import io.smallrye.common.annotation.Blocking;
+import io.smallrye.mutiny.Multi;
+import io.smallrye.mutiny.infrastructure.Infrastructure;
+import io.vertx.core.http.HttpServerResponse;
+import org.jboss.resteasy.reactive.RestStreamElementType;
+import java.util.Map;
+import java.util.concurrent.FutureTask;
 
 @Path("/api/ai/smart10")
 @Consumes(MediaType.APPLICATION_JSON)
@@ -15,9 +22,49 @@ public class PdfSmart10Resource {
     @Inject PdfSmart10Service generator;
     @POST
     public PdfSmart10Service.Result generate(@Context HttpHeaders headers,PdfSmart10Service.Input input) {
+        authorize(headers);
+        return generator.generate(input);
+    }
+
+    void authorize(HttpHeaders headers) {
         var user=users.getOrCreateFromIdentity(auth.currentUser(headers));
         if(!user.active || (user.role!=UserRole.TEACHER && user.role!=UserRole.ADMIN))
             throw PdfSmart10Service.fail(403,"Nur aktive Lehrkräfte und Admins dürfen KI-Fragen erstellen.");
-        return generator.generate(input);
+    }
+
+    public record Event(String type, PdfSmart10Service.Progress progress,
+                        PdfSmart10Service.Result result, String message, Integer status) { }
+
+    @POST
+    @Path("/stream")
+    @Blocking
+    @Produces(MediaType.SERVER_SENT_EVENTS)
+    @RestStreamElementType(MediaType.APPLICATION_JSON)
+    public Multi<Event> stream(@Context HttpHeaders headers, @Context HttpServerResponse response,
+                              PdfSmart10Service.Input input) {
+        authorize(headers);
+        response.putHeader("Cache-Control", "no-store, no-transform");
+        response.putHeader("X-Accel-Buffering", "no");
+        return Multi.createFrom().emitter(emitter -> {
+            FutureTask<Void> task = new FutureTask<>(() -> {
+                try {
+                    var result = generator.generate(input,
+                            progress -> emitter.emit(new Event("progress", progress, null, null, null)));
+                    emitter.emit(new Event("complete", null, result, null, null));
+                } catch(WebApplicationException error) {
+                    Object entity = error.getResponse().getEntity();
+                    String message = entity instanceof Map<?,?> data ? String.valueOf(data.get("message"))
+                            : "Die KI-Generierung ist fehlgeschlagen.";
+                    emitter.emit(new Event("error", null, null, message, error.getResponse().getStatus()));
+                } catch(Exception error) {
+                    emitter.emit(new Event("error", null, null, "Die KI-Generierung wurde unterbrochen.", 502));
+                } finally {
+                    emitter.complete();
+                }
+                return null;
+            });
+            emitter.onTermination(() -> task.cancel(true));
+            Infrastructure.getDefaultWorkerPool().execute(task);
+        });
     }
 }

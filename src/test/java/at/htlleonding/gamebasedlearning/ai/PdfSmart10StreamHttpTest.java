@@ -1,0 +1,137 @@
+package at.htlleonding.gamebasedlearning.ai;
+
+import at.htlleonding.gamebasedlearning.auth.*;
+import at.htlleonding.gamebasedlearning.users.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
+import io.quarkus.arc.ClientProxy;
+import io.quarkus.test.junit.QuarkusMock;
+import io.quarkus.test.junit.QuarkusTest;
+import io.quarkus.test.common.http.TestHTTPResource;
+import jakarta.inject.Inject;
+import jakarta.ws.rs.NotAuthorizedException;
+import jakarta.ws.rs.core.HttpHeaders;
+import org.junit.jupiter.api.Test;
+import java.io.*;
+import java.net.*;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Base64;
+import java.util.concurrent.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import static io.restassured.RestAssured.given;
+import static org.junit.jupiter.api.Assertions.*;
+
+@QuarkusTest
+class PdfSmart10StreamHttpTest {
+    @Inject PdfSmart10Service generator;
+    @Inject ObjectMapper mapper;
+    @TestHTTPResource URI root;
+
+    @Test void disconnectInterruptsTheGenerationWorker() throws Exception {
+        var user=new AppUser();user.active=true;user.role=UserRole.ADMIN;
+        QuarkusMock.installMockForType(new AuthProvider() {
+            @Override public AuthenticatedUser currentUser(HttpHeaders headers) {
+                return new AuthenticatedUser("stream-cancel-test","test","Test",null,UserRole.ADMIN);
+            }
+        },AuthProvider.class);
+        QuarkusMock.installMockForType(new UserService() {
+            @Override public AppUser getOrCreateFromIdentity(AuthenticatedUser identity) {return user;}
+        },UserService.class);
+        var interrupted=new CountDownLatch(1);
+        var release=new CountDownLatch(1);
+        QuarkusMock.installMockForType(new PdfSmart10Service() {
+            @Override public Result generate(Input input,java.util.function.Consumer<Progress> progress) {
+                progress.accept(new Progress("PREPARING",0));
+                try {release.await(10,TimeUnit.SECONDS);}
+                catch(InterruptedException error) {interrupted.countDown();Thread.currentThread().interrupt();}
+                return null;
+            }
+        },PdfSmart10Service.class);
+        try {
+            var request=HttpRequest.newBuilder(root.resolve("/api/ai/smart10/stream"))
+                    .header("Content-Type","application/json").header("Accept","text/event-stream")
+                    .POST(HttpRequest.BodyPublishers.ofString("{}")).build();
+            var response=HttpClient.newHttpClient().send(request,HttpResponse.BodyHandlers.ofInputStream());
+            try(var reader=new BufferedReader(new InputStreamReader(response.body(),StandardCharsets.UTF_8))) {
+                String line;
+                do {line=reader.readLine();} while(line!=null && !line.startsWith("data:"));
+                assertNotNull(line);
+            }
+            assertTrue(interrupted.await(5,TimeUnit.SECONDS),"Closing the browser stream must interrupt its worker");
+        } finally {release.countDown();}
+    }
+
+    @Test void streamsBeforeCompletionAndProtectsTheEndpoint() throws Exception {
+        var fixtures=new PdfSmart10Test();
+        var input=new PdfSmart10Service.Input("test.pdf",Base64.getEncoder().encodeToString(fixtures.pdf()),"1-2");
+        AtomicBoolean signedIn=new AtomicBoolean();
+        var user=new AppUser();user.active=true;user.role=UserRole.TEACHER;
+        QuarkusMock.installMockForType(new AuthProvider() {
+            @Override public AuthenticatedUser currentUser(HttpHeaders headers) {
+                if(!signedIn.get()) throw new NotAuthorizedException("Bearer");
+                return new AuthenticatedUser("stream-test","stream-test","Test",null,UserRole.TEACHER);
+            }
+        },AuthProvider.class);
+        QuarkusMock.installMockForType(new UserService() {
+            @Override public AppUser getOrCreateFromIdentity(AuthenticatedUser identity) {return user;}
+        },UserService.class);
+        String path="/api/ai/smart10/stream";
+        given().contentType("application/json").body(input).post(path).then().statusCode(401);
+        signedIn.set(true);user.role=UserRole.STUDENT;
+        given().contentType("application/json").body(input).post(path).then().statusCode(403);
+        user.role=UserRole.TEACHER;user.active=false;
+        given().contentType("application/json").body(input).post(path).then().statusCode(403);
+        user.active=true;
+
+        String output=fixtures.proposal().toString();
+        String fifth=fixtures.proposal().path("cards").get(4).toString();
+        int split=output.indexOf(fifth)+fifth.length();
+        var release=new CountDownLatch(1);
+        var server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
+        server.createContext("/api/chat",exchange -> {
+            try {
+                exchange.getRequestBody().readAllBytes();
+                exchange.sendResponseHeaders(200,0);
+                for(String part:new String[]{output.substring(0,split),output.substring(split)}) {
+                    var chunk=mapper.createObjectNode().put("done",false);
+                    chunk.putObject("message").put("content",part);
+                    exchange.getResponseBody().write((chunk+"\n").getBytes(StandardCharsets.UTF_8));
+                    exchange.getResponseBody().flush();
+                    if(!release.await(10,TimeUnit.SECONDS)) throw new IOException("No intermediate SSE reached the client");
+                }
+                exchange.getResponseBody().write("{\"done\":true,\"done_reason\":\"stop\"}\n".getBytes(StandardCharsets.UTF_8));
+            } catch(InterruptedException error) {Thread.currentThread().interrupt();}
+            finally {exchange.close();}
+        });server.start();
+        PdfSmart10Service service=ClientProxy.unwrap(generator);
+        String originalUrl=service.baseUrl;
+        try {
+            service.baseUrl=PdfSmart10ProgressTest.url(server);
+            var request=HttpRequest.newBuilder(root.resolve(path)).header("Content-Type","application/json")
+                    .header("Accept","text/event-stream").timeout(Duration.ofSeconds(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(input))).build();
+            var response=HttpClient.newHttpClient().send(request,HttpResponse.BodyHandlers.ofInputStream());
+            assertEquals(200,response.statusCode());
+            assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/event-stream"));
+            assertEquals("no",response.headers().firstValue("X-Accel-Buffering").orElse(""));
+            try(var reader=new BufferedReader(new InputStreamReader(response.body(),StandardCharsets.UTF_8))) {
+                boolean intermediate=false,complete=false;
+                String line;
+                while((line=reader.readLine())!=null) {
+                    if(!line.startsWith("data:")) continue;
+                    var event=mapper.readTree(line.substring(5).trim());
+                    assertNotEquals("error",event.path("type").asText(),line);
+                    if(event.path("progress").path("cards").asInt()==5) {
+                        assertFalse(complete);intermediate=true;release.countDown();
+                    }
+                    if(event.path("type").asText().equals("complete")) {
+                        complete=true;assertEquals(12,event.path("result").path("proposal").path("cards").size());
+                    }
+                }
+                assertTrue(intermediate);assertTrue(complete);
+            }
+        } finally {release.countDown();service.baseUrl=originalUrl;server.stop(0);}
+    }
+}

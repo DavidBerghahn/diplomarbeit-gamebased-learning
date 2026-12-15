@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
@@ -25,6 +25,23 @@ export interface AiProposal {
   warnings: string[];
 }
 
+export interface AiProgress {
+  stage:
+    | 'READING'
+    | 'EXTRACTING'
+    | 'PREPARING'
+    | 'GENERATING'
+    | 'VALIDATING'
+    | 'COMPLETED'
+    | 'CANCELLED'
+    | 'ERROR';
+  cards: number;
+}
+export type AiEvent =
+  | { type: 'progress'; progress: AiProgress }
+  | { type: 'complete'; result: AiProposal }
+  | { type: 'error'; message: string; status: number };
+
 @Component({
   selector: 'app-create-game',
   imports: [FormsModule, RouterLink],
@@ -35,6 +52,7 @@ export class CreateGame implements OnInit {
   private readonly games = inject(GameRestService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
   selectedGameType: 'smart10' | 'just-one' = 'smart10';
   smart10Mode: Smart10Mode = 'TRUE_FALSE';
   creationMode: 'new-questions' | 'reuse-game' | 'reuse-questions' = 'new-questions';
@@ -60,6 +78,49 @@ export class CreateGame implements OnInit {
   readonly aiResult = signal<AiProposal | null>(null);
   aiReviewed = false;
   readonly aiImported = signal(false);
+  readonly aiProgress = signal<AiProgress | null>(null);
+  readonly aiElapsed = signal(0);
+  private aiAbort: AbortController | null = null;
+  readonly aiSteps = ['PDF auslesen', 'KI vorbereiten', '12 Karten erstellen', 'Quellen prüfen'];
+
+  get aiStep(): number {
+    return ['READING', 'EXTRACTING'].includes(this.aiProgress()?.stage ?? '')
+      ? 0
+      : ['PREPARING', 'GENERATING', 'VALIDATING', 'COMPLETED'].indexOf(
+          this.aiProgress()?.stage ?? '',
+        ) + 1;
+  }
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.aiAbort?.abort());
+  }
+
+  get aiProgressLabel(): string {
+    switch (this.aiProgress()?.stage) {
+      case 'READING':
+        return 'PDF wird hochgeladen …';
+      case 'EXTRACTING':
+        return 'Ausgewählte PDF-Seiten werden ausgelesen …';
+      case 'PREPARING':
+        return 'KI wird vorbereitet und liest den Text …';
+      case 'GENERATING':
+        return 'Wahr/Falsch-Karten werden erstellt …';
+      case 'VALIDATING':
+        return 'Karten und Quellen werden geprüft …';
+      case 'COMPLETED':
+        return 'Vorschlag fertig – bitte Inhalte prüfen.';
+      case 'CANCELLED':
+        return 'Generierung abgebrochen.';
+      case 'ERROR':
+        return 'Generierung fehlgeschlagen.';
+      default:
+        return '';
+    }
+  }
+
+  cancelAi(): void {
+    this.aiAbort?.abort();
+  }
   chooseAiPdf(event: Event): void {
     if (this.aiBusy()) return;
     this.aiFile = (event.target as HTMLInputElement).files?.[0] ?? null;
@@ -67,6 +128,8 @@ export class CreateGame implements OnInit {
     this.aiReviewed = false;
     this.aiImported.set(false);
     this.aiError.set('');
+    this.aiProgress.set(null);
+    this.aiElapsed.set(0);
     if (
       this.aiFile &&
       (!this.aiFile.name.toLowerCase().endsWith('.pdf') || this.aiFile.size > 5 * 1024 * 1024)
@@ -86,6 +149,22 @@ export class CreateGame implements OnInit {
     this.aiResult.set(null);
     this.aiReviewed = false;
     this.aiImported.set(false);
+    const abort = new AbortController();
+    this.aiAbort = abort;
+    this.aiProgress.set({ stage: 'READING', cards: 0 });
+    this.aiElapsed.set(0);
+    const started = Date.now();
+    const clock = setInterval(
+      () => this.aiElapsed.set(Math.floor((Date.now() - started) / 1000)),
+      1000,
+    );
+    const deadline = setTimeout(
+      () =>
+        abort.abort(
+          new Error('Die KI-Anfrage hat das Zeitlimit erreicht. Bitte erneut versuchen.'),
+        ),
+      660_000,
+    );
     try {
       const pdfBase64 = await new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
@@ -93,16 +172,44 @@ export class CreateGame implements OnInit {
         reader.onerror = () => reject(new Error('PDF konnte nicht gelesen werden.'));
         reader.readAsDataURL(this.aiFile!);
       });
-      this.aiResult.set(
-        await this.api.request<AiProposal>('/api/ai/smart10', {
+      abort.signal.throwIfAborted();
+      await this.api.stream<AiEvent>(
+        '/api/ai/smart10/stream',
+        {
           filename: this.aiFile.name,
           pdfBase64,
           pages: this.aiPages.trim(),
-        }),
+        },
+        (event) => {
+          if (abort.signal.aborted || this.destroyRef.destroyed) return;
+          if (event.type === 'error') throw new Error(event.message);
+          if (event.type === 'progress') this.aiProgress.set(event.progress);
+          if (event.type === 'complete') {
+            this.aiResult.set(event.result);
+            this.aiProgress.set({ stage: 'COMPLETED', cards: 12 });
+          }
+        },
+        abort.signal,
       );
+      if (!this.aiResult())
+        throw new Error('Die KI-Verbindung wurde vorzeitig beendet. Bitte erneut versuchen.');
     } catch (error) {
-      this.aiError.set(error instanceof Error ? error.message : 'KI-Generierung fehlgeschlagen.');
+      this.aiResult.set(null);
+      if (
+        abort.signal.aborted &&
+        !(abort.signal.reason instanceof Error && abort.signal.reason.name !== 'AbortError')
+      ) {
+        this.aiProgress.set({ stage: 'CANCELLED', cards: this.aiProgress()?.cards ?? 0 });
+      } else {
+        this.aiProgress.set({ stage: 'ERROR', cards: this.aiProgress()?.cards ?? 0 });
+        const cause = abort.signal.aborted ? abort.signal.reason : error;
+        this.aiError.set(cause instanceof Error ? cause.message : 'KI-Generierung fehlgeschlagen.');
+      }
     } finally {
+      clearInterval(clock);
+      clearTimeout(deadline);
+      this.aiElapsed.set(Math.floor((Date.now() - started) / 1000));
+      this.aiAbort = null;
       this.aiBusy.set(false);
     }
   }
@@ -162,6 +269,7 @@ export class CreateGame implements OnInit {
     return this.selectedGameType === 'just-one';
   }
   selectGameType(type: 'smart10' | 'just-one'): void {
+    if (this.aiBusy()) return;
     this.selectedGameType = type;
     this.questions = [];
     this.newQuestion();
@@ -191,6 +299,7 @@ export class CreateGame implements OnInit {
     });
   }
   changeMode(): void {
+    if (this.aiBusy()) return;
     this.questions = [];
     this.newQuestion();
   }
@@ -243,7 +352,7 @@ export class CreateGame implements OnInit {
     URL.revokeObjectURL(url);
   }
   async submit(): Promise<void> {
-    if (this.busy || this.submitted) return;
+    if (this.busy || this.submitted || this.aiBusy()) return;
     this.busy = true;
     this.saveError = '';
     this.submitted = false;

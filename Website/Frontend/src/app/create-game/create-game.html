@@ -11,9 +11,19 @@
       <section class="panel">
         <h2>Spiel und Modus</h2>
         <div class="game-type-grid">
-          <button type="button" [class.selected]="!justOne" (click)="selectGameType('smart10')">
+          <button
+            type="button"
+            [disabled]="aiBusy()"
+            [class.selected]="!justOne"
+            (click)="selectGameType('smart10')"
+          >
             Smart10 / Quizbattle</button
-          ><button type="button" [class.selected]="justOne" (click)="selectGameType('just-one')">
+          ><button
+            type="button"
+            [disabled]="aiBusy()"
+            [class.selected]="justOne"
+            (click)="selectGameType('just-one')"
+          >
             Just One
           </button>
         </div>
@@ -21,6 +31,7 @@
           <label
             >Smart10-Modus<select
               name="mode"
+              [disabled]="aiBusy()"
               [(ngModel)]="smart10Mode"
               (ngModelChange)="changeMode()"
             >
@@ -52,7 +63,11 @@
       <section class="panel">
         <h2>Inhalte auswählen</h2>
         <label
-          >Ausgangspunkt<select name="creationMode" [(ngModel)]="creationMode">
+          >Ausgangspunkt<select
+            name="creationMode"
+            [(ngModel)]="creationMode"
+            [disabled]="aiBusy()"
+          >
             <option value="new-questions">Neue Inhalte oder CSV-Import</option>
             <option value="reuse-game">Bestehendes Spiel kopieren</option>
             <option value="reuse-questions">Fragen aus bestehendem Spiel übernehmen</option>
@@ -118,11 +133,52 @@
             <button type="button" (click)="generateAi()" [disabled]="aiBusy() || !aiFile">
               {{ aiBusy() ? 'KI erstellt Vorschlag …' : 'KI-Vorschlag erzeugen' }}
             </button>
-            @if (aiBusy()) {
-              <p role="status">
-                Das kann bei einem kurzen Auszug etwa zwei bis drei Minuten dauern. Deine
-                vorhandenen Fragen bleiben erhalten.
-              </p>
+            @if (aiProgress(); as progress) {
+              <div class="ai-progress" [class.failed]="progress.stage === 'ERROR'">
+                <p id="ai-progress-status" role="status">
+                  <strong>{{ aiProgressLabel }}</strong>
+                  @if (progress.stage === 'GENERATING') {
+                    <span> {{ progress.cards }} von 12 Karten erzeugt</span>
+                  }
+                </p>
+                @if (aiBusy() || progress.stage === 'COMPLETED') {
+                  <ol class="ai-steps" aria-label="Verarbeitungsschritte">
+                    @for (step of aiSteps; track $index) {
+                      <li
+                        [class.done]="$index < aiStep"
+                        [class.active]="$index === aiStep"
+                        [attr.aria-current]="$index === aiStep ? 'step' : null"
+                      >
+                        <span aria-hidden="true">{{ $index < aiStep ? '✓' : $index + 1 }}</span
+                        >{{ step }}
+                      </li>
+                    }
+                  </ol>
+                  <progress
+                    max="12"
+                    aria-label="Erzeugte Karten"
+                    aria-describedby="ai-progress-status"
+                    [attr.value]="
+                      progress.stage === 'GENERATING' || progress.stage === 'COMPLETED'
+                        ? progress.cards
+                        : null
+                    "
+                  ></progress>
+                  <p class="ai-progress-hint">
+                    @if (progress.stage === 'GENERATING') {
+                      Der Balken zählt fertige Karten. Danach werden noch alle Quellen geprüft.
+                    } @else if (progress.stage !== 'COMPLETED') {
+                      Für diesen Schritt ist die verbleibende Zeit noch nicht bekannt.
+                    }
+                  </p>
+                }
+                <div class="ai-progress-footer">
+                  <span>{{ aiElapsed() }} Sekunden vergangen</span>
+                  @if (aiBusy()) {
+                    <button type="button" (click)="cancelAi()">Abbrechen</button>
+                  }
+                </div>
+              </div>
             }
             @if (aiError()) {
               <p role="alert" class="submit-error">{{ aiError() }}</p>
@@ -263,7 +319,7 @@
       }
       <div class="bottom-actions">
         <a routerLink="/myGames">Abbrechen</a
-        ><button type="submit" class="save-button" [disabled]="busy || submitted">
+        ><button type="submit" class="save-button" [disabled]="busy || submitted || aiBusy()">
           {{ busy ? 'Speichert …' : submitted ? 'Gespeichert' : 'Spiel speichern' }}
         </button>
       </div>

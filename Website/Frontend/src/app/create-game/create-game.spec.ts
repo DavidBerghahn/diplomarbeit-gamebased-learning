@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { AiProposal, CreateGame } from './create-game';
+import { AiEvent, AiProposal, CreateGame } from './create-game';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MyGames } from '../my-games/my-games';
@@ -29,7 +29,7 @@ describe('CreateGame', () => {
         },
         {
           provide: ApiService,
-          useValue: { request: vi.fn() },
+          useValue: { request: vi.fn(), stream: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -102,8 +102,12 @@ describe('CreateGame', () => {
     harness.detectChanges();
     expect(TestBed.inject(Router).url).toBe('/myGames');
     expect(harness.routeNativeElement?.textContent).toContain('Neues Spiel');
-    expect(harness.routeNativeElement?.querySelector('[role="status"]')?.textContent).toContain('Spiel erstellt!');
-    (harness.routeNativeElement?.querySelector('.success-notice button') as HTMLButtonElement).click();
+    expect(harness.routeNativeElement?.querySelector('[role="status"]')?.textContent).toContain(
+      'Spiel erstellt!',
+    );
+    (
+      harness.routeNativeElement?.querySelector('.success-notice button') as HTMLButtonElement
+    ).click();
     harness.detectChanges();
     expect(harness.routeNativeElement?.querySelector('[role="status"]')).toBeNull();
 
@@ -115,7 +119,9 @@ describe('CreateGame', () => {
   it('keeps the editor open with its content and error when saving fails', async () => {
     component.gameName = 'Nicht gespeichertes Spiel';
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
-    vi.mocked(TestBed.inject(GameRestService).createGame).mockRejectedValue(new Error('Speichern fehlgeschlagen'));
+    vi.mocked(TestBed.inject(GameRestService).createGame).mockRejectedValue(
+      new Error('Speichern fehlgeschlagen'),
+    );
     await component.submit();
     expect(navigate).not.toHaveBeenCalled();
     expect(component.gameName).toBe('Nicht gespeichertes Spiel');
@@ -159,7 +165,7 @@ describe('CreateGame', () => {
   it('keeps content on generation failure and rejects oversized PDFs', async () => {
     const file = new File(['PDF'], 'unterricht.pdf', { type: 'application/pdf' });
     component.chooseAiPdf({ target: { files: [file] } } as unknown as Event);
-    vi.mocked(TestBed.inject(ApiService).request).mockRejectedValue(
+    vi.mocked(TestBed.inject(ApiService).stream).mockRejectedValue(
       new Error('Ollama nicht erreichbar'),
     );
     await component.generateAi();
@@ -176,17 +182,123 @@ describe('CreateGame', () => {
       target: { files: [new File(['PDF'], 'unterricht.pdf')] },
     } as unknown as Event);
     component.aiPages = '2-3';
-    vi.mocked(TestBed.inject(ApiService).request).mockResolvedValue(proposal);
+    vi.mocked(TestBed.inject(ApiService).stream).mockImplementation(
+      async (_path, _body, notify) => {
+        (notify as (event: AiEvent) => void)({ type: 'complete', result: proposal });
+      },
+    );
     await component.generateAi();
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(TestBed.inject(ApiService).request).toHaveBeenCalledWith('/api/ai/smart10', {
-      filename: 'unterricht.pdf',
-      pdfBase64: 'UERG',
-      pages: '2-3',
-    });
+    expect(TestBed.inject(ApiService).stream).toHaveBeenCalledWith(
+      '/api/ai/smart10/stream',
+      {
+        filename: 'unterricht.pdf',
+        pdfBase64: 'UERG',
+        pages: '2-3',
+      },
+      expect.any(Function),
+      expect.any(AbortSignal),
+    );
     expect(fixture.nativeElement.querySelectorAll('.ai-cards li')).toHaveLength(12);
     expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain('PDF-Seite 1');
     expect(component.questions[0].frage).toBe('');
+  });
+
+  it('shows real intermediate card counts without making a partial proposal importable', async () => {
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
+    let emit!: (event: AiEvent) => void;
+    let finish!: () => void;
+    vi.mocked(TestBed.inject(ApiService).stream).mockImplementation((_path, _body, notify) => {
+      emit = notify as typeof emit;
+      return new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    });
+    const generating = component.generateAi();
+    await vi.waitFor(() => expect(emit).toBeDefined());
+    emit({ type: 'progress', progress: { stage: 'PREPARING', cards: 0 } });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('progress').hasAttribute('value')).toBe(false);
+    emit({ type: 'progress', progress: { stage: 'GENERATING', cards: 5 } });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('progress').value).toBe(5);
+    expect(fixture.nativeElement.querySelector('#ai-progress-status').textContent).toContain(
+      '5 von 12',
+    );
+    expect(component.aiResult()).toBeNull();
+    emit({ type: 'progress', progress: { stage: 'VALIDATING', cards: 12 } });
+    expect(component.aiResult()).toBeNull();
+    expect(component.aiBusy()).toBe(true);
+    emit({ type: 'complete', result: proposal });
+    finish();
+    await generating;
+    expect(component.aiProgress()?.stage).toBe('COMPLETED');
+    expect(component.aiResult()).toEqual(proposal);
+    expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
+  });
+
+  it('cancels the request, preserves questions and can retry from zero', async () => {
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
+    component.questions[0].frage = 'Vorhandene Frage';
+    const stream = vi.mocked(TestBed.inject(ApiService).stream);
+    stream.mockImplementation(
+      (_path, _body, _notify, signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+        }),
+    );
+    const generating = component.generateAi();
+    await vi.waitFor(() => expect(stream).toHaveBeenCalledTimes(1));
+    component.cancelAi();
+    await generating;
+    expect(component.aiProgress()?.stage).toBe('CANCELLED');
+    expect(component.aiError()).toBe('');
+    expect(component.aiBusy()).toBe(false);
+    expect(component.aiResult()).toBeNull();
+    expect(component.questions[0].frage).toBe('Vorhandene Frage');
+    stream.mockImplementation(async (_path, _body, notify) => {
+      (notify as (event: AiEvent) => void)({ type: 'complete', result: proposal });
+    });
+    await component.generateAi();
+    expect(component.aiProgress()?.stage).toBe('COMPLETED');
+  });
+
+  it('rejects premature stream completion and reports validation errors instead of success', async () => {
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
+    const stream = vi.mocked(TestBed.inject(ApiService).stream);
+    stream.mockResolvedValue(undefined);
+    await component.generateAi();
+    expect(component.aiError()).toContain('vorzeitig beendet');
+    stream.mockImplementation(async (_path, _body, notify) => {
+      (notify as (event: AiEvent) => void)({
+        type: 'error',
+        message: 'Quellenzitat passt nicht',
+        status: 502,
+      });
+    });
+    await component.generateAi();
+    expect(component.aiError()).toBe('Quellenzitat passt nicht');
+    expect(component.aiResult()).toBeNull();
+    expect(component.aiBusy()).toBe(false);
+  });
+
+  it('aborts an active request when leaving the editor', async () => {
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
+    let activeSignal!: AbortSignal;
+    vi.mocked(TestBed.inject(ApiService).stream).mockImplementation(
+      (_path, _body, _notify, signal) => {
+        activeSignal = signal;
+        return new Promise((_resolve, reject) =>
+          signal.addEventListener('abort', () => reject(signal.reason)),
+        );
+      },
+    );
+    const generating = component.generateAi();
+    await vi.waitFor(() => expect(activeSignal).toBeDefined());
+    fixture.destroy();
+    await generating;
+    expect(activeSignal.aborted).toBe(true);
+    expect(component.aiResult()).toBeNull();
   });
 });
