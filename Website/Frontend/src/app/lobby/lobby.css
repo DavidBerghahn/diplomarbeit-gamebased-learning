@@ -624,3 +624,155 @@ small {
 .score-card h2 {
   margin: 0 0 0.75rem;
 }
+
+/* Clue Jam uses the Brain 12 layout with a phase label in place of the clock. */
+.clue-round-stage {
+  max-width: 13rem;
+}
+
+.clue-round-stage strong {
+  font-size: clamp(1.05rem, 2vw, 1.65rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.design-page .clue-cards {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+}
+
+.clue-board .clue-status,
+.clue-controls .clue-status {
+  margin: 0;
+  color: var(--app-muted);
+  font-size: 0.95rem;
+  opacity: 1;
+}
+
+.clue-words {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.clue-words > div {
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-paper);
+}
+
+.clue-words dt {
+  color: var(--app-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.clue-words dd {
+  margin: 0.2rem 0 0;
+  color: var(--app-ink);
+  font: 800 clamp(1.25rem, 2.5vw, 1.9rem)/1.1 var(--app-display);
+  overflow-wrap: anywhere;
+}
+
+.clue-board .clue-words + .clue-status {
+  margin-top: 0.8rem;
+}
+
+.clue-hints,
+.clue-attempt-list {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clue-hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.clue-hints li {
+  max-width: 100%;
+  padding: 0.4rem 0.65rem;
+  border-radius: var(--app-radius);
+  background: #e8f3fe;
+  color: var(--app-navy);
+  overflow-wrap: anywhere;
+}
+
+.clue-hints .duplicate {
+  background: var(--app-paper);
+  color: var(--app-muted);
+}
+
+.clue-hint-group {
+  margin-top: 1rem;
+}
+
+.clue-hint-group:not(:has(li)) {
+  display: none;
+}
+
+.clue-hint-group h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.9rem;
+}
+
+.clue-hint-group .clue-hints {
+  margin: 0;
+}
+
+.clue-controls {
+  margin-bottom: 1rem;
+  border-color: var(--app-border);
+  border-radius: var(--app-radius);
+}
+
+.clue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.clue-attempt-list {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.clue-attempt-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem 1rem;
+  padding: 0.6rem 0.75rem;
+  border-inline-start: 0.3rem solid var(--team-color);
+  border-radius: var(--app-radius);
+  background: var(--app-paper);
+  color: var(--app-ink);
+}
+
+.clue-attempt-list li > span {
+  display: grid;
+  gap: 0.2rem;
+}
+
+@media (max-width: 560px) {
+  .design-page .clue-round-bar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .clue-round-bar .brain-round-meta {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .clue-round-stage {
+    grid-column: 2;
+    grid-row: 1;
+    max-width: 8rem;
+    border-radius: 0 var(--app-radius) 0 0;
+  }
+}

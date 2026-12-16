@@ -77,19 +77,47 @@
     }
   }
   @if (room(); as r) {
-    @if (r.phase === 'PLAYING' && r.gameType === 'Smart10') {
-      <header class="brain-round-bar">
+    @let brainPlaying = r.phase === 'PLAYING' && r.gameType === 'Smart10';
+    @let clueGame = r.gameType === 'JustOne' && r.phase !== 'LOBBY';
+    @if (brainPlaying || clueGame) {
+      <header class="brain-round-bar" [class.clue-round-bar]="clueGame">
         <div class="brain-round-name">
-          <h1 class="brain-brand">Brain 12</h1>
+          <h1 class="brain-brand">{{ gameTypeLabel(r.gameType) }}</h1>
           <span>{{ gameTitleLabel(r.gameName) }}</span>
         </div>
         <div class="brain-round-meta">
-          <strong>Frage {{ r.questionIndex + 1 }} / {{ r.questionsTotal }}</strong>
+          <strong>
+            {{ clueGame ? 'Runde' : 'Frage' }} {{ r.questionIndex + 1 }} / {{ r.questionsTotal }}
+          </strong>
           <span>Spielcode {{ r.code }} · Host {{ r.hostName }} {{ isHost() ? '(du)' : '' }}</span>
         </div>
-        <div class="brain-round-counter" role="timer" aria-label="Restzeit">
-          <span>Restzeit</span><strong>{{ turnClock(turnSeconds()) }}</strong>
-        </div>
+        @if (brainPlaying) {
+          <div class="brain-round-counter" role="timer" aria-label="Restzeit">
+            <span>Restzeit</span><strong>{{ turnClock(turnSeconds()) }}</strong>
+          </div>
+        } @else {
+          <div class="brain-round-counter clue-round-stage">
+            <strong>
+              @switch (r.justOne?.phase) {
+                @case ('NUMBER') {
+                  Kartenauswahl
+                }
+                @case ('CLUES') {
+                  Hinweise
+                }
+                @case ('GUESS') {
+                  Raten
+                }
+                @case ('DECISION') {
+                  Bewertung
+                }
+                @case ('RESULT') {
+                  Ergebnis
+                }
+              }
+            </strong>
+          </div>
+        }
       </header>
     } @else {
       <header class="room-header">
@@ -115,7 +143,7 @@
     @if (r.demo) {
       <p class="temporary-note">Demo: Dieses Ergebnis wird nicht gespeichert.</p>
     }
-    @if (r.phase !== 'PLAYING' || r.gameType !== 'Smart10') {
+    @if (!brainPlaying && !clueGame) {
       <p>Host: {{ r.hostName }} {{ isHost() ? '(du)' : '' }}</p>
     }
     @if (r.phase === 'LOBBY') {
@@ -161,10 +189,7 @@
         }
       </section>
     }
-    <section
-      class="game-grid"
-      [class.brain-play-grid]="r.phase === 'PLAYING' && r.gameType === 'Smart10'"
-    >
+    <section class="game-grid" [class.brain-play-grid]="brainPlaying || clueGame">
       <div>
         @if (r.phase === 'PLAYING' && r.gameType === 'Smart10') {
           <section class="board-card brain-board">
@@ -266,111 +291,208 @@
           </section>
         }
         @if (r.justOne; as j) {
-          @if (r.phase !== 'LOBBY') {
-            <section class="board-card">
-              <h2>Team {{ r.currentTeam + 1 }} · {{ playerName(j.guesser) }} rät</h2>
+          @if (clueGame) {
+            @let isGuesser = multiplayer.connectionId === j.guesser;
+            @let canGiveClue =
+              currentPlayer()?.team === r.currentTeam &&
+              !isGuesser &&
+              !j.submitted.includes(multiplayer.connectionId || '');
+            <section class="board-card brain-board clue-board">
+              <div class="brain-turn" [style.--team-color]="teamColor(r.currentTeam)">
+                Team {{ r.currentTeam + 1 }} · {{ playerName(j.guesser) }} rät
+              </div>
+
               @if (j.phase === 'NUMBER' && r.phase === 'PLAYING') {
-                <p>Der Ratende wählt eine Zahl, ohne die Begriffe zu sehen.</p>
-                @if (multiplayer.connectionId === j.guesser) {
-                  <div class="answer-actions">
+                <h2>Verdeckte Karte wählen</h2>
+                @if (isGuesser) {
+                  <div class="brain-cards clue-cards">
                     @for (n of [1, 2, 3, 4, 5]; track n) {
                       <button
                         type="button"
+                        class="brain-card"
                         [disabled]="busy()"
+                        [attr.aria-label]="'Verdeckte Karte ' + n + ' wählen'"
                         (click)="justOne('number', { number: n })"
                       >
-                        {{ n }}
+                        <span class="brain-card-number">{{ n }}</span>
                       </button>
                     }
                   </div>
-                }
-              }
-              @if (j.number) {
-                <p>Gewählte Zahl: {{ j.number }}</p>
-              }
-              @if (j.word) {
-                <h2>{{ j.word }}</h2>
-              }
-              @if (j.phase === 'CLUES') {
-                <p>{{ j.submitted.length }} Hinweise abgegeben.</p>
-                @if (
-                  currentPlayer()?.team === r.currentTeam &&
-                  multiplayer.connectionId !== j.guesser &&
-                  !j.submitted.includes(multiplayer.connectionId || '')
-                ) {
-                  <label>Ein Wort als Hinweis<input [(ngModel)]="clueDraft" /></label
-                  ><button
-                    type="button"
-                    [disabled]="busy()"
-                    (click)="justOne('clue', { text: clueDraft() })"
-                  >
-                    Hinweis senden
-                  </button>
                 } @else {
-                  <p>Warte auf die Hinweise deines Teams.</p>
+                  <p class="clue-status">
+                    Warte, bis {{ playerName(j.guesser) }} eine Karte gewählt hat.
+                  </p>
                 }
-              }
-              <div class="player-list">
-                @for (clue of j.clues; track clue.player) {
-                  @if (!clue.duplicate) {
-                    <span>{{ clue.text }}</span>
-                  }
+              } @else {
+                @if (j.phase === 'CLUES') {
+                  <h2>Hinweise sammeln</h2>
+                } @else if (j.phase === 'GUESS') {
+                  <h2>Welcher Begriff ist gesucht?</h2>
+                } @else if (j.phase === 'DECISION' || j.phase === 'RESULT') {
+                  <h2>Teamversuch</h2>
                 }
-              </div>
-              @if (j.phase === 'GUESS' && multiplayer.connectionId === j.guesser) {
-                <label>Welcher Begriff ist gesucht?<input [(ngModel)]="guessDraft" /></label
-                ><button
-                  type="button"
-                  [disabled]="busy()"
-                  (click)="justOne('guess', { text: guessDraft() })"
-                >
-                  Antwort senden
-                </button>
-              }
-              @if (j.guess) {
-                <p>Antwort: {{ j.guess }}</p>
-              }
-              @if (j.phase === 'DECISION' && isHost()) {
-                <div class="answer-actions">
-                  <button
-                    type="button"
-                    [disabled]="busy()"
-                    (click)="justOne('judge', { correct: true })"
-                  >
-                    Gültig · +1 Punkt</button
-                  ><button
-                    type="button"
-                    [disabled]="busy()"
-                    (click)="justOne('judge', { correct: false })"
-                  >
-                    Ungültig · kein Punkt
-                  </button>
-                </div>
-              }
-              @if (j.phase === 'RESULT' && r.phase === 'PLAYING' && isHost()) {
-                <button type="button" [disabled]="busy()" (click)="justOne('next')">
-                  Nächstes Team
-                </button>
-              }
-              <h3>Spielversuche</h3>
-              @for (attempt of j.attempts; track attempt.id; let index = $index) {
-                <p>
-                  Versuch {{ index + 1 }} · Team {{ attempt.team + 1 }} ·
-                  {{
-                    attempt.invalidated ? 'gelöscht' : attempt.awarded ? '+1 Punkt' : 'kein Punkt'
-                  }}
-                  @if (isHost() && !attempt.invalidated) {
-                    <button
-                      type="button"
-                      [disabled]="busy()"
-                      (click)="justOne('invalidate', { attemptId: attempt.id })"
-                    >
-                      Versuch löschen
-                    </button>
+
+                <dl class="clue-words">
+                  @if (j.number) {
+                    <div>
+                      <dt>Karte</dt>
+                      <dd>{{ j.number }}</dd>
+                    </div>
                   }
-                </p>
+                  @if (j.word) {
+                    <div>
+                      <dt>Zielbegriff</dt>
+                      <dd>{{ j.word }}</dd>
+                    </div>
+                  }
+                  @if (j.guess) {
+                    <div>
+                      <dt>Tipp</dt>
+                      <dd>{{ j.guess }}</dd>
+                    </div>
+                  }
+                </dl>
+
+                @if (j.phase === 'CLUES') {
+                  <p class="clue-status" role="status">
+                    {{ j.submitted.length }} Hinweise abgegeben
+                  </p>
+                } @else if (j.clues.length) {
+                  <section class="clue-hint-group" aria-labelledby="clue-hint-title">
+                    <h3 id="clue-hint-title">Hinweise</h3>
+                    <ul class="clue-hints">
+                      @for (clue of j.clues; track $index) {
+                        @if (
+                          !clue.duplicate ||
+                          (isHost() && (j.phase === 'DECISION' || j.phase === 'RESULT'))
+                        ) {
+                          <li [class.duplicate]="clue.duplicate">
+                            {{ clue.text }}{{ clue.duplicate ? ' · doppelt' : '' }}
+                          </li>
+                        }
+                      }
+                    </ul>
+                  </section>
+                }
               }
             </section>
+
+            @if (
+              j.phase === 'CLUES' ||
+              j.phase === 'GUESS' ||
+              j.phase === 'DECISION' ||
+              (j.phase === 'RESULT' && r.phase === 'PLAYING' && isHost())
+            ) {
+              <section class="control-card brain-controls clue-controls" aria-label="Spielaktionen">
+                @switch (j.phase) {
+                  @case ('CLUES') {
+                    @if (canGiveClue) {
+                      <form (ngSubmit)="justOne('clue', { text: clueDraft() })">
+                        <label>
+                          Dein Hinweis
+                          <input class="filter-field" name="clue" [(ngModel)]="clueDraft" />
+                        </label>
+                        <button
+                          type="submit"
+                          class="design-button"
+                          [disabled]="busy() || !clueDraft().trim()"
+                        >
+                          Hinweis senden
+                        </button>
+                      </form>
+                    } @else {
+                      <p class="clue-status">Warte auf die Hinweise des Teams.</p>
+                    }
+                  }
+                  @case ('GUESS') {
+                    @if (isGuesser) {
+                      <form (ngSubmit)="justOne('guess', { text: guessDraft() })">
+                        <label>
+                          Dein Tipp
+                          <input class="filter-field" name="guess" [(ngModel)]="guessDraft" />
+                        </label>
+                        <button
+                          type="submit"
+                          class="design-button"
+                          [disabled]="busy() || !guessDraft().trim()"
+                        >
+                          Tipp abgeben
+                        </button>
+                      </form>
+                    } @else {
+                      <p class="clue-status">Warte auf den Tipp von {{ playerName(j.guesser) }}.</p>
+                    }
+                  }
+                  @case ('DECISION') {
+                    @if (isHost()) {
+                      <h2>Versuch bewerten</h2>
+                      <div class="clue-actions">
+                        <button
+                          type="button"
+                          class="design-button"
+                          [disabled]="busy()"
+                          (click)="justOne('judge', { correct: true })"
+                        >
+                          Gültig · +1 Punkt
+                        </button>
+                        <button
+                          type="button"
+                          class="design-button design-button--secondary"
+                          [disabled]="busy()"
+                          (click)="justOne('judge', { correct: false })"
+                        >
+                          Ungültig · kein Punkt
+                        </button>
+                      </div>
+                    } @else {
+                      <p class="clue-status">Der Host bewertet den Versuch.</p>
+                    }
+                  }
+                  @case ('RESULT') {
+                    <button
+                      type="button"
+                      class="design-button"
+                      [disabled]="busy()"
+                      (click)="justOne('next')"
+                    >
+                      Nächstes Team
+                    </button>
+                  }
+                }
+              </section>
+            }
+
+            @if (j.attempts.length) {
+              <section class="board-card brain-board clue-attempts">
+                <h2>Spielversuche</h2>
+                <ol class="clue-attempt-list">
+                  @for (attempt of j.attempts; track attempt.id; let index = $index) {
+                    <li [style.--team-color]="teamColor(attempt.team)">
+                      <span>
+                        <strong>Versuch {{ index + 1 }} · Team {{ attempt.team + 1 }}</strong>
+                        <span>{{
+                          attempt.invalidated
+                            ? 'Gelöscht'
+                            : attempt.awarded
+                              ? '+1 Punkt'
+                              : 'Kein Punkt'
+                        }}</span>
+                      </span>
+                      @if (isHost() && !attempt.invalidated) {
+                        <button
+                          type="button"
+                          class="design-button design-button--secondary"
+                          [disabled]="busy()"
+                          (click)="justOne('invalidate', { attemptId: attempt.id })"
+                        >
+                          Versuch löschen
+                        </button>
+                      }
+                    </li>
+                  }
+                </ol>
+              </section>
+            }
           }
         }
         @if (r.phase === 'FINISHED') {
@@ -391,10 +513,7 @@
           </section>
         }
       </div>
-      <aside
-        class="score-card"
-        [class.brain-scoreboard]="r.gameType === 'Smart10' && r.phase === 'PLAYING'"
-      >
+      <aside class="score-card" [class.brain-scoreboard]="brainPlaying || clueGame">
         <h2 class="brain-score-title">{{ r.phase === 'LOBBY' ? 'Teams' : 'Punktestand' }}</h2>
         <div class="score-list">
           @for (team of r.teams; track team.number) {
