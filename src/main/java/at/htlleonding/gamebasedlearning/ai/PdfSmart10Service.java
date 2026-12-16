@@ -35,6 +35,7 @@ public class PdfSmart10Service {
     private static final int OUTPUT = 4_096;
     private static final int TARGET_EXCERPT_BYTES = 4_096;
     private static final int MAX_EXCERPT_BYTES = 7_000;
+    private static final int MIN_SOURCE_CHARS = 12;
     private static final String BATCH_TITLE = "Smart10 zum PDF-Lernstoff";
     private static final String BATCH_QUESTION = "Welche Aussagen zum ausgewählten PDF-Lernstoff treffen zu?";
     private static final int MAX_TEXT_BYTES = 30_000;
@@ -61,6 +62,8 @@ public class PdfSmart10Service {
     }
 
     enum BenchmarkMode { AUTO, SINGLE, THREE }
+
+    private record SourcePassage(int id, int page, String quote) { }
 
     record Batch(Map<Integer,String> pages, int first, int size) { }
 
@@ -100,12 +103,19 @@ public class PdfSmart10Service {
             var pages=extract(data,input.pages());
             JsonNode schema=mapper.readTree(resource("smart10.schema.json"));
             String systemTemplate = resource("smart10-system.txt");
-            String system = systemTemplate.replace("{{CARD_RULES}}", """
+            String system = systemTemplate.replace("{{SOURCE_RULES}}", """
+                    Jede Karte braucht die physische PDF-Seite und ein WÖRTLICHES, vollständiges Zitat
+                    dieser Seite, das die Lösung belegt oder die falsche Aussage klar widerlegt.
+                    Erfinde niemals Zitate oder Seiten. Benutze nur die markierten ausgewählten Seiten.""").replace("{{CARD_RULES}}", """
                     Erzeuge genau eine zentrale Smart10-Frage mit 12 inhaltlich unterschiedlichen Aussagen:
                     genau 6 wahr (answer=true), genau 6 falsch (answer=false). Positionen sind 1 bis 12.
                     Ungerade Positionen 1,3,5,7,9,11 sind wahr; gerade Positionen 2,4,6,8,10,12 sind falsch.""");
             String batchSystem = systemTemplate.replace("{{CARD_RULES}}",
-                    "Erzeuge nur die geforderten Kartenpositionen. Ungerade Positionen sind wahr, gerade falsch.");
+                    "Erzeuge nur die geforderten Kartenpositionen. Ungerade Positionen sind wahr, gerade falsch.")
+                    .replace("{{SOURCE_RULES}}", """
+                            Wähle für jede Karte eine nummerierte Quellenstelle [ID] aus diesem Abschnitt,
+                            die die Aussage belegt oder widerlegt. Gib in sourceId nur deren Zahl aus.
+                            Erfinde keine IDs. Gib keine Seitenzahl und kein abgeschriebenes Zitat aus.""");
             String fullPrompt = singlePrompt(excerpt(pages), schema);
             boolean singleFits = fits(system, fullPrompt);
             if (mode == BenchmarkMode.SINGLE && !singleFits)
@@ -115,6 +125,15 @@ public class PdfSmart10Service {
                 case THREE -> allocateCards(planThreeChunks(pages));
                 case SINGLE, AUTO -> multiple ? planBatches(pages) : List.of(new Batch(pages, 1, CARDS));
             };
+            List<Map<Integer,SourcePassage>> batchSources = new ArrayList<>();
+            for (int i = 0; i < batches.size(); i++) {
+                Batch batch = batches.get(i);
+                var sources = multiple ? sourcePassages(batch, i + 1) : Map.<Integer,SourcePassage>of();
+                // The retry prompt is the longer variant. Check all batches before contacting Ollama.
+                if (multiple && !fits(batchSystem, batchPrompt(batch, sources, true)))
+                    throw fail(400, "Ein Textabschnitt ist zu lang für die KI. Bitte weniger Seiten auswählen.");
+                batchSources.add(sources);
+            }
             URI endpoint = endpoint();
             ObjectNode proposal = mapper.createObjectNode();
             if (multiple) proposal.put("title", BATCH_TITLE).put("question", BATCH_QUESTION);
@@ -128,16 +147,15 @@ public class PdfSmart10Service {
                 int[] visible = {cards.size()};
                 int accepted = cards.size();
                 if (multiple) report(progress, "GENERATING", accepted, batchNumber, batchCount, null);
-                ObjectNode format = format(schema, batch, !multiple);
+                var sources = batchSources.get(i);
+                ObjectNode format = format(schema, batch, !multiple, sources);
                 for (int attempt = 0; attempt < 2; attempt++) {
                     boolean retry = attempt > 0;
                     Boolean retryFlag = retry ? Boolean.TRUE : null;
                     if (retry) report(progress, "GENERATING", visible[0], batchNumber, batchCount, retryFlag);
                     String instructions = multiple
-                            ? batchPrompt(batch, retry) : fullPrompt;
+                            ? batchPrompt(batch, sources, retry) : fullPrompt;
                     String systemPrompt = multiple ? batchSystem : system;
-                    if (!fits(systemPrompt, instructions))
-                        throw fail(400, "Ein Textabschnitt ist zu lang für die KI. Bitte weniger Seiten auswählen.");
                     try {
                         var raw = request(endpoint, format, systemPrompt, instructions, start, attempt,
                                 progress == null ? null : count -> {
@@ -146,13 +164,15 @@ public class PdfSmart10Service {
                                 });
                         Set<String> candidateStatements = new HashSet<>(statements);
                         if (!multiple) validateHeading(raw);
-                        validateCards(raw == null ? MissingNode.getInstance() : raw.path("cards"), batch.pages(), batch.first(), batch.size(),
+                        JsonNode batchCards = raw == null ? MissingNode.getInstance() : raw.path("cards");
+                        if (multiple) resolveSources(batchCards, sources);
+                        validateCards(batchCards, batch.pages(), batch.first(), batch.size(),
                                 candidateStatements, new ArrayList<>(), multiple);
                         if (!multiple) {
                             proposal.set("title", raw.path("title"));
                             proposal.set("question", raw.path("question"));
                         }
-                        cards.addAll((ArrayNode) raw.path("cards"));
+                        cards.addAll((ArrayNode) batchCards);
                         statements = candidateStatements;
                         if (multiple && visible[0] < cards.size())
                             report(progress, "GENERATING", cards.size(), batchNumber, batchCount, retryFlag);
@@ -183,12 +203,53 @@ public class PdfSmart10Service {
                 + "\nAntwortstruktur:\n" + schema;
     }
 
-    private static String batchPrompt(Batch batch, boolean retry) {
-        return "Zentrale Frage: " + BATCH_QUESTION
-                + "\nGib nur die Karten aus. Erzeuge die Positionen " + batch.first() + " bis " + (batch.first() + batch.size() - 1)
-                + " im JSON-Schema. Belege jede Karte mit einem wörtlichen Zitat aus diesem Abschnitt. "
-                + (retry ? "Wähle andere, unterschiedliche Fakten und prüfe jedes Zitat und die Seitenzahl genau. " : "")
-                + "\n" + excerpt(batch.pages());
+    private static Map<Integer,SourcePassage> sourcePassages(Batch batch, int batchNumber) {
+        Map<Integer,SourcePassage> sources = new LinkedHashMap<>();
+        int id = batchNumber * 1000;
+        for (var entry : batch.pages().entrySet()) {
+            String rest = entry.getValue();
+            while (!rest.isEmpty()) {
+                // Use sentence or word boundaries where possible and keep the original normalized text.
+                int end = rest.length() <= 252 ? rest.length() : splitAt(rest, 240, 1);
+                String quote = rest.substring(0, end).stripTrailing();
+                if (quote.length() >= MIN_SOURCE_CHARS) {
+                    var passage = new SourcePassage(++id, entry.getKey(), quote);
+                    sources.put(passage.id(), passage);
+                }
+                rest = rest.substring(end).stripLeading();
+            }
+        }
+        if (sources.isEmpty()) throw fail(400, "Ein PDF-Abschnitt enthält keine ausreichend lange Quellenstelle.");
+        return sources;
+    }
+
+    private static String batchPrompt(Batch batch, Map<Integer,SourcePassage> sources, boolean retry) {
+        var prompt = new StringBuilder("Zentrale Frage: ").append(BATCH_QUESTION)
+                .append("\nGib nur die Karten aus. Erzeuge Positionen ").append(batch.first()).append(" bis ")
+                .append(batch.first() + batch.size() - 1).append(" und wähle für jede Karte eine sourceId.\n");
+        if (retry) prompt.append("Wähle unterschiedliche Fakten und prüfe jede Quellen-ID genau.\n");
+        int page = -1;
+        for (var passage : sources.values()) {
+            if (page != passage.page()) {
+                page = passage.page();
+                prompt.append(marker(page));
+            }
+            prompt.append('[').append(passage.id()).append("] ").append(passage.quote()).append('\n');
+        }
+        return prompt.toString();
+    }
+
+    private static void resolveSources(JsonNode cards, Map<Integer,SourcePassage> sources) {
+        if (!cards.isArray()) return; // validateCards handles a missing or malformed array.
+        for (JsonNode card : cards) {
+            JsonNode id = card.path("sourceId");
+            SourcePassage passage = id.isInt() ? sources.get(id.intValue()) : null;
+            if (passage == null || card.has("source"))
+                throw new InvalidProposal("Eine KI-Quellen-ID fehlt oder gehört nicht zum aktuellen PDF-Abschnitt.");
+            var object = (ObjectNode) card;
+            object.remove("sourceId");
+            object.putObject("source").put("page", passage.page()).put("quote", passage.quote());
+        }
     }
 
     private static int bytes(String value) { return value.getBytes(StandardCharsets.UTF_8).length; }
@@ -253,6 +314,8 @@ public class PdfSmart10Service {
                 int room = limit - used - overhead;
                 int end = bytes(rest) <= room ? rest.length() : splitAt(rest, room, minRoom);
                 if (end > 0) {
+                    // A tiny suffix cannot supply a source. The full prompt budget is checked separately.
+                    if (rest.substring(end).stripLeading().length() < MIN_SOURCE_CHARS) end = rest.length();
                     String fragment = rest.substring(0, end).stripTrailing();
                     chunk.put(entry.getKey(), fragment);
                     used += overhead + bytes(fragment);
@@ -292,7 +355,7 @@ public class PdfSmart10Service {
         return end;
     }
 
-    private ObjectNode format(JsonNode schema, Batch batch, boolean heading) {
+    private ObjectNode format(JsonNode schema, Batch batch, boolean heading, Map<Integer,SourcePassage> sources) {
         ObjectNode format = schema.deepCopy();
         ObjectNode properties = (ObjectNode) format.path("properties");
         if (!heading) {
@@ -310,8 +373,14 @@ public class PdfSmart10Service {
             ArrayNode required = ordered.putArray("required");
             ObjectNode fields = ordered.putObject("properties");
             for (String key : List.of("position", "answer", "source", "statement", "explanation")) {
-                required.add(key);
-                fields.set(key, item.path("properties").path(key).deepCopy());
+                if ("source".equals(key) && !heading) {
+                    required.add("sourceId");
+                    ArrayNode ids = fields.putObject("sourceId").put("type", "integer").putArray("enum");
+                    sources.keySet().forEach(ids::add);
+                } else {
+                    required.add(key);
+                    fields.set(key, item.path("properties").path(key).deepCopy());
+                }
             }
             ((ObjectNode) fields.path("position")).put("const", position);
             ((ObjectNode) fields.path("answer")).put("const", position % 2 == 1);
@@ -511,7 +580,7 @@ public class PdfSmart10Service {
                     || !positions.add(position)
                     || !card.path("answer").isBoolean() || !text(card.path("statement"),10,400)
                     || !text(card.path("explanation"),10,600) || !source.path("page").isInt()
-                    || !text(source.path("quote"),12,600)) throw new InvalidProposal("Ungültige oder unvollständige KI-Karte. Bitte erneut versuchen.");
+                    || !text(source.path("quote"),MIN_SOURCE_CHARS,600)) throw new InvalidProposal("Ungültige oder unvollständige KI-Karte. Bitte erneut versuchen.");
             String canonical=normalize(card.path("statement").asText()).toLowerCase(Locale.ROOT).replaceAll("[.!?]+$","");
             if(!statements.add(canonical)) throw new InvalidProposal("Die KI hat doppelte Aussagen erzeugt. Bitte erneut versuchen.");
             String page=pages.get(source.path("page").asInt()),quote=normalize(source.path("quote").asText());

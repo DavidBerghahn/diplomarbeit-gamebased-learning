@@ -15,7 +15,5 @@ um einen wahren Quellensatz als falsch zu rechtfertigen. Erzeuge für jede Karte
 zuerst Quelle und Lösung, dann die Aussage. Nutze das Beispiel mit Bytes nicht.
 Formuliere eindeutig und verwende verschiedene Fakten. Vermeide doppelte oder nur
 negierte Varianten derselben Aussage. Bei falschen Aussagen begründe die Korrektur.
-Jede Karte braucht die physische PDF-Seite und ein WÖRTLICHES, vollständiges Zitat
-dieser Seite, das die Lösung belegt oder die falsche Aussage klar widerlegt.
-Erfinde niemals Zitate oder Seiten. Benutze nur die markierten ausgewählten Seiten.
+{{SOURCE_RULES}}
 Antworte ausschließlich gemäß dem übergebenen JSON-Schema, ohne Markdown.

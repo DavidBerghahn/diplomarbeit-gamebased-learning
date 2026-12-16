@@ -2,6 +2,12 @@
 
 Stand: 16. Dezember 2026
 
+## Live-PDF-Test mit Play2Learn (16. Dezember)
+
+- `4c05e57` vereinte das Play2Learn-Design und PDF-Batches auf `main`. CI-Lauf [49798267277](https://github.com/DavidBerghahn/diplomarbeit-gamebased-learning/actions/runs/49798267277) war erfolgreich. Rollout geprüft mit bereitem API-Pod, Editor HTTP 200 und PostgreSQL `UP`. Ollama auf dem schnellen Knoten nutzt 4 CPU Request, 8 CPU Limit und für neue Anfragen 8 Modellthreads.
+- Echtes LeoCloud-Modell mit dem Generator aus dem App-Commit getestet. Seiten 1–3 des Programmiersprachen-Beispiels ergaben zwölf Karten in 223,2 Sekunden ohne automatische Warnungen. Seiten 1–6 scheiterten im ersten Abschnitt an einem nicht wörtlichen Zitat, auch beim Wiederholen. Das führte zur serverseitigen Auflösung der Quellen-IDs im Mehrabschnittspfad. Der vollständige Browserlauf blieb beim Schul-Login hängen.
+- Bei etwa 1.625 UTF-8-Bytes pro Seite wie in diesem Beispiel deckt das Textbudget rechnerisch rund 18 Seiten ab. Das ist eine Kapazitätsschätzung. Die Laufzeit und inhaltliche Qualität müssen an längeren realen Dokumenten gemessen werden.
+
 ## Lange PDFs abschnittsweise für Smart10 verarbeiten (16. Dezember)
 
 - Hauptcheckout per Fast-forward auf `abcf3f7` aktualisiert. Der wiederherstellbare Frageneditor aus diesem Commit ist die Basis für die neuen Upload- und Fortschrittshinweise.

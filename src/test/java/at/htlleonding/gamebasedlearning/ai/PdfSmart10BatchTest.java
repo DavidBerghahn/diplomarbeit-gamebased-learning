@@ -25,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class PdfSmart10BatchTest {
     private static final String QUESTION = "Welche Aussagen zum ausgewählten PDF-Lernstoff treffen zu?";
     private static final Pattern FACT = Pattern.compile("Fakt [A-Z][0-9]{3} beschreibt einen Testablauf\\.");
+    private static final Pattern PASSAGE = Pattern.compile("^\\[(\\d+)] (.+)$", Pattern.MULTILINE);
     private final PdfSmart10Test fixtures = new PdfSmart10Test();
     private final List<JsonNode> requests = new CopyOnWriteArrayList<>();
 
@@ -43,8 +44,18 @@ class PdfSmart10BatchTest {
             for (int i = 0; i < cards.size(); i++) {
                 assertEquals(i + 1, cards.get(i).path("position").asInt());
                 assertEquals(i % 2 == 0, cards.get(i).path("answer").asBoolean());
+                var card = cards.get(i);
+                assertFalse(card.has("sourceId"));
+                var request = requests.get(i < 4 ? 0 : i < 8 ? 2 : 3);
+                String prompt = prompt(request);
+                var passage = PASSAGE.matcher(prompt);
+                assertTrue(passage.find());
+                assertEquals(pageAt(prompt, passage.start()), card.path("source").path("page").asInt());
+                assertEquals(passage.group(2), card.path("source").path("quote").asText());
             }
             assertEquals(4, requests.size());
+            assertEquals(sourceIds(requests.get(1)), sourceIds(requests.get(2)));
+            assertNotEquals(sourceIds(requests.get(0)).get(0), sourceIds(requests.get(1)).get(0));
             assertTrue(prompt(requests.get(1)).contains("=== PDF-SEITE 1 ==="));
             assertFalse(prompt(requests.get(1)).contains("Fakt A000 beschreibt"));
             assertEquals(List.of(1, 5, 5, 9), requests.stream().map(r -> positions(r).get(0)
@@ -99,7 +110,7 @@ class PdfSmart10BatchTest {
     }
 
     @Test
-    void rejectsRepeatedBadCitationFromAnotherFragmentOfTheSamePage() throws Exception {
+    void rejectsRepeatedSourceIdFromAnotherBatch() throws Exception {
         var service = fixtures.service();
         var server = server(true);
         service.baseUrl = PdfSmart10ProgressTest.url(server);
@@ -133,6 +144,39 @@ class PdfSmart10BatchTest {
         }
     }
 
+    @Test
+    void keepsTinyFinalSuffixWithItsPageInsteadOfCreatingAnExtraBatch() {
+        var pages = new java.util.LinkedHashMap<Integer, String>();
+        int pageTextBudget = 4096 - "=== PDF-SEITE 1 ===\n\n\n".length();
+        pages.put(1, "x".repeat(pageTextBudget));
+        String lastPage = "y".repeat(pageTextBudget - 1) + " Rest";
+        pages.put(2, lastPage);
+
+        var batches = PdfSmart10Service.planBatches(pages);
+        assertEquals(2, batches.size());
+        assertEquals(lastPage, batches.getLast().pages().get(2));
+        assertEquals(List.of(6, 6), batches.stream().map(PdfSmart10Service.Batch::size).toList());
+    }
+
+    @Test
+    void annotatesNearLimitWithinSixRequests() throws Exception {
+        var service = fixtures.service();
+        var server = server(false, false);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        try {
+            var result = service.generate(input(6, 70));
+            assertEquals(12, result.proposal().path("cards").size());
+            assertEquals(6, requests.size());
+            assertTrue(requests.stream().allMatch(r -> positions(r).size() == 2));
+            assertTrue(requests.stream().allMatch(r ->
+                    r.path("messages").get(0).path("content").asText().getBytes(StandardCharsets.UTF_8).length
+                            + prompt(r).getBytes(StandardCharsets.UTF_8).length + 4096 + 512 <= 16384));
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
     private HttpServer server(boolean alwaysInvalid) throws Exception {
         return server(alwaysInvalid, true);
     }
@@ -153,17 +197,23 @@ class PdfSmart10BatchTest {
                 for (JsonNode spec : positions(request)) {
                     var fields = spec.path("properties");
                     int position = fields.path("position").path("const").asInt();
-                    if (!facts.find()) throw new IllegalStateException("Fehlender Testfakt");
-                    int pageMarker = prompt.lastIndexOf("=== PDF-SEITE ", facts.start()) + "=== PDF-SEITE ".length();
-                    int page = Integer.parseInt(prompt.substring(pageMarker, prompt.indexOf(' ', pageMarker)));
                     ObjectNode card = cards.addObject().put("position", position)
                             .put("answer", position % 2 == 1)
                             .put("statement", "Eindeutige Aussage Nummer " + position)
                             .put("explanation", "Diese Aussage wird mit dem Testfakt geprueft.");
                     boolean invalid = injectInvalid && position == 5 && (attempt == 2 || alwaysInvalid);
-                    // The preceding batch contains the opening fact of page 1.
-                    card.putObject("source").put("page", invalid ? 1 : page)
-                            .put("quote", invalid ? "Fakt A000 beschreibt einen Testablauf." : facts.group());
+                    if (fields.has("sourceId")) {
+                        var passage = PASSAGE.matcher(prompt);
+                        if (!passage.find()) throw new IllegalStateException("Fehlende Quellenstellen");
+                        int id = Integer.parseInt(passage.group(1));
+                        if (!sourceIds(request).get(0).equals(fixtures.mapper.getNodeFactory().numberNode(id)))
+                            throw new IllegalStateException("Quellen-ID fehlt im Schema");
+                        // The first ID from another batch must not resolve even on the same page.
+                        card.put("sourceId", invalid ? sourceIds(requests.getFirst()).get(0).asInt() : id);
+                    } else {
+                        if (!facts.find()) throw new IllegalStateException("Fehlender Testfakt");
+                        card.putObject("source").put("page", pageAt(prompt, facts.start())).put("quote", facts.group());
+                    }
                 }
                 var response = fixtures.mapper.createObjectNode().put("done", true).put("done_reason", "stop");
                 response.putObject("message").put("content", result.toString());
@@ -176,6 +226,15 @@ class PdfSmart10BatchTest {
         });
         server.start();
         return server;
+    }
+
+    private static int pageAt(String prompt, int offset) {
+        int start = prompt.lastIndexOf("=== PDF-SEITE ", offset) + "=== PDF-SEITE ".length();
+        return Integer.parseInt(prompt.substring(start, prompt.indexOf(' ', start)));
+    }
+
+    private static JsonNode sourceIds(JsonNode request) {
+        return positions(request).get(0).path("properties").path("sourceId").path("enum");
     }
 
     private static JsonNode positions(JsonNode request) {

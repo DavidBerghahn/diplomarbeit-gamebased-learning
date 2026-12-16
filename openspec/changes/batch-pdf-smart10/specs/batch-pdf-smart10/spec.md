@@ -10,6 +10,12 @@ Das System SHALL textreiche Seitenauszüge innerhalb eines begrenzten Eingabebud
 - **THEN** liefert das System zwölf fortlaufend nummerierte Karten mit sechs wahren und sechs falschen Aussagen unter einer gemeinsamen Frage
 - **AND** die Quellenseiten entsprechen den physischen PDF-Seiten der jeweils übermittelten Abschnitte.
 
+#### Scenario: Quellenstelle über eine ID ausgewählt
+
+- **WHEN** Ollama in einem Abschnitt eine gültige Quellen-ID zurückgibt
+- **THEN** setzt das Backend Seite und Zitat aus der dazugehörigen Originalstelle
+- **AND** eine unbekannte ID wird wie eine ungültige Quelle behandelt.
+
 #### Scenario: Ungültige Karte in einem Abschnitt
 
 - **WHEN** die Karten eines Abschnitts ein ungültiges Zitat oder eine doppelte Aussage enthalten
