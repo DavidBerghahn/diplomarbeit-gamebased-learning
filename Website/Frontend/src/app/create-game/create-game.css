@@ -213,6 +213,64 @@ button:disabled {
   background: #f7fbff;
   min-width: 0;
 }
+.editor-toolbar,
+.question-header,
+.card-edit-actions,
+.removed-questions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.editor-toolbar > div {
+  flex: 1 1 280px;
+}
+.editor-toolbar p {
+  margin-bottom: 0;
+}
+.question-count {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 20px;
+  background: #eaf7ff;
+  font-size: 0.9rem;
+}
+.question-header {
+  margin-bottom: 1rem;
+}
+.question-header h2 {
+  margin: 0;
+}
+.remove-question-button {
+  color: #b42318;
+  border-color: #efb4ae;
+}
+.card-edit-actions {
+  align-items: stretch;
+  margin-top: 1rem;
+}
+.card-edit-actions button {
+  padding: 0.5rem 0.65rem;
+  font-size: 0.8rem;
+}
+.removed-questions ul {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 0;
+}
+.removed-questions li {
+  padding: 0.75rem 0;
+  border-top: 1px solid #dceaf4;
+}
+.removed-questions li span {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+.editor-hint {
+  font-size: 0.85rem;
+  color: #56728b;
+}
 .bottom-actions {
   display: flex;
   justify-content: space-between;

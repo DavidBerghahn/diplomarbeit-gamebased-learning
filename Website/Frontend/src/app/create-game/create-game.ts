@@ -43,6 +43,16 @@ export type AiEvent =
   | { type: 'complete'; result: AiProposal }
   | { type: 'error'; message: string; status: number };
 
+type Smart10Card = NonNullable<Question['karten']>[number];
+interface RemovedQuestion {
+  question: Question;
+  index: number;
+}
+interface EditorDraft {
+  questions: Question[];
+  removed: RemovedQuestion[];
+}
+
 @Component({
   selector: 'app-create-game',
   imports: [FormsModule, RouterLink],
@@ -63,6 +73,13 @@ export class CreateGame implements OnInit {
   subject = '';
   tags = '';
   questions: Question[] = [];
+  readonly removedQuestions = signal<RemovedQuestion[]>([]);
+  private readonly drafts = new Map<string, EditorDraft>();
+  private activeDraft = 'smart10:TRUE_FALSE';
+  private readonly aiOriginals = new WeakMap<Question, Question>();
+  private readonly clearedCards = new WeakMap<Question, Map<number, Smart10Card>>();
+  private readonly questionKeys = new WeakMap<Question, number>();
+  private nextQuestionKey = 0;
   catalog: Game[] = [];
   selectedGameId = '';
   submitted = false;
@@ -233,10 +250,8 @@ export class CreateGame implements OnInit {
     )
       return;
     const proposal = result.proposal;
-    this.questions = this.questions.filter(
-      (q) => q.frage.trim() || q.karten?.some((c) => c.text.trim()),
-    );
-    this.questions.push({
+    this.questions = this.questions.filter((q) => this.hasQuestionContent(q));
+    const question: Question = {
       typ: 'TRUE_FALSE',
       modus: 'TRUE_FALSE',
       frage: proposal.question,
@@ -246,7 +261,9 @@ export class CreateGame implements OnInit {
         text: c.statement,
         loesung: c.answer,
       })),
-    });
+    };
+    this.aiOriginals.set(question, structuredClone(question));
+    this.questions.push(question);
     if (!this.gameName.trim()) this.gameName = proposal.title;
     this.aiImported.set(true);
     this.submitted = false;
@@ -276,14 +293,15 @@ export class CreateGame implements OnInit {
     return this.selectedGameType === 'just-one';
   }
   selectGameType(type: 'smart10' | 'just-one'): void {
-    if (this.aiBusy()) return;
+    if (this.aiBusy() || type === this.selectedGameType) return;
     this.selectedGameType = type;
-    this.questions = [];
-    this.newQuestion();
+    this.activateDraft();
     this.library = [];
     this.selectedQuestions.clear();
+    this.selectedGameId = '';
   }
   newQuestion(): void {
+    this.markEdited();
     this.questions.push({
       typ: this.justOne ? 'JUST_ONE' : this.smart10Mode,
       modus: this.justOne ? undefined : this.smart10Mode,
@@ -307,8 +325,102 @@ export class CreateGame implements OnInit {
   }
   changeMode(): void {
     if (this.aiBusy()) return;
-    this.questions = [];
-    this.newQuestion();
+    this.activateDraft();
+  }
+  private activateDraft(): void {
+    const key = this.justOne ? 'just-one' : 'smart10:' + this.smart10Mode;
+    if (key === this.activeDraft) return;
+    this.drafts.set(this.activeDraft, {
+      questions: this.questions,
+      removed: this.removedQuestions(),
+    });
+    this.activeDraft = key;
+    const draft = this.drafts.get(key);
+    this.questions = draft?.questions ?? [];
+    this.removedQuestions.set(draft?.removed ?? []);
+    this.markEdited();
+    if (!draft) this.newQuestion();
+  }
+  private markEdited(): void {
+    this.submitted = false;
+    this.saved = null;
+    this.saveError = '';
+  }
+  private hasQuestionContent(question: Question): boolean {
+    return !!(
+      question.frage.trim() ||
+      question.karten?.some((card) => card.text.trim()) ||
+      question.antwortmoeglichkeiten.some((option) => option.text.trim()) ||
+      this.aiOriginals.has(question) ||
+      this.clearedCards.get(question)?.size
+    );
+  }
+  questionKey(question: Question): number {
+    if (!this.questionKeys.has(question)) this.questionKeys.set(question, this.nextQuestionKey++);
+    return this.questionKeys.get(question)!;
+  }
+  removeQuestion(question: Question): void {
+    const index = this.questions.indexOf(question);
+    if (index < 0 || this.busy) return;
+    this.removedQuestions.update((removed) => [...removed, { question, index }]);
+    this.questions = this.questions.filter((entry) => entry !== question);
+    this.markEdited();
+  }
+  restoreQuestion(removed: RemovedQuestion): void {
+    if (!this.removedQuestions().includes(removed) || this.busy) return;
+    this.questions.splice(Math.min(removed.index, this.questions.length), 0, removed.question);
+    this.removedQuestions.update((entries) => entries.filter((entry) => entry !== removed));
+    this.markEdited();
+  }
+  clearCard(question: Question, card: Smart10Card): void {
+    if (!card.text.trim() || this.busy) return;
+    let backups = this.clearedCards.get(question);
+    if (!backups) {
+      backups = new Map();
+      this.clearedCards.set(question, backups);
+    }
+    backups.set(card.position, { ...card });
+    card.text = '';
+    card.loesung =
+      question.typ === 'TRUE_FALSE' ? true : question.typ === 'ORDERING' ? card.position : '';
+    this.markEdited();
+  }
+  private cardBackup(question: Question, position: number): Smart10Card | undefined {
+    return (
+      this.clearedCards.get(question)?.get(position) ??
+      this.aiOriginals.get(question)?.karten?.find((card) => card.position === position)
+    );
+  }
+  canRestoreCard(question: Question, card: Smart10Card): boolean {
+    const backup = this.cardBackup(question, card.position);
+    return !!backup && (backup.text !== card.text || backup.loesung !== card.loesung);
+  }
+  restoreCard(question: Question, card: Smart10Card): void {
+    const backup = this.cardBackup(question, card.position);
+    if (!backup || this.busy) return;
+    Object.assign(card, backup);
+    this.clearedCards.get(question)?.delete(card.position);
+    this.markEdited();
+  }
+  hasEmptyRecoverableCards(question: Question): boolean {
+    return !!question.karten?.some(
+      (card) => !card.text.trim() && this.canRestoreCard(question, card),
+    );
+  }
+  restoreEmptyCards(question: Question): void {
+    question.karten
+      ?.filter((card) => !card.text.trim())
+      .forEach((card) => this.restoreCard(question, card));
+  }
+  canRestoreQuestionText(question: Question): boolean {
+    const original = this.aiOriginals.get(question);
+    return !!original && question.frage !== original.frage;
+  }
+  restoreQuestionText(question: Question): void {
+    const original = this.aiOriginals.get(question);
+    if (!original || this.busy) return;
+    question.frage = original.frage;
+    this.markEdited();
   }
   async loadLibrary(): Promise<void> {
     try {
@@ -335,12 +447,12 @@ export class CreateGame implements OnInit {
     try {
       if (file.size > 2_000_000) throw new Error('CSV-Datei ist größer als 2 MB.');
       const parsed = parseGameCsv(await file.text(), this.justOne);
-      this.questions = parsed;
+      this.questions = [...this.questions.filter((q) => this.hasQuestionContent(q)), ...parsed];
       this.creationMode = 'new-questions';
       this.csvMessage =
         parsed.length +
-        ' Fragen/Karten importiert. Bitte Vorschau prüfen und anschließend speichern.';
-      this.saveError = '';
+        ' Fragen/Karten hinzugefügt. Bitte Vorschau prüfen und anschließend speichern.';
+      this.markEdited();
     } catch (error) {
       this.csvMessage = '';
       this.saveError = error instanceof Error ? error.message : 'CSV ungültig';

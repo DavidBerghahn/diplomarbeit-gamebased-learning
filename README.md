@@ -22,6 +22,20 @@ Vorschau und Quellen prüfen, die Bestätigung setzen und in den Editor überneh
 Erst „Spiel speichern“ legt ein Spiel an. Quellen sind zusätzlich als JSON downloadbar;
 das bestehende Spielschema speichert diese Quellen noch nicht.
 
+Nach der KI-Übernahme führt „Übernommene Fragen bearbeiten“ zum Frageneditor.
+Dort lassen sich eigene Fragen hinzufügen und einzelne Fragen entfernen, auch die
+letzte. Unter „Entfernte Fragen“ können sie mit ihren bearbeiteten Karten wieder
+eingesetzt werden. „Karte leeren“ leert nur einen der zwölf Kartenplätze; gesicherte
+Inhalte lassen sich pro Karte wiederherstellen. Bei KI-Karten funktioniert das auch,
+wenn der Text direkt im Eingabefeld gelöscht wurde. „Leere Karten wiederherstellen“
+füllt nur leere Karten und erhält ausgefüllte, selbst bearbeitete Karten. Ein geänderter
+zentraler KI-Fragetext kann separat wiederhergestellt werden.
+
+Beim Wechsel von Spieltyp oder Smart10-Modus bleiben die jeweiligen Fragenlisten im
+offenen Editor erhalten und erscheinen bei der Rückkehr wieder. CSV-Import ergänzt
+vorhandene Fragen. Diese Wiederherstellungsdaten gelten nur bis zum Verlassen oder
+Neuladen der Seite und werden nicht als Spielinhalte gespeichert.
+
 Backend, Frontend und der lokale Ollama-Dienst müssen laufen. Die Dev-Konfiguration
 nutzt `http://127.0.0.1:11434` mit `qwen3.5:4b-q4_K_M`. Für einen späteren Serverbetrieb
 sind `OLLAMA_ENABLED=true`, `OLLAMA_URL` und gegebenenfalls `OLLAMA_MODEL` zu setzen.

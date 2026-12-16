@@ -2,6 +2,14 @@
 
 Stand: 16. Dezember 2026
 
+## KI-Inhalte im Editor bearbeiten und wiederherstellen (16. Dezember)
+
+- Nutzer beauftragt sauberen Pull und Umsetzung des nächsten Editor-Schritts. Checkout war auf 37b34d6 sauber; `git pull --ff-only origin main` aktualisierte konfliktfrei auf b3584fe, einschließlich Team-Hotfix 17c5456 und Cloud-/Diagrammdokumentation. Keine lokalen Dateien verworfen. Umsetzung weiterhin in diesem Chat gemäß bestehender Entscheidung.
+- Sichtbarer Frageneditor nach KI-Übernahme: manuelle Fragen ergänzen, jede Frage einschließlich der letzten entfernen und unter „Entfernte Fragen“ mit ihren bearbeiteten Inhalten zurückholen. Stabile Formularidentitäten verhindern, dass beim Entfernen Nachbarfelder vertauscht werden. Nur aktive Fragen werden gespeichert; Wiederherstellungsdaten bleiben UI-intern.
+- Smart10-Karten einzeln leeren und wiederherstellen; zwölf Plätze bleiben erhalten. Separat kopierte KI-Originale erlauben Wiederherstellung auch nach direktem Löschen eines Textfelds. Sammelaktion füllt nur leere Karten; zentrale KI-Frage separat wiederherstellbar. Auch vollständig geleerte, wiederherstellbare KI-Fragen bleiben bei einem weiteren Import erhalten. Keine neue Modellanfrage zur Wiederherstellung.
+- Wiederholte Spieltypauswahl löscht nichts. Zwischen Spieltypen und Smart10-Modi bleiben die jeweiligen Listen einschließlich entfernter Fragen und Kartensicherungen im Arbeitsspeicher erhalten. CSV ergänzt vorhandene Fragen. Hinweise im Editor und README: keine dauerhaften Browserentwürfe; Wiederherstellung endet beim Neuladen/Verlassen.
+- Verifikation: 99 Frontendtests und Produktionsbuild erfolgreich, einschließlich acht neuer Regressionstests für Ergänzung, Einzelentfernung, letzte Frage, Kartensicherungen, direkte Feldlöschung, weitere PDF-/CSV-Übernahme, Auswahlwechsel und tatsächliche Formularbedienung. OpenSpec `recoverable-question-editor` und Diff-Prüfung erfolgreich. Keine Backendänderung; Backendtests für diesen Frontendauftrag nicht erneut ausgeführt. Kein neuer manueller Schullogin-/Browser-End-to-End-Test, kein Commit, Push oder Rollout.
+
 ## LeoCloud-Pilot für PDF-Fragengenerierung (16. Dezember 2026)
 
 - Der anschließende Hotfix `17c5456` läuft auf LeoCloud ([CI-Lauf 49754539550](https://github.com/DavidBerghahn/diplomarbeit-gamebased-learning/actions/runs/49754539550)). Der PDF-Stream sendet alle zehn Sekunden ein Signal. Lokaler HTTP-Test und CI bestanden. Nach dem Rollout waren Editor, PostgreSQL und das konfigurierte Ollama-Modell erreichbar. Der vollständige Durchlauf mit Schullogin steht noch aus. Beim Beispiel-PDF passen die Abschnitte 1–3 und 4–6 jeweils in das Textbudget. Alle sechs Seiten zusammen überschreiten es.

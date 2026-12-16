@@ -41,6 +41,10 @@
             </select></label
           >
         }
+        <p class="editor-hint">
+          Beim Wechsel von Spiel oder Modus bleiben deine bisherigen Fragen im offenen Editor
+          erhalten. Wähle die vorherige Auswahl, um sie wieder zu sehen.
+        </p>
       </section>
       <section class="panel">
         <h2>Grunddaten</h2>
@@ -220,6 +224,9 @@
                   Speichern bei Bedarf an.</label
                 >
                 <div class="bottom-actions">
+                  @if (aiImported()) {
+                    <a href="#question-editor">Übernommene Fragen bearbeiten</a>
+                  }
                   <button type="button" (click)="downloadAi()">
                     Vorschlag mit Quellen herunterladen
                   </button>
@@ -250,22 +257,77 @@
             <p role="status">{{ csvMessage }}</p>
           }
         </section>
-        @for (question of questions; track $index; let qi = $index) {
-          <section class="panel">
-            <h2>{{ justOne ? 'Begriffskarte' : 'Zentrale Frage' }} {{ qi + 1 }}</h2>
+        <section class="panel editor-toolbar" id="question-editor">
+          <div>
+            <h2>
+              Fragen bearbeiten <span class="question-count">{{ questions.length }}</span>
+            </h2>
+            <p>
+              Ergänze eigene Fragen oder entferne einzelne Inhalte. Entfernte Fragen und gesicherte
+              Karten kannst du hier wiederherstellen, solange diese Seite geöffnet bleibt.
+            </p>
+          </div>
+          <button
+            type="button"
+            class="add-question-button"
+            (click)="newQuestion()"
+            [disabled]="busy"
+          >
+            {{ justOne ? 'Begriffskarte hinzufügen' : 'Frage hinzufügen' }}
+          </button>
+        </section>
+        @for (question of questions; track question; let qi = $index) {
+          <section class="panel question-panel">
+            <div class="question-header">
+              <h2>{{ justOne ? 'Begriffskarte' : 'Zentrale Frage' }} {{ qi + 1 }}</h2>
+              <button
+                type="button"
+                class="remove-question-button"
+                [disabled]="busy"
+                (click)="removeQuestion(question)"
+                [attr.aria-label]="
+                  (justOne ? 'Begriffskarte ' : 'Frage ') + (qi + 1) + ' entfernen'
+                "
+              >
+                Frage entfernen
+              </button>
+            </div>
             <label class="field"
               >Frage / Kategorie<textarea
                 required
-                [name]="'q' + qi"
+                [name]="'q' + questionKey(question)"
                 [(ngModel)]="question.frage"
               ></textarea>
             </label>
+            @if (canRestoreQuestionText(question)) {
+              <button
+                type="button"
+                class="restore-question-text"
+                [disabled]="busy"
+                (click)="restoreQuestionText(question)"
+              >
+                KI-Fragetext wiederherstellen
+              </button>
+            }
+            @if (hasEmptyRecoverableCards(question)) {
+              <button
+                type="button"
+                class="restore-empty-cards"
+                [disabled]="busy"
+                (click)="restoreEmptyCards(question)"
+              >
+                Leere Karten wiederherstellen
+              </button>
+            }
             <div class="answer-grid">
               @if (justOne) {
                 @for (option of question.antwortmoeglichkeiten; track $index; let ci = $index) {
                   <label class="field"
                     >Begriff {{ ci + 1
-                    }}<input required [name]="'word' + qi + '-' + ci" [(ngModel)]="option.text"
+                    }}<input
+                      required
+                      [name]="'word' + questionKey(question) + '-' + ci"
+                      [(ngModel)]="option.text"
                   /></label>
                 }
               } @else {
@@ -273,12 +335,15 @@
                   <div class="answer-card">
                     <label class="field"
                       >Karte {{ card.position
-                      }}<input required [name]="'text' + qi + '-' + ci" [(ngModel)]="card.text"
+                      }}<input
+                        required
+                        [name]="'text' + questionKey(question) + '-' + ci"
+                        [(ngModel)]="card.text"
                     /></label>
                     @if (question.typ === 'TRUE_FALSE') {
                       <label
                         >Lösung<select
-                          [name]="'solution' + qi + '-' + ci"
+                          [name]="'solution' + questionKey(question) + '-' + ci"
                           [(ngModel)]="card.loesung"
                         >
                           <option [ngValue]="true">Wahr</option>
@@ -292,22 +357,73 @@
                           [type]="question.typ === 'ORDERING' ? 'number' : 'text'"
                           min="1"
                           max="12"
-                          [name]="'solution' + qi + '-' + ci"
+                          [name]="'solution' + questionKey(question) + '-' + ci"
                           [(ngModel)]="card.loesung"
                       /></label>
                     }
+                    <div class="card-edit-actions">
+                      <button
+                        type="button"
+                        class="clear-card-button"
+                        (click)="clearCard(question, card)"
+                        [disabled]="busy || !card.text.trim()"
+                        [attr.aria-label]="'Karte ' + card.position + ' leeren'"
+                      >
+                        Karte leeren
+                      </button>
+                      @if (canRestoreCard(question, card)) {
+                        <button
+                          type="button"
+                          class="restore-card-button"
+                          [disabled]="busy"
+                          (click)="restoreCard(question, card)"
+                          [attr.aria-label]="'Karte ' + card.position + ' wiederherstellen'"
+                        >
+                          Wiederherstellen
+                        </button>
+                      }
+                    </div>
                   </div>
                 }
               }
             </div>
-            @if (questions.length > 1) {
-              <button type="button" (click)="questions.splice(qi, 1)">Frage entfernen</button>
-            }
           </section>
+        } @empty {
+          <p class="panel" role="status">
+            Noch keine Fragen ausgewählt. Füge eine Frage hinzu oder stelle eine entfernte Frage
+            wieder her.
+          </p>
         }
-        <button type="button" (click)="newQuestion()">
+        <button type="button" [disabled]="busy" (click)="newQuestion()">
           Weitere {{ justOne ? 'Begriffskarte' : 'Frage' }}
         </button>
+        @if (removedQuestions().length) {
+          <section class="panel removed-questions" aria-labelledby="removed-questions-title">
+            <h2 id="removed-questions-title">Entfernte Fragen ({{ removedQuestions().length }})</h2>
+            <p>
+              Diese Fragen werden nicht gespeichert. Du kannst sie bis zum Verlassen oder Neuladen
+              dieser Seite zurückholen.
+            </p>
+            <ul>
+              @for (removed of removedQuestions(); track removed.question) {
+                <li>
+                  <span>{{
+                    removed.question.frage ||
+                      (justOne ? 'Unbenannte Begriffskarte' : 'Unbenannte Frage')
+                  }}</span>
+                  <button
+                    type="button"
+                    class="restore-question-button"
+                    [disabled]="busy"
+                    (click)="restoreQuestion(removed)"
+                  >
+                    Wiederherstellen
+                  </button>
+                </li>
+              }
+            </ul>
+          </section>
+        }
       }
       @if (saveError) {
         <p role="alert" class="submit-error">{{ saveError }}</p>

@@ -6,6 +6,7 @@ import { RouterTestingHarness } from '@angular/router/testing';
 import { MyGames } from '../my-games/my-games';
 import { GameRestService } from '../game-rest.service';
 import { ApiService } from '../api.service';
+import { csvTemplate } from '../game-csv';
 
 describe('CreateGame', () => {
   let component: CreateGame;
@@ -161,6 +162,207 @@ describe('CreateGame', () => {
     expect(component.questions[1].karten).toHaveLength(12);
     expect(component.questions[1].karten?.[1].loesung).toBe(false);
     expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
+  });
+
+  function importProposal(): void {
+    component.aiResult.set(proposal);
+    component.aiReviewed = true;
+    component.importAi();
+  }
+
+  it('adds manual questions after AI import and restores the last deleted question without duplicates or network calls', () => {
+    importProposal();
+    const generated = component.questions[0];
+    generated.frage = 'Bearbeitete KI-Frage';
+    generated.karten![1].loesung = true;
+    component.newQuestion();
+    const manual = component.questions[1];
+    manual.frage = 'Eigene Frage';
+    component.removeQuestion(generated);
+    expect(component.questions).toEqual([manual]);
+    const removed = component.removedQuestions()[0];
+    component.restoreQuestion(removed);
+    component.restoreQuestion(removed);
+    expect(component.questions).toEqual([generated, manual]);
+    expect(component.questions[0].karten).toHaveLength(12);
+    expect(component.questions[0].karten![1].loesung).toBe(true);
+    component.removeQuestion(manual);
+    component.removeQuestion(generated);
+    expect(component.questions).toHaveLength(0);
+    component.restoreQuestion(component.removedQuestions()[1]);
+    expect(component.questions[0]).toBe(generated);
+    expect(TestBed.inject(ApiService).stream).not.toHaveBeenCalled();
+    expect(TestBed.inject(ApiService).request).not.toHaveBeenCalled();
+    expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
+  });
+
+  it('clears only one card and restores its latest edited text and false solution', () => {
+    importProposal();
+    const question = component.questions[0];
+    const cards = question.karten!;
+    cards[1].text = 'Manuell geänderte Aussage';
+    const neighbors = JSON.stringify(cards.filter((card) => card.position !== 2));
+    component.clearCard(question, cards[1]);
+    expect(cards).toHaveLength(12);
+    expect(cards[1].text).toBe('');
+    component.restoreCard(question, cards[1]);
+    expect(cards[1].text).toBe('Manuell geänderte Aussage');
+    expect(cards[1].loesung).toBe(false);
+    expect(JSON.stringify(cards.filter((card) => card.position !== 2))).toBe(neighbors);
+    expect(proposal.proposal.cards[1].statement).toBe('Aussage 2');
+  });
+
+  it('recovers directly erased AI fields and never overwrites filled cards when restoring empty ones', () => {
+    importProposal();
+    const question = component.questions[0];
+    const cards = question.karten!;
+    cards[0].text = 'Meine eigene Aussage';
+    cards[0].loesung = false;
+    cards.slice(1).forEach((card) => {
+      card.text = '';
+      card.loesung = true;
+    });
+    question.frage = '';
+    expect(component.hasEmptyRecoverableCards(question)).toBe(true);
+    component.restoreEmptyCards(question);
+    component.restoreQuestionText(question);
+    expect(cards).toHaveLength(12);
+    expect(cards[0]).toMatchObject({ text: 'Meine eigene Aussage', loesung: false });
+    expect(cards[1]).toMatchObject({ text: 'Aussage 2', loesung: false });
+    expect(cards.slice(1).every((card) => !!card.text)).toBe(true);
+    expect(question.frage).toBe(proposal.proposal.question);
+    expect(component.hasEmptyRecoverableCards(question)).toBe(false);
+  });
+
+  it('keeps drafts, removed questions and card backups across mode and game selections', () => {
+    importProposal();
+    const question = component.questions[0];
+    component.selectGameType('smart10');
+    expect(component.questions[0]).toBe(question);
+    component.clearCard(question, question.karten![1]);
+    component.removeQuestion(question);
+    component.smart10Mode = 'ORDERING';
+    component.changeMode();
+    const ordering = component.questions[0];
+    ordering.frage = 'Reihenfolge';
+    expect(ordering.typ).toBe('ORDERING');
+    component.smart10Mode = 'TRUE_FALSE';
+    component.changeMode();
+    expect(component.questions).toHaveLength(0);
+    expect(component.removedQuestions()[0].question).toBe(question);
+    component.restoreQuestion(component.removedQuestions()[0]);
+    component.restoreCard(question, question.karten![1]);
+    expect(question.karten![1].text).toBe('Aussage 2');
+    component.selectGameType('just-one');
+    const justOne = component.questions[0];
+    justOne.antwortmoeglichkeiten[0].text = 'Variable';
+    component.selectGameType('smart10');
+    expect(component.questions[0]).toBe(question);
+    component.smart10Mode = 'ORDERING';
+    component.changeMode();
+    expect(component.questions[0]).toBe(ordering);
+    component.selectGameType('just-one');
+    expect(component.questions[0]).toBe(justOne);
+    expect(component.questions[0].antwortmoeglichkeiten[0].text).toBe('Variable');
+  });
+
+  it('appends CSV questions and preserves AI originals and removed entries', async () => {
+    importProposal();
+    const question = component.questions[0];
+    component.newQuestion();
+    component.removeQuestion(component.questions[1]);
+    const csv = csvTemplate('TRUE_FALSE');
+    await component.readCsv({
+      target: { files: [{ size: csv.length, text: async () => csv }] },
+    } as unknown as Event);
+    expect(component.questions).toHaveLength(2);
+    expect(component.questions[0]).toBe(question);
+    expect(component.removedQuestions()).toHaveLength(1);
+    question.karten![0].text = '';
+    component.restoreCard(question, question.karten![0]);
+    expect(question.karten![0].text).toBe('Aussage 1');
+  });
+
+  it('keeps fully erased recoverable AI content when another PDF proposal is imported', () => {
+    importProposal();
+    const original = component.questions[0];
+    original.frage = '';
+    original.karten!.forEach((card) => (card.text = ''));
+    component.chooseAiPdf({
+      target: { files: [new File(['PDF'], 'zweite.pdf')] },
+    } as unknown as Event);
+    importProposal();
+    expect(component.questions).toHaveLength(2);
+    expect(component.questions[0]).toBe(original);
+    component.restoreEmptyCards(original);
+    component.restoreQuestionText(original);
+    expect(original.karten!.every((card) => !!card.text)).toBe(true);
+    expect(original.frage).toBe(proposal.proposal.question);
+  });
+
+  it('saves only active questions and excludes recovery data and deleted content', async () => {
+    importProposal();
+    component.newQuestion();
+    component.questions[1].frage = 'Nicht zu speichern';
+    component.removeQuestion(component.questions[1]);
+    await component.submit();
+    const save = vi.mocked(TestBed.inject(GameRestService).createGame);
+    expect(save.mock.calls[0][0].fragen).toHaveLength(1);
+    expect(save.mock.calls[0][0].fragen![0].karten).toHaveLength(12);
+    expect(JSON.stringify(save.mock.calls[0][0])).not.toContain('Nicht zu speichern');
+    expect(Object.keys(save.mock.calls[0][0].fragen![0]).sort()).toEqual([
+      'antwortmoeglichkeiten',
+      'frage',
+      'id',
+      'karten',
+      'modus',
+      'typ',
+    ]);
+  });
+
+  it('wires add, single-card recovery and last-question removal in the form without losing neighboring inputs', async () => {
+    importProposal();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const generated = component.questions[0];
+    const firstCard = fixture.nativeElement.querySelector('.answer-card input') as HTMLInputElement;
+    firstCard.value = '';
+    firstCard.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.canRestoreCard(generated, generated.karten![0])).toBe(true);
+    (fixture.nativeElement.querySelector('.restore-card-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(firstCard.value).toBe('Aussage 1');
+    (fixture.nativeElement.querySelector('.add-question-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const manual = component.questions[1];
+    manual.frage = 'Neue manuelle Frage';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    (fixture.nativeElement.querySelector('.remove-question-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(
+      (fixture.nativeElement.querySelector('.question-panel textarea') as HTMLTextAreaElement)
+        .value,
+    ).toBe('Neue manuelle Frage');
+    (fixture.nativeElement.querySelector('.remove-question-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelectorAll('.question-panel')).toHaveLength(0);
+    expect(fixture.nativeElement.querySelectorAll('.restore-question-button')).toHaveLength(2);
+    (fixture.nativeElement.querySelector('.restore-question-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(component.questions[0]).toBe(generated);
+    expect(fixture.nativeElement.querySelectorAll('.answer-card')).toHaveLength(12);
+    expect(
+      (fixture.nativeElement.querySelector('.answer-card input') as HTMLInputElement).value,
+    ).toBe('Aussage 1');
+    expect(fixture.nativeElement.querySelectorAll('.restore-question-button')).toHaveLength(1);
   });
   it('keeps content on generation failure and rejects oversized PDFs', async () => {
     const file = new File(['PDF'], 'unterricht.pdf', { type: 'application/pdf' });
