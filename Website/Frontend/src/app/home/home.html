@@ -124,4 +124,71 @@
   </section>
 </main>
 
+<button
+  type="button"
+  class="home-info-button"
+  aria-label="Spielinfo öffnen"
+  aria-haspopup="dialog"
+  aria-controls="home-game-info"
+  (click)="gameInfo.showModal()"
+>
+  <span aria-hidden="true">i</span>
+</button>
+
+<dialog #gameInfo id="home-game-info" class="home-info-dialog" aria-labelledby="home-info-title">
+  <header class="home-info-header">
+    <h2 id="home-info-title">Spielinfo</h2>
+    <form method="dialog">
+      <button type="submit" class="home-info-close" aria-label="Spielinfo schließen">
+        <span aria-hidden="true">×</span>
+      </button>
+    </form>
+  </header>
+  <div class="home-info-content">
+    <p>
+      Play2Learn ist unsere Lernspielplattform. Wähle ein Spiel aus der Übersicht oder tritt
+      mit dem vierstelligen Code einer Lobby bei.
+    </p>
+
+    <section aria-labelledby="info-brain-title">
+      <h3 id="info-brain-title">Brain 12</h3>
+      <ol>
+        <li>Zu jeder Frage gibt es zwölf Karten. Die Teams sind reihum am Zug.</li>
+        <li>
+          Der Teamleiter wählt eine freie Karte und antwortet innerhalb der Zugzeit.
+          Je nach Modus geht es um Wahr oder Falsch, eine Freitextantwort oder den richtigen Rang.
+        </li>
+        <li>
+          Richtig gibt einen Punkt. Bei einer falschen Antwort oder wenn die Zeit abläuft,
+          verliert das Team seine Punkte und scheidet aus. Wer freiwillig aussetzt,
+          behält seine Punkte und überspringt den Rest der aktuellen Frage.
+        </li>
+      </ol>
+      <p>Brain 12 kannst du auch allein spielen.</p>
+    </section>
+
+    <section aria-labelledby="info-clue-title">
+      <h3 id="info-clue-title">Clue Jam</h3>
+      <p>Ihr spielt mit mindestens zwei Personen pro Team.</p>
+      <ol>
+        <li>
+          Die Ratenden ziehen der Reihe nach je eine freie Karte aus dem verdeckten Pot.
+          Meist stehen sechs Karten zur Wahl. Den Zielbegriff sehen nur die Hinweisgeber
+          des jeweiligen Teams.
+        </li>
+        <li>
+          Sobald alle gezogen haben, spielen die Teams gleichzeitig. Jede hinweisgebende Person
+          gibt einen oder zwei Begriffe ab. Doppelte Hinweise werden ausgeblendet. Wer rät,
+          wechselt bei jeder Kategorie. Nach dem Tipp wartet das Team auf die übrigen Tipps.
+        </li>
+        <li>
+          Der Host sieht die Versuche nacheinander und bewertet jeweils Zielbegriff,
+          Hinweise und Tipp zusammen. Ein gültiger Versuch gibt einen Punkt.
+          Bei einem ungültigen Hinweis oder einem falschen Tipp gibt es keinen Punkt.
+        </li>
+      </ol>
+    </section>
+  </div>
+</dialog>
+
 <app-footer></app-footer>
