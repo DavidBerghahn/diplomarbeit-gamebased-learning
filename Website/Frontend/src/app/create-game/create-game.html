@@ -132,8 +132,8 @@
               </label>
             </div>
             <p>
-              Wähle bis zu sechs PDF-Seiten mit auswählbarem Text. Bei textreichen Seiten ist ein
-              kürzerer Bereich nötig. Nur der ausgewählte Text wird an den KI-Dienst gesendet.
+              Wähle bis zu 30 PDF-Seiten mit auswählbarem Text. Längere Auszüge werden abschnittsweise
+              verarbeitet. Bei sehr textreichen PDFs wähle ein Kapitel oder weniger Seiten.
             </p>
             <button type="button" (click)="generateAi()" [disabled]="aiBusy() || !aiFile">
               {{ aiBusy() ? 'KI erstellt Vorschlag …' : 'KI-Vorschlag erzeugen' }}
@@ -143,6 +143,9 @@
                 <p id="ai-progress-status" role="status">
                   <strong>{{ aiProgressLabel }}</strong>
                   @if (progress.stage === 'GENERATING') {
+                    @if (progress.batch && progress.batches && progress.batches > 1) {
+                      <span> Abschnitt {{ progress.batch }} von {{ progress.batches }} · </span>
+                    }
                     <span> {{ progress.cards }} von 12 Karten erzeugt</span>
                   }
                 </p>

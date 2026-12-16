@@ -1,0 +1,215 @@
+package at.htlleonding.gamebasedlearning.ai;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.sun.net.httpserver.HttpServer;
+import jakarta.ws.rs.WebApplicationException;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.junit.jupiter.api.Test;
+
+import java.io.ByteArrayOutputStream;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PdfSmart10BatchTest {
+    private static final String QUESTION = "Welche Aussagen zum ausgewählten PDF-Lernstoff treffen zu?";
+    private static final Pattern FACT = Pattern.compile("Fakt [A-Z][0-9]{3} beschreibt einen Testablauf\\.");
+    private final PdfSmart10Test fixtures = new PdfSmart10Test();
+    private final List<JsonNode> requests = new CopyOnWriteArrayList<>();
+
+    @Test
+    void retriesOnlyInvalidBatchAndKeepsProgressMonotone() throws Exception {
+        var events = new ArrayList<PdfSmart10Service.Progress>();
+        var service = fixtures.service();
+        service.numThread = 4;
+        var server = server(false);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        try {
+            var result = service.generate(input(3, 52), events::add);
+            assertEquals(QUESTION, result.proposal().path("question").asText());
+            var cards = result.proposal().path("cards");
+            assertEquals(12, cards.size());
+            for (int i = 0; i < cards.size(); i++) {
+                assertEquals(i + 1, cards.get(i).path("position").asInt());
+                assertEquals(i % 2 == 0, cards.get(i).path("answer").asBoolean());
+            }
+            assertEquals(4, requests.size());
+            assertTrue(prompt(requests.get(1)).contains("=== PDF-SEITE 1 ==="));
+            assertFalse(prompt(requests.get(1)).contains("Fakt A000 beschreibt"));
+            assertEquals(List.of(1, 5, 5, 9), requests.stream().map(r -> positions(r).get(0)
+                    .path("properties").path("position").path("const").asInt()).toList());
+            assertTrue(requests.stream().allMatch(r -> positions(r).size() == 4));
+            assertTrue(requests.stream().allMatch(r -> r.path("options").path("num_thread").asInt() == 4));
+            assertTrue(requests.stream().allMatch(r -> prompt(r).contains(QUESTION)));
+            assertEquals(1, events.stream().filter(p -> p.stage().equals("PREPARING")).count());
+            for (int i = 1; i < events.size(); i++) assertTrue(events.get(i).cards() >= events.get(i - 1).cards());
+            assertTrue(events.stream().anyMatch(p -> Integer.valueOf(2).equals(p.batch())
+                    && Integer.valueOf(3).equals(p.batches()) && p.cards() == 8));
+            int retryIndex = java.util.stream.IntStream.range(0, events.size())
+                    .filter(i -> Boolean.TRUE.equals(events.get(i).retry())).findFirst().orElseThrow();
+            var retry = events.get(retryIndex);
+            assertEquals(2, retry.batch());
+            assertEquals(8, retry.cards());
+            assertEquals(events.get(retryIndex - 1).cards(), retry.cards());
+            assertTrue(fixtures.mapper.valueToTree(retry).path("retry").asBoolean());
+            assertTrue(events.stream().filter(p -> Integer.valueOf(3).equals(p.batch())).allMatch(p -> p.retry() == null));
+            assertFalse(fixtures.mapper.valueToTree(events.getFirst()).has("retry"));
+            assertEquals(new PdfSmart10Service.Progress("VALIDATING", 12), events.getLast());
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
+    @Test
+    void comparesSingleAndExactlyThreeBatchesWithSameInput() throws Exception {
+        var service = fixtures.service();
+        var server = server(false, false);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        try {
+            var input = input(3, 23);
+            var single = service.generate(input, null, PdfSmart10Service.BenchmarkMode.SINGLE);
+            assertEquals(1, requests.size());
+            assertEquals(12, positions(requests.getFirst()).size());
+            requests.clear();
+            var three = service.generate(input, null, PdfSmart10Service.BenchmarkMode.THREE);
+            assertEquals(single.sha256(), three.sha256());
+            assertEquals(12, three.proposal().path("cards").size());
+            assertEquals(List.of(4, 4, 4), requests.stream().map(r -> positions(r).size()).toList());
+            requests.clear();
+            var error = assertThrows(WebApplicationException.class,
+                    () -> service.generate(input(3, 52), null, PdfSmart10Service.BenchmarkMode.SINGLE));
+            assertEquals(400, error.getResponse().getStatus());
+            assertTrue(requests.isEmpty());
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
+    @Test
+    void rejectsRepeatedBadCitationFromAnotherFragmentOfTheSamePage() throws Exception {
+        var service = fixtures.service();
+        var server = server(true);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        try {
+            var error = assertThrows(WebApplicationException.class, () -> service.generate(input(3, 52)));
+            assertEquals(502, error.getResponse().getStatus());
+            assertEquals(3, requests.size());
+            assertFalse(requests.getFirst().path("options").has("num_thread"));
+            assertFalse(requests.getFirst().path("stream").asBoolean());
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
+    @Test
+    void rejectsExcessTextAndSelectedPagesBeforeOllama() throws Exception {
+        var service = fixtures.service();
+        var server = server(false);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        try {
+            for (var input : List.of(input(31, 1), input(10, 83))) {
+                assertEquals(400, assertThrows(WebApplicationException.class,
+                        () -> service.generate(input)).getResponse().getStatus());
+            }
+            assertTrue(requests.isEmpty());
+            assertEquals(30, PdfSmart10Service.selection("1-30", 31).size());
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
+    private HttpServer server(boolean alwaysInvalid) throws Exception {
+        return server(alwaysInvalid, true);
+    }
+
+    private HttpServer server(boolean alwaysInvalid, boolean injectInvalid) throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/chat", exchange -> {
+            try {
+                var request = fixtures.mapper.readTree(exchange.getRequestBody());
+                requests.add(request);
+                int attempt = requests.size();
+                var result = fixtures.mapper.createObjectNode();
+                if (request.path("format").path("properties").has("question"))
+                    result.put("title", "Testwissen").put("question", QUESTION);
+                var cards = result.putArray("cards");
+                String prompt = prompt(request);
+                var facts = FACT.matcher(prompt);
+                for (JsonNode spec : positions(request)) {
+                    var fields = spec.path("properties");
+                    int position = fields.path("position").path("const").asInt();
+                    if (!facts.find()) throw new IllegalStateException("Fehlender Testfakt");
+                    int pageMarker = prompt.lastIndexOf("=== PDF-SEITE ", facts.start()) + "=== PDF-SEITE ".length();
+                    int page = Integer.parseInt(prompt.substring(pageMarker, prompt.indexOf(' ', pageMarker)));
+                    ObjectNode card = cards.addObject().put("position", position)
+                            .put("answer", position % 2 == 1)
+                            .put("statement", "Eindeutige Aussage Nummer " + position)
+                            .put("explanation", "Diese Aussage wird mit dem Testfakt geprueft.");
+                    boolean invalid = injectInvalid && position == 5 && (attempt == 2 || alwaysInvalid);
+                    // The preceding batch contains the opening fact of page 1.
+                    card.putObject("source").put("page", invalid ? 1 : page)
+                            .put("quote", invalid ? "Fakt A000 beschreibt einen Testablauf." : facts.group());
+                }
+                var response = fixtures.mapper.createObjectNode().put("done", true).put("done_reason", "stop");
+                response.putObject("message").put("content", result.toString());
+                byte[] body = response.toString().getBytes(StandardCharsets.UTF_8);
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            } finally {
+                exchange.close();
+            }
+        });
+        server.start();
+        return server;
+    }
+
+    private static JsonNode positions(JsonNode request) {
+        return request.path("format").path("properties").path("cards").path("items");
+    }
+
+    private static String prompt(JsonNode request) {
+        return request.path("messages").get(1).path("content").asText();
+    }
+
+    private static PdfSmart10Service.Input input(int pages, int lines) throws Exception {
+        try (var document = new PDDocument(); var bytes = new ByteArrayOutputStream()) {
+            var font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            for (int page = 0; page < pages; page++) {
+                var physical = new PDPage();
+                document.addPage(physical);
+                try (var content = new PDPageContentStream(document, physical)) {
+                    content.beginText();
+                    content.setFont(font, 8);
+                    content.setLeading(8);
+                    content.newLineAtOffset(25, 760);
+                    int pageLines = pages == 3 && lines == 52 ? lines + (page == 0 ? 12 : -6) : lines;
+                    for (int line = 0; line < pageLines; line++) {
+                        content.showText(String.format(java.util.Locale.ROOT,
+                                "Fakt %c%03d beschreibt einen Testablauf. Weitere Details stehen im Text.",
+                                'A' + page % 26, line));
+                        content.newLine();
+                    }
+                    content.endText();
+                }
+            }
+            document.save(bytes);
+            return new PdfSmart10Service.Input("mehrseitig.pdf", Base64.getEncoder().encodeToString(bytes.toByteArray()),
+                    "1-" + pages);
+        }
+    }
+}

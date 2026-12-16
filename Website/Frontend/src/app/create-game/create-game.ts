@@ -37,6 +37,9 @@ export interface AiProgress {
     | 'CANCELLED'
     | 'ERROR';
   cards: number;
+  batch?: number;
+  batches?: number;
+  retry?: boolean;
 }
 export type AiEvent =
   | { type: 'heartbeat' }
@@ -116,7 +119,8 @@ export class CreateGame implements OnInit {
   }
 
   get aiProgressLabel(): string {
-    switch (this.aiProgress()?.stage) {
+    const progress = this.aiProgress();
+    switch (progress?.stage) {
       case 'READING':
         return 'PDF wird hochgeladen …';
       case 'EXTRACTING':
@@ -124,7 +128,9 @@ export class CreateGame implements OnInit {
       case 'PREPARING':
         return 'KI wird vorbereitet und liest den Text …';
       case 'GENERATING':
-        return 'Wahr/Falsch-Karten werden erstellt …';
+        return progress.retry
+          ? 'Karten werden erneut erzeugt …'
+          : 'Wahr/Falsch-Karten werden erstellt …';
       case 'VALIDATING':
         return 'Karten und Quellen werden geprüft …';
       case 'COMPLETED':

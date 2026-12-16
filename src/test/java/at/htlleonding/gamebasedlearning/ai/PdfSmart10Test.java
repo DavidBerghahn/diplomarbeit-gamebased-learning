@@ -86,6 +86,7 @@ class PdfSmart10Test {
     @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="ollama.test.live",matches="true")
     void realOllamaGeneratesFromPdfThroughBackendService() throws Exception {
         var service=service();service.model="qwen3.5:4b-q4_K_M";service.baseUrl="http://127.0.0.1:11434";service.timeout=600;
+        service.numThread=Integer.getInteger("ollama.test.threads",0);
         var result=service.generate(new PdfSmart10Service.Input("smart10-unterrichtsbeispiel.pdf",Base64.getEncoder().encodeToString(pdf()),"1-2"));
         assertEquals(12,result.proposal().path("cards").size());
         Path output=Path.of(".local-data/browser-ollama-backend-result.json");Files.createDirectories(output.getParent());

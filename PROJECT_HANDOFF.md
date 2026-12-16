@@ -2,6 +2,13 @@
 
 Stand: 16. Dezember 2026
 
+## Lange PDFs abschnittsweise für Smart10 verarbeiten (16. Dezember)
+
+- Hauptcheckout per Fast-forward auf `abcf3f7` aktualisiert. Der wiederherstellbare Frageneditor aus diesem Commit ist die Basis für die neuen Upload- und Fortschrittshinweise.
+- OpenSpec [batch-pdf-smart10](openspec/changes/batch-pdf-smart10/) beschreibt den lokalen Stand. Pro Auftrag sind bis zu 30 ausgewählte Seiten, 30.000 UTF-8-Bytes extrahierter Text und 5 MiB Upload möglich. Kurze Auszüge passen in eine Anfrage. Die sechs Seiten des Beispiel-PDFs ergeben laut Planer drei aufeinanderfolgende Anfragen mit je vier Karten. Der Editor meldet Abschnitt, Kartenfortschritt und Wiederholung. Der Dienst prüft Zitate pro Abschnitt und wiederholt bei ungültigen Karten nur diesen Abschnitt einmal.
+- Backend durch „Diplomarbeit · Coder“ umgesetzt und nach Korrekturen von „Diplomarbeit · Reviewer“ geprüft. Lokale Verifikation mit Java 21: 80 Backendtests bestanden, neun übersprungen (sieben PostgreSQL- und zwei echte Modelltests). 99 Frontendtests und Produktionsbuild bestanden. OpenSpec und Diff geprüft.
+- [Messablauf](openspec/changes/batch-pdf-smart10/design.md#messablauf) für 4/8 CPU und Einzelanfrage gegenüber 3 × 4 vorbereitet. Das Ollama-Manifest reserviert 4 CPU und begrenzt auf 8 CPU bei weiterhin 6/8 GiB RAM. Der echte LeoCloud-Vergleich und der vollständige Browserlauf stehen aus. Die Änderungen liegen lokal ohne Commit, Push oder Rollout.
+
 ## Design#1 und neue Spielnamen (16. Dezember)
 
 - Pull auf `main` war auf `abcf3f7` bereits aktuell. Design#1 aus der freigegebenen Vorlage umgesetzt. Die gemeinsame dunkelblaue Sidebar wird mobil zur Kopfnavigation. Farbige Spielkacheln, schmale Barlow-Condensed-Überschriften sowie Timer und Punktestand folgen der Vorlage. Teams 1 bis 4 verwenden die HTL-Abteilungsfarben Dunkelblau, Hellblau, Orange und Rot.

@@ -1,5 +1,7 @@
 package at.htlleonding.gamebasedlearning.ai;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.*;
 import com.fasterxml.jackson.databind.node.*;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -21,16 +23,28 @@ import java.util.*;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 import com.fasterxml.jackson.core.JsonToken;
 import java.util.regex.Pattern;
 
 @ApplicationScoped
 public class PdfSmart10Service {
+    private static final int CARDS = 12;
+    private static final int MAX_BATCHES = 6;
+    private static final int CONTEXT = 16_384;
+    private static final int OUTPUT = 4_096;
+    private static final int TARGET_EXCERPT_BYTES = 4_096;
+    private static final int MAX_EXCERPT_BYTES = 7_000;
+    private static final String BATCH_TITLE = "Smart10 zum PDF-Lernstoff";
+    private static final String BATCH_QUESTION = "Welche Aussagen zum ausgewählten PDF-Lernstoff treffen zu?";
+    private static final int MAX_TEXT_BYTES = 30_000;
+
     @Inject ObjectMapper mapper;
     @ConfigProperty(name="gamebased.ollama.enabled", defaultValue="false") boolean enabled;
     @ConfigProperty(name="gamebased.ollama.url") String baseUrl;
     @ConfigProperty(name="gamebased.ollama.model") String model;
     @ConfigProperty(name="gamebased.ollama.timeout-seconds", defaultValue="600") int timeout;
+    @ConfigProperty(name="gamebased.ollama.num-thread", defaultValue="0") int numThread;
     private final Semaphore slot = new Semaphore(1);
     private final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "pdf-ai-deadline");
@@ -41,7 +55,20 @@ public class PdfSmart10Service {
             .followRedirects(HttpClient.Redirect.NEVER).build();
     public record Input(String filename, String pdfBase64, String pages) { }
     public record Result(JsonNode proposal, String filename, String sha256, String model, double seconds, List<String> warnings) { }
-    public record Progress(String stage, int cards) { }
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    public record Progress(String stage, int cards, Integer batch, Integer batches, Boolean retry) {
+        public Progress(String stage, int cards) { this(stage, cards, null, null, null); }
+    }
+
+    enum BenchmarkMode { AUTO, SINGLE, THREE }
+
+    record Batch(Map<Integer,String> pages, int first, int size) { }
+
+    private static final class InvalidProposal extends WebApplicationException {
+        InvalidProposal(String message) {
+            super(Response.status(502).entity(Map.of("message", message)).build());
+        }
+    }
 
     @PreDestroy
     void close() { deadlines.shutdownNow(); }
@@ -53,6 +80,11 @@ public class PdfSmart10Service {
         return generate(input, null);
     }
     public Result generate(Input input, Consumer<Progress> progress) {
+        return generate(input, progress, BenchmarkMode.AUTO);
+    }
+
+    // Package-private for the opt-in A/B benchmark. The resource always uses AUTO.
+    Result generate(Input input, Consumer<Progress> progress, BenchmarkMode mode) {
         if (!enabled) throw fail(503,"Die PDF-KI ist auf diesem Server noch nicht eingerichtet.");
         if (input==null || input.filename()==null || !input.filename().toLowerCase(Locale.ROOT).endsWith(".pdf")
                 || input.filename().length()>200 || input.pdfBase64()==null || input.pdfBase64().length()>7_000_000)
@@ -67,84 +99,308 @@ public class PdfSmart10Service {
             if(data.length==0 || data.length>5*1024*1024) throw fail(400,"Die PDF-Datei darf höchstens 5 MiB groß sein.");
             var pages=extract(data,input.pages());
             JsonNode schema=mapper.readTree(resource("smart10.schema.json"));
-            String system=resource("smart10-system.txt");
-            StringBuilder excerpt=new StringBuilder();
-            pages.forEach((page,text)->excerpt.append("=== PDF-SEITE ").append(page).append(" ===\n").append(text).append("\n\n"));
-            String prompt="Erzeuge den vollständigen Vorschlag aus folgendem Auszug:\n"+excerpt+"\nAntwortstruktur:\n"+schema;
-            if((system+prompt).getBytes(StandardCharsets.UTF_8).length+4096+512>16384)
-                throw fail(400,"Der Text der gewählten Seiten ist zu lang für einen KI-Durchlauf. Bitte einen kürzeren Seitenbereich auswählen (z. B. 1–3).");
-            ObjectNode format=schema.deepCopy();
-            ObjectNode array=(ObjectNode)format.path("properties").path("cards");
-            JsonNode item=array.remove("items");
-            ArrayNode tuple=array.putArray("items"); array.put("additionalItems",false);
-            for(int i=1;i<=12;i++) {
-                ObjectNode card=item.deepCopy();
-                ((ObjectNode)card.path("properties").path("position")).put("const",i);
-                ((ObjectNode)card.path("properties").path("answer")).put("const",i%2==1);
-                ObjectNode ordered=mapper.createObjectNode(); ordered.put("type","object").put("additionalProperties",false);
-                ArrayNode required=ordered.putArray("required"); ObjectNode properties=ordered.putObject("properties");
-                for(String key:List.of("position","answer","source","statement","explanation")) {
-                    required.add(key); properties.set(key,card.path("properties").path(key));
-                }
-                tuple.add(ordered);
-            }
-            ObjectNode request=mapper.createObjectNode();
-            request.put("model",model).put("stream",progress != null).put("think",false).set("format",format);
-            request.putArray("messages").addObject().put("role","system").put("content",system);
-            ((ArrayNode)request.path("messages")).addObject().put("role","user").put("content",prompt);
-            request.putObject("options").put("num_ctx",16384).put("num_predict",4096).put("temperature",0.7)
-                    .put("top_p",0.8).put("top_k",20).put("seed",42);
-            URI base=URI.create(baseUrl);
-            if(!Set.of("http","https").contains(base.getScheme()) || base.getHost()==null || base.getUserInfo()!=null
-                    || base.getQuery()!=null || base.getFragment()!=null) throw fail(503,"Ollama-Serverkonfiguration ist ungültig.");
-            HttpRequest http=HttpRequest.newBuilder(URI.create(baseUrl.replaceAll("/+$","")+"/api/chat"))
-                    .timeout(Duration.ofSeconds(timeout)).header("Content-Type","application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(request.toString())).build();
+            String systemTemplate = resource("smart10-system.txt");
+            String system = systemTemplate.replace("{{CARD_RULES}}", """
+                    Erzeuge genau eine zentrale Smart10-Frage mit 12 inhaltlich unterschiedlichen Aussagen:
+                    genau 6 wahr (answer=true), genau 6 falsch (answer=false). Positionen sind 1 bis 12.
+                    Ungerade Positionen 1,3,5,7,9,11 sind wahr; gerade Positionen 2,4,6,8,10,12 sind falsch.""");
+            String batchSystem = systemTemplate.replace("{{CARD_RULES}}",
+                    "Erzeuge nur die geforderten Kartenpositionen. Ungerade Positionen sind wahr, gerade falsch.");
+            String fullPrompt = singlePrompt(excerpt(pages), schema);
+            boolean singleFits = fits(system, fullPrompt);
+            if (mode == BenchmarkMode.SINGLE && !singleFits)
+                throw fail(400, "Der Auszug überschreitet das Kontextbudget einer Einzelanfrage.");
+            boolean multiple = mode == BenchmarkMode.THREE || !singleFits;
+            List<Batch> batches = switch (mode) {
+                case THREE -> allocateCards(planThreeChunks(pages));
+                case SINGLE, AUTO -> multiple ? planBatches(pages) : List.of(new Batch(pages, 1, CARDS));
+            };
+            URI endpoint = endpoint();
+            ObjectNode proposal = mapper.createObjectNode();
+            if (multiple) proposal.put("title", BATCH_TITLE).put("question", BATCH_QUESTION);
+            ArrayNode cards = proposal.putArray("cards");
+            Set<String> statements = new HashSet<>();
             report(progress, "PREPARING", 0);
-            var response=client.send(http,HttpResponse.BodyHandlers.ofInputStream());
-            JsonNode raw;
-            try(var body=response.body()) {
-                if(response.statusCode()!=200) throw fail(502,"Ollama konnte keinen Vorschlag erzeugen (HTTP "+response.statusCode()+"). Modell und Dienst prüfen.");
-                AtomicBoolean expired = new AtomicBoolean();
-                long remaining = TimeUnit.SECONDS.toNanos(timeout) - (System.nanoTime() - start);
-                var deadline = deadlines.schedule(() -> {
-                    expired.set(true);
-                    try { body.close(); } catch(IOException ignored) { }
-                }, Math.max(0, remaining), TimeUnit.NANOSECONDS);
-                try {
-                    if(progress != null) raw=readStream(body, progress);
-                    else {
-                        byte[] bytes=body.readNBytes(1_000_001);
-                        if(bytes.length>1_000_000) throw fail(502,"Die KI-Antwort ist zu groß.");
-                        raw=mapper.readTree(bytes);
+            for (int i = 0; i < batches.size(); i++) {
+                Batch batch = batches.get(i);
+                Integer batchNumber = multiple ? i + 1 : null;
+                Integer batchCount = multiple ? batches.size() : null;
+                int[] visible = {cards.size()};
+                int accepted = cards.size();
+                if (multiple) report(progress, "GENERATING", accepted, batchNumber, batchCount, null);
+                ObjectNode format = format(schema, batch, !multiple);
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    boolean retry = attempt > 0;
+                    Boolean retryFlag = retry ? Boolean.TRUE : null;
+                    if (retry) report(progress, "GENERATING", visible[0], batchNumber, batchCount, retryFlag);
+                    String instructions = multiple
+                            ? batchPrompt(batch, retry) : fullPrompt;
+                    String systemPrompt = multiple ? batchSystem : system;
+                    if (!fits(systemPrompt, instructions))
+                        throw fail(400, "Ein Textabschnitt ist zu lang für die KI. Bitte weniger Seiten auswählen.");
+                    try {
+                        var raw = request(endpoint, format, systemPrompt, instructions, start, attempt,
+                                progress == null ? null : count -> {
+                                    visible[0] = Math.max(visible[0], accepted + Math.min(batch.size(), count));
+                                    report(progress, "GENERATING", visible[0], batchNumber, batchCount, retryFlag);
+                                });
+                        Set<String> candidateStatements = new HashSet<>(statements);
+                        if (!multiple) validateHeading(raw);
+                        validateCards(raw == null ? MissingNode.getInstance() : raw.path("cards"), batch.pages(), batch.first(), batch.size(),
+                                candidateStatements, new ArrayList<>(), multiple);
+                        if (!multiple) {
+                            proposal.set("title", raw.path("title"));
+                            proposal.set("question", raw.path("question"));
+                        }
+                        cards.addAll((ArrayNode) raw.path("cards"));
+                        statements = candidateStatements;
+                        if (multiple && visible[0] < cards.size())
+                            report(progress, "GENERATING", cards.size(), batchNumber, batchCount, retryFlag);
+                        break;
+                    } catch (InvalidProposal error) {
+                        if (attempt > 0) throw error;
                     }
-                } finally {
-                    deadline.cancel(false);
-                    if(expired.get()) throw fail(504,"Die KI hat das Zeitlimit erreicht. Bitte einen kleineren Auszug versuchen.");
                 }
             }
-            if(raw==null || !raw.path("done").asBoolean() || raw.path("done_reason").asText().equals("length")
-                    || !raw.path("message").path("content").isTextual()) throw fail(502,"Die KI-Antwort ist unvollständig. Bitte erneut versuchen.");
-            JsonNode proposal=mapper.readTree(raw.path("message").path("content").asText());
-            report(progress, "VALIDATING", completedCards(raw.path("message").path("content").asText()));
-            var warnings=validate(proposal,pages);
+            remaining(start);
+            report(progress, "VALIDATING", CARDS);
+            var warnings = validate(proposal, pages);
+            remaining(start);
             return new Result(proposal,input.filename(),HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data)),
                     model,(System.nanoTime()-start)/1e9,warnings);
-        } catch(WebApplicationException error) { throw error; }
+        } catch(CancellationException error) { throw fail(503,"Die KI-Anfrage wurde unterbrochen."); }
+        catch(WebApplicationException error) { throw error; }
         catch(InterruptedException error) { Thread.currentThread().interrupt(); throw fail(503,"Die KI-Anfrage wurde unterbrochen."); }
-        catch(java.net.http.HttpTimeoutException error) { throw fail(504,"Die KI hat das Zeitlimit erreicht. Bitte einen kleineren Auszug versuchen."); }
+        catch(HttpTimeoutException error) { throw timeoutError(); }
         catch(java.net.ConnectException error) { throw fail(503,"Ollama ist nicht erreichbar. Bitte den lokalen Ollama-Dienst starten."); }
         catch(IOException error) { throw fail(502,"Die KI-Antwort konnte nicht gelesen werden oder Ollama ist nicht erreichbar."); }
         catch(Exception error) { throw fail(502,"Die KI konnte keinen gültigen Vorschlag erzeugen."); }
         finally { slot.release(); }
     }
 
-    private static void report(Consumer<Progress> consumer, String stage, int cards) {
-        if(Thread.currentThread().isInterrupted()) throw new CancellationException();
-        if(consumer != null) consumer.accept(new Progress(stage, cards));
+    private static String singlePrompt(String excerpt, JsonNode schema) {
+        return "Erzeuge den vollständigen Vorschlag aus folgendem Auszug:\n" + excerpt
+                + "\nAntwortstruktur:\n" + schema;
     }
 
-    private JsonNode readStream(InputStream body, Consumer<Progress> progress) throws IOException {
+    private static String batchPrompt(Batch batch, boolean retry) {
+        return "Zentrale Frage: " + BATCH_QUESTION
+                + "\nGib nur die Karten aus. Erzeuge die Positionen " + batch.first() + " bis " + (batch.first() + batch.size() - 1)
+                + " im JSON-Schema. Belege jede Karte mit einem wörtlichen Zitat aus diesem Abschnitt. "
+                + (retry ? "Wähle andere, unterschiedliche Fakten und prüfe jedes Zitat und die Seitenzahl genau. " : "")
+                + "\n" + excerpt(batch.pages());
+    }
+
+    private static int bytes(String value) { return value.getBytes(StandardCharsets.UTF_8).length; }
+
+    private static boolean fits(String system, String prompt) {
+        return bytes(system) + bytes(prompt) + OUTPUT + 512 <= CONTEXT;
+    }
+
+    private static String marker(int page) { return "=== PDF-SEITE " + page + " ===\n"; }
+
+    private static String excerpt(Map<Integer,String> pages) {
+        StringBuilder text = new StringBuilder();
+        pages.forEach((page, fragment) -> text.append(marker(page)).append(fragment).append("\n\n"));
+        return text.toString();
+    }
+
+    static List<Batch> planBatches(Map<Integer,String> pages) {
+        int excerptBytes = bytes(excerpt(pages));
+        int target = Math.max(TARGET_EXCERPT_BYTES, (excerptBytes + MAX_BATCHES - 1) / MAX_BATCHES + 750);
+        var chunks = splitPages(pages, target, 512);
+        if (chunks.size() > MAX_BATCHES) chunks = splitPages(pages, MAX_EXCERPT_BYTES, 512);
+        if (chunks.size() > MAX_BATCHES)
+            throw fail(400, "Der Text passt nicht in höchstens sechs KI-Abschnitte. Bitte weniger Seiten auswählen.");
+        return allocateCards(chunks);
+    }
+
+    private static List<Map<Integer,String>> planThreeChunks(Map<Integer,String> pages) {
+        int total = bytes(excerpt(pages));
+        int minimumText = Math.max(120, total / 6);
+        int balanced = (total + 2) / 3;
+        // A little extra space allows for repeated page markers and natural cut points.
+        int maxLimit = Math.min(MAX_EXCERPT_BYTES, balanced + 512);
+        for (int limit = balanced; limit <= maxLimit; limit += 8) {
+            var chunks = splitPages(pages, limit, 32);
+            if (chunks.size() == 3 && chunks.stream().allMatch(chunk ->
+                    chunk.values().stream().mapToInt(PdfSmart10Service::bytes).sum() >= minimumText))
+                return chunks;
+        }
+        throw fail(400, "Der Auszug lässt sich nicht in drei ausreichend lange KI-Abschnitte teilen.");
+    }
+
+    private static List<Batch> allocateCards(List<Map<Integer,String>> chunks) {
+        List<Batch> result = new ArrayList<>();
+        int first = 1;
+        for (int i = 0; i < chunks.size(); i++) {
+            int pairs = CARDS / 2 / chunks.size() + (i < CARDS / 2 % chunks.size() ? 1 : 0);
+            result.add(new Batch(chunks.get(i), first, 2 * pairs));
+            first += 2 * pairs;
+        }
+        return result;
+    }
+
+    private static List<Map<Integer,String>> splitPages(Map<Integer,String> pages, int limit, int minRoom) {
+        List<Map<Integer,String>> chunks = new ArrayList<>();
+        Map<Integer,String> chunk = new LinkedHashMap<>();
+        int used = 0;
+        for (var entry : pages.entrySet()) {
+            interrupted();
+            String rest = entry.getValue();
+            int overhead = bytes(marker(entry.getKey())) + 2;
+            while (!rest.isEmpty()) {
+                int room = limit - used - overhead;
+                int end = bytes(rest) <= room ? rest.length() : splitAt(rest, room, minRoom);
+                if (end > 0) {
+                    String fragment = rest.substring(0, end).stripTrailing();
+                    chunk.put(entry.getKey(), fragment);
+                    used += overhead + bytes(fragment);
+                    rest = rest.substring(end).stripLeading();
+                }
+                if (!rest.isEmpty()) {
+                    chunks.add(chunk);
+                    chunk = new LinkedHashMap<>();
+                    used = 0;
+                }
+            }
+        }
+        if (!chunk.isEmpty()) chunks.add(chunk);
+        return chunks;
+    }
+
+    private static int splitAt(String text, int room, int minRoom) {
+        if (room < minRoom) return 0;
+        int end = 0;
+        int size = 0;
+        int word = 0;
+        int sentence = 0;
+        while (end < text.length()) {
+            int point = text.codePointAt(end);
+            int length = point <= 0x7f ? 1 : point <= 0x7ff ? 2 : point <= 0xffff ? 3 : 4;
+            if (size + length > room) break;
+            if (Character.isWhitespace(point)) {
+                word = end;
+                if (end > 0 && ".!?".indexOf(text.charAt(end - 1)) >= 0) sentence = end;
+            }
+            size += length;
+            end += Character.charCount(point);
+        }
+        // Prefer natural boundaries near the end. An exceptionally long word still has to fit.
+        if (sentence >= end - Math.min(250, end / 4) && sentence > 0) return sentence;
+        if (word > 0 && word >= end - Math.min(250, end / 4)) return word;
+        return end;
+    }
+
+    private ObjectNode format(JsonNode schema, Batch batch, boolean heading) {
+        ObjectNode format = schema.deepCopy();
+        ObjectNode properties = (ObjectNode) format.path("properties");
+        if (!heading) {
+            properties.remove(List.of("title", "question"));
+            format.putArray("required").add("cards");
+        }
+        ObjectNode array = (ObjectNode) properties.path("cards");
+        array.put("minItems", batch.size()).put("maxItems", batch.size());
+        JsonNode item = array.remove("items");
+        ArrayNode tuple = array.putArray("items");
+        array.put("additionalItems", false);
+        for (int position = batch.first(); position < batch.first() + batch.size(); position++) {
+            ObjectNode ordered = mapper.createObjectNode();
+            ordered.put("type", "object").put("additionalProperties", false);
+            ArrayNode required = ordered.putArray("required");
+            ObjectNode fields = ordered.putObject("properties");
+            for (String key : List.of("position", "answer", "source", "statement", "explanation")) {
+                required.add(key);
+                fields.set(key, item.path("properties").path(key).deepCopy());
+            }
+            ((ObjectNode) fields.path("position")).put("const", position);
+            ((ObjectNode) fields.path("answer")).put("const", position % 2 == 1);
+            tuple.add(ordered);
+        }
+        return format;
+    }
+
+    private URI endpoint() {
+        URI base = URI.create(baseUrl);
+        if (!Set.of("http", "https").contains(base.getScheme()) || base.getHost() == null
+                || base.getUserInfo() != null || base.getQuery() != null || base.getFragment() != null)
+            throw fail(503, "Ollama-Serverkonfiguration ist ungültig.");
+        return URI.create(baseUrl.replaceAll("/+$", "") + "/api/chat");
+    }
+
+    private long remaining(long start) {
+        interrupted();
+        long left = TimeUnit.SECONDS.toNanos(timeout) - (System.nanoTime() - start);
+        if (left <= 0) throw timeoutError();
+        return left;
+    }
+
+    private static WebApplicationException timeoutError() {
+        return fail(504, "Die KI hat das Zeitlimit erreicht. Bitte einen kleineren Auszug versuchen.");
+    }
+
+    private JsonNode request(URI endpoint, ObjectNode format, String system, String prompt, long start,
+                             int attempt, IntConsumer progress) throws IOException, InterruptedException {
+        ObjectNode request = mapper.createObjectNode();
+        request.put("model", model).put("stream", progress != null).put("think", false).set("format", format);
+        ArrayNode messages = request.putArray("messages");
+        messages.addObject().put("role", "system").put("content", system);
+        messages.addObject().put("role", "user").put("content", prompt);
+        ObjectNode options = request.putObject("options").put("num_ctx", CONTEXT).put("num_predict", OUTPUT)
+                .put("temperature", 0.7).put("top_p", 0.8).put("top_k", 20).put("seed", 42 + attempt);
+        if (numThread > 0) options.put("num_thread", numThread);
+        HttpRequest http = HttpRequest.newBuilder(endpoint).timeout(Duration.ofNanos(remaining(start)))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(request.toString())).build();
+        var response = client.send(http, HttpResponse.BodyHandlers.ofInputStream());
+        JsonNode raw;
+        try (var body = response.body()) {
+            if (response.statusCode() != 200)
+                throw fail(502, "Ollama konnte keinen Vorschlag erzeugen (HTTP " + response.statusCode() + "). Modell und Dienst prüfen.");
+            AtomicBoolean expired = new AtomicBoolean();
+            var deadline = deadlines.schedule(() -> {
+                expired.set(true);
+                try { body.close(); } catch (IOException ignored) { }
+            }, remaining(start), TimeUnit.NANOSECONDS);
+            try {
+                if (progress != null) raw = readStream(body, progress);
+                else {
+                    byte[] data = body.readNBytes(1_000_001);
+                    if (data.length > 1_000_000) throw fail(502, "Die KI-Antwort ist zu groß.");
+                    raw = mapper.readTree(data);
+                }
+            } finally {
+                deadline.cancel(false);
+                if (expired.get()) throw timeoutError();
+            }
+        }
+        remaining(start);
+        if (raw == null || !raw.path("done").asBoolean() || !raw.path("message").path("content").isTextual())
+            throw fail(502, "Die KI-Antwort ist unvollständig. Bitte erneut versuchen.");
+        if ("length".equals(raw.path("done_reason").asText()))
+            throw new InvalidProposal("Die KI konnte die Karten nicht vollständig erzeugen.");
+        try {
+            return mapper.reader().with(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(raw.path("message").path("content").asText());
+        } catch (JsonProcessingException error) {
+            throw new InvalidProposal("Die KI hat kein gültiges Kartenformat geliefert.");
+        }
+    }
+
+    private static void interrupted() {
+        if (Thread.currentThread().isInterrupted()) throw new CancellationException();
+    }
+
+    private static void report(Consumer<Progress> consumer, String stage, int cards) {
+        report(consumer, stage, cards, null, null, null);
+    }
+
+    private static void report(Consumer<Progress> consumer, String stage, int cards, Integer batch, Integer batches, Boolean retry) {
+        interrupted();
+        if (consumer != null) consumer.accept(new Progress(stage, cards, batch, batches, retry));
+    }
+
+    private JsonNode readStream(InputStream body, IntConsumer progress) throws IOException {
         StringBuilder content = new StringBuilder();
         int previous = 0, total = 0;
         boolean started = false;
@@ -165,10 +421,10 @@ public class PdfSmart10Service {
                 if(content.length() > 1_000_000) throw fail(502,"Die KI-Antwort ist zu groß.");
                 if(!delta.isEmpty() && !started) {
                     started = true;
-                    report(progress, "GENERATING", 0);
+                    progress.accept(0);
                 }
                 int cards = completedCards(content.toString());
-                if(cards > previous) { previous = cards; report(progress, "GENERATING", cards); }
+                if(cards > previous) { previous = cards; progress.accept(cards); }
                 if(chunk.path("done").asBoolean()) {
                     ObjectNode result = mapper.createObjectNode().put("done", true)
                             .put("done_reason", chunk.path("done_reason").asText());
@@ -205,9 +461,9 @@ public class PdfSmart10Service {
             var match=Pattern.compile("\\s*(\\d{1,5})\\s*(?:-\\s*(\\d{1,5})\\s*)?").matcher(token);
             if(!match.matches()) throw fail(400,"Ungültige Seitenauswahl. Beispiel: 1-2,4.");
             int first=Integer.parseInt(match.group(1)),last=match.group(2)==null?first:Integer.parseInt(match.group(2));
-            if(first<1 || first>last || last>count || last-first>=6) throw fail(400,"Seitenbereich ungültig. Das PDF hat "+count+" Seiten; maximal sechs Seiten auswählen.");
+            if(first<1 || first>last || last>count || last-first>=30) throw fail(400,"Seitenbereich ungültig. Das PDF hat "+count+" Seiten; maximal 30 Seiten auswählen.");
             for(int i=first;i<=last;i++) result.add(i);
-            if(result.size()>6) throw fail(400,"Bitte höchstens sechs Seiten auswählen.");
+            if(result.size()>30) throw fail(400,"Bitte höchstens 30 Seiten auswählen.");
         }
         return result;
     }
@@ -215,36 +471,55 @@ public class PdfSmart10Service {
         try(var pdf=Loader.loadPDF(data)) {
             if(pdf.isEncrypted()) throw fail(400,"Bitte ein unverschlüsseltes PDF verwenden.");
             Map<Integer,String> pages=new LinkedHashMap<>();
+            int totalBytes = 0;
             for(int page:selection(selection,pdf.getNumberOfPages())) {
+                interrupted();
                 var stripper=new PDFTextStripper(); stripper.setStartPage(page); stripper.setEndPage(page);
                 String text=normalize(stripper.getText(pdf));
                 if(text.length()<30) throw fail(400,"Seite "+page+" hat keinen ausreichenden auswählbaren Text. Scans werden noch nicht unterstützt.");
                 pages.put(page,text);
-                if(pages.values().stream().mapToInt(String::length).sum()>12000) throw fail(400,"Zu viel Text. Bitte weniger Seiten auswählen.");
+                if ((totalBytes += bytes(text)) > MAX_TEXT_BYTES)
+                    throw fail(400,"Zu viel Text (maximal 30.000 UTF-8-Bytes). Bitte weniger Seiten auswählen.");
             }
             return pages;
-        } catch(WebApplicationException error) { throw error; }
+        } catch(WebApplicationException | CancellationException error) { throw error; }
         catch(IOException|RuntimeException error) { throw fail(400,"Das PDF ist beschädigt, verschlüsselt oder nicht lesbar."); }
     }
     static List<String> validate(JsonNode proposal,Map<Integer,String> pages) {
-        if(proposal==null || !text(proposal.path("title"),3,120) || !text(proposal.path("question"),10,400)
-                || !proposal.path("cards").isArray() || proposal.path("cards").size()!=12) throw fail(502,"Ungültiger KI-Vorschlag: zentrale Frage und genau zwölf Karten erforderlich.");
-        Set<Integer> positions=new HashSet<>(); Set<String> statements=new HashSet<>(); int truths=0; List<String> warnings=new ArrayList<>();
-        for(JsonNode card:proposal.path("cards")) {
+        validateHeading(proposal);
+        List<String> warnings = new ArrayList<>();
+        validateCards(proposal.path("cards"), pages, 1, CARDS, new HashSet<>(), warnings, false);
+        return warnings;
+    }
+
+    private static void validateHeading(JsonNode proposal) {
+        if (proposal == null || !text(proposal.path("title"), 3, 120)
+                || !text(proposal.path("question"), 10, 400))
+            throw new InvalidProposal("Ungültiger KI-Vorschlag: Titel und zentrale Frage erforderlich.");
+    }
+
+    private static void validateCards(JsonNode cards, Map<Integer,String> pages, int first, int count,
+                                      Set<String> statements, List<String> warnings, boolean sequential) {
+        if (!cards.isArray() || cards.size() != count)
+            throw new InvalidProposal("Die KI hat nicht die erwartete Anzahl an Karten geliefert.");
+        Set<Integer> positions = new HashSet<>();
+        int truths = 0;
+        for(JsonNode card:cards) {
             var source=card.path("source"); int position=card.path("position").asInt();
-            if(!card.path("position").isInt() || position<1 || position>12 || !positions.add(position)
+            if(!card.path("position").isInt() || position<first || position>=first+count
+                    || (sequential && (position != first + positions.size() || card.path("answer").asBoolean() != (position % 2 == 1)))
+                    || !positions.add(position)
                     || !card.path("answer").isBoolean() || !text(card.path("statement"),10,400)
                     || !text(card.path("explanation"),10,600) || !source.path("page").isInt()
-                    || !text(source.path("quote"),12,600)) throw fail(502,"Ungültige oder unvollständige KI-Karte. Bitte erneut versuchen.");
+                    || !text(source.path("quote"),12,600)) throw new InvalidProposal("Ungültige oder unvollständige KI-Karte. Bitte erneut versuchen.");
             String canonical=normalize(card.path("statement").asText()).toLowerCase(Locale.ROOT).replaceAll("[.!?]+$","");
-            if(!statements.add(canonical)) throw fail(502,"Die KI hat doppelte Aussagen erzeugt. Bitte erneut versuchen.");
+            if(!statements.add(canonical)) throw new InvalidProposal("Die KI hat doppelte Aussagen erzeugt. Bitte erneut versuchen.");
             String page=pages.get(source.path("page").asInt()),quote=normalize(source.path("quote").asText());
-            if(page==null || !normalize(page).contains(quote)) throw fail(502,"Ein KI-Quellenzitat passt nicht zur angegebenen PDF-Seite. Bitte erneut versuchen.");
+            if(page==null || !normalize(page).contains(quote)) throw new InvalidProposal("Ein KI-Quellenzitat passt nicht zum angegebenen PDF-Abschnitt. Bitte erneut versuchen.");
             if(card.path("answer").asBoolean()) truths++;
             else if(quote.toLowerCase(Locale.ROOT).contains(canonical)) warnings.add("Karte "+position+": Falsch markierte Aussage steht so im Zitat. Inhalt besonders prüfen.");
         }
-        if(truths!=6) throw fail(502,"Die KI muss sechs wahre und sechs falsche Aussagen liefern.");
-        return warnings;
+        if (truths != count / 2) throw new InvalidProposal("Die KI muss gleich viele wahre und falsche Aussagen liefern.");
     }
     private static boolean text(JsonNode node,int min,int max) { return node.isTextual() && node.asText().trim().length()>=min && node.asText().length()<=max; }
     private static String resource(String name) throws IOException {

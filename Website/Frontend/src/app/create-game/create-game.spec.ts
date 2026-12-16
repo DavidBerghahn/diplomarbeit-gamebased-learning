@@ -422,12 +422,27 @@ describe('CreateGame', () => {
     emit({ type: 'progress', progress: { stage: 'PREPARING', cards: 0 } });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('progress').hasAttribute('value')).toBe(false);
-    emit({ type: 'progress', progress: { stage: 'GENERATING', cards: 5 } });
+    emit({
+      type: 'progress',
+      progress: { stage: 'GENERATING', cards: 5, batch: 2, batches: 3 },
+    });
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('progress').value).toBe(5);
     expect(fixture.nativeElement.querySelector('#ai-progress-status').textContent).toContain(
       '5 von 12',
     );
+    expect(fixture.nativeElement.querySelector('#ai-progress-status').textContent).toContain(
+      'Abschnitt 2 von 3',
+    );
+    emit({
+      type: 'progress',
+      progress: { stage: 'GENERATING', cards: 5, batch: 2, batches: 3, retry: true },
+    });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#ai-progress-status').textContent).toContain(
+      'Karten werden erneut erzeugt',
+    );
+    expect(fixture.nativeElement.querySelector('progress').value).toBe(5);
     expect(component.aiResult()).toBeNull();
     emit({ type: 'progress', progress: { stage: 'VALIDATING', cards: 12 } });
     expect(component.aiResult()).toBeNull();
