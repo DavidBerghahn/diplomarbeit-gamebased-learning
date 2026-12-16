@@ -41,9 +41,77 @@ describe('CreateGame', () => {
     await fixture.whenStable();
   });
 
+  function openContents(): void {
+    component.gameName ||= 'Unterrichtsspiel';
+    component.goToStep(2);
+    fixture.detectChanges();
+  }
+
+  function fillFirstBrainQuestion(editor: CreateGame): void {
+    editor.questions[0].frage = 'Welche Aussagen stimmen?';
+    editor.questions[0].karten?.forEach((card, index) => (card.text = 'Karte ' + index));
+  }
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+  it('guides the form through setup and review, reopening the incomplete question', async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const click = async (label: string) => {
+      const button = Array.from(element.querySelectorAll('button')).find(
+        (entry) => entry.textContent?.trim() === label,
+      );
+      expect(button).toBeDefined();
+      button!.click();
+      await fixture.whenStable();
+    };
+
+    await click('Weiter zu den Inhalten');
+    expect(component.step()).toBe(1);
+    expect(element.querySelector('[role="alert"]')?.textContent).toContain('Spieltitel');
+
+    component.gameName = 'Unterrichtsspiel';
+    fixture.detectChanges();
+    await click('Weiter zu den Inhalten');
+    fillFirstBrainQuestion(component);
+    await click('Frage hinzufügen');
+    const incomplete = component.questions[1];
+    await click('Weiter zur Prüfung');
+
+    expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+    element.querySelector<HTMLButtonElement>('.review-issue')!.click();
+    await fixture.whenStable();
+    expect(component.step()).toBe(2);
+    expect(component.activeQuestion).toBe(incomplete);
+    expect(element.querySelectorAll('.question-panel')).toHaveLength(1);
+
+    incomplete.frage = 'Noch eine Frage';
+    incomplete.karten?.forEach((card, index) => (card.text = 'Neue Karte ' + index));
+    await click('Zurück');
+    expect(element.querySelector<HTMLInputElement>('[name="name"]')?.value).toBe(
+      'Unterrichtsspiel',
+    );
+    await click('Weiter zu den Inhalten');
+    expect(component.activeQuestion).toBe(incomplete);
+    await click('Weiter zur Prüfung');
+    expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+  });
+
+  it('flags both duplicate ranks in a Brain 12 ordering question', () => {
+    component.smart10Mode = 'ORDERING';
+    component.changeMode();
+    component.gameName = 'Reihenfolge';
+    fillFirstBrainQuestion(component);
+    const question = component.questions[0];
+    question.karten![1].loesung = 1;
+
+    expect(component.completedCards(question)).toBe(10);
+    expect(component.canSave).toBe(false);
+
+    question.karten![1].loesung = 2;
+    expect(component.canSave).toBe(true);
+  });
+
   it('saves typed Smart10 cards as a private game and avoids duplicate submission', async () => {
     component.gameName = 'Privates Spiel';
     component.isPublic = false;
@@ -122,6 +190,7 @@ describe('CreateGame', () => {
     const harness = await RouterTestingHarness.create('/createGame');
     const editor = harness.routeDebugElement!.componentInstance as CreateGame;
     editor.gameName = 'Neues Spiel';
+    fillFirstBrainQuestion(editor);
     const games = TestBed.inject(GameRestService);
     vi.mocked(games.createGame).mockImplementation(async (game) => {
       const saved = game as Awaited<ReturnType<typeof games.createGame>>;
@@ -151,6 +220,7 @@ describe('CreateGame', () => {
 
   it('keeps the editor open with its content and error when saving fails', async () => {
     component.gameName = 'Nicht gespeichertes Spiel';
+    fillFirstBrainQuestion(component);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     vi.mocked(TestBed.inject(GameRestService).createGame).mockRejectedValue(
       new Error('Speichern fehlgeschlagen'),
@@ -301,6 +371,7 @@ describe('CreateGame', () => {
   it('renders Brain 12 questions after an asynchronous file selection', async () => {
     fixture.detectChanges();
     await fixture.whenStable();
+    openContents();
     const input: HTMLInputElement = fixture.nativeElement.querySelector(
       'input[accept=".csv,text/csv"]',
     );
@@ -316,19 +387,24 @@ describe('CreateGame', () => {
     await pendingRead;
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('.question-count').textContent.trim()).toBe('2');
-    expect(fixture.nativeElement.querySelectorAll('.question-panel .answer-card')).toHaveLength(24);
-    const titles: NodeListOf<HTMLTextAreaElement> =
-      fixture.nativeElement.querySelectorAll('.question-panel textarea');
-    expect(Array.from(titles, (field) => field.value)).toEqual([
-      'Welche Aussagen über das Sonnensystem stimmen?',
-      'Welche Aussagen über Tiere stimmen?',
+    expect(fixture.nativeElement.querySelectorAll('.question-panel .answer-card')).toHaveLength(12);
+    const titles = Array.from(
+      fixture.nativeElement.querySelectorAll('.question-list strong'),
+      (entry) => (entry as HTMLElement).textContent.trim(),
+    );
+    expect(titles).toEqual([
+      '1. Welche Aussagen über das Sonnensystem stimmen?',
+      '2. Welche Aussagen über Tiere stimmen?',
     ]);
-    const firstCard: HTMLInputElement =
-      fixture.nativeElement.querySelector('.question-panel .answer-card input');
+
+    const firstCard: HTMLInputElement = fixture.nativeElement.querySelector(
+      '.question-panel .answer-card input',
+    );
     expect(firstCard.value).toBe('Die Erde umkreist die Sonne.');
   });
 
   it('explains an incomplete Brain 12 CSV next to the file input', async () => {
+    openContents();
     const csv = csvTemplate('TRUE_FALSE').split('\r\n').slice(0, -1).join('\r\n');
     await component.readCsv({
       target: { files: [{ size: csv.length, text: async () => csv }] },
@@ -336,7 +412,7 @@ describe('CreateGame', () => {
     await fixture.whenStable();
     const alert = fixture.nativeElement
       .querySelector('input[accept=".csv,text/csv"]')
-      .closest('section')
+      .closest('details')
       .querySelector('[role="alert"]');
     expect(alert.textContent).toContain('11 von 12 benötigten Karten');
     expect(component.questions.map((question) => question.frage)).toEqual(['']);
@@ -404,6 +480,8 @@ describe('CreateGame', () => {
     importProposal();
     fixture.detectChanges();
     await fixture.whenStable();
+    openContents();
+    await fixture.whenStable();
     const generated = component.questions[0];
     const firstCard = fixture.nativeElement.querySelector('.answer-card input') as HTMLInputElement;
     firstCard.value = '';
@@ -420,6 +498,7 @@ describe('CreateGame', () => {
     await fixture.whenStable();
     const manual = component.questions[1];
     manual.frage = 'Neue manuelle Frage';
+    component.openQuestion(generated);
     fixture.detectChanges();
     await fixture.whenStable();
     (fixture.nativeElement.querySelector('.remove-question-button') as HTMLButtonElement).click();
@@ -465,6 +544,7 @@ describe('CreateGame', () => {
     expect(component.aiError()).toContain('10 MiB');
   });
   it('uploads the selected PDF and pages and shows source evidence before import', async () => {
+    openContents();
     component.chooseAiPdf({
       target: { files: [new File(['PDF'], 'unterricht.pdf')] },
     } as unknown as Event);
@@ -494,6 +574,7 @@ describe('CreateGame', () => {
   });
 
   it('defaults to the whole PDF and exposes the optional range in the editor', async () => {
+    openContents();
     fixture.detectChanges();
     await fixture.whenStable();
     const scope = fixture.nativeElement.querySelector('[name=aiPageScope]') as HTMLSelectElement;
@@ -549,8 +630,10 @@ describe('CreateGame', () => {
       },
     };
     component.selectGameType('just-one');
+    openContents();
     const existing = component.questions[0];
     existing.frage = 'Vorhandene Karte';
+    existing.antwortmoeglichkeiten.forEach((word, index) => (word.text = 'Begriff ' + index));
     component.aiFile = new File(['PDF'], 'unterricht.pdf');
     vi.mocked(TestBed.inject(ApiService).stream).mockImplementation(
       async (_path, _body, notify) => {
@@ -567,7 +650,9 @@ describe('CreateGame', () => {
       expect.any(AbortSignal),
     );
     expect(fixture.nativeElement.querySelectorAll('.ai-cards li')).toHaveLength(6);
-    expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain('PDF-Seite 20');
+    expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain(
+      'PDF-Seite 20',
+    );
     expect(fixture.nativeElement.querySelector('.ai-preview').textContent).not.toContain('Lösung:');
     component.importAi();
     expect(component.questions).toEqual([existing]);
@@ -650,6 +735,7 @@ describe('CreateGame', () => {
   });
 
   it('shows real intermediate card counts without making a partial proposal importable', async () => {
+    openContents();
     component.aiFile = new File(['PDF'], 'unterricht.pdf');
     let emit!: (event: AiEvent) => void;
     let finish!: () => void;
