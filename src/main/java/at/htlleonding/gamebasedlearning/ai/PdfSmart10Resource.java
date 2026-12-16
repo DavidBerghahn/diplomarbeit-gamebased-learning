@@ -14,7 +14,7 @@ import org.jboss.resteasy.reactive.RestStreamElementType;
 import java.util.Map;
 import java.util.concurrent.FutureTask;
 
-@Path("/api/ai/smart10")
+@Path("/api/ai")
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 public class PdfSmart10Resource {
@@ -25,6 +25,7 @@ public class PdfSmart10Resource {
     @Inject UserService users;
     @Inject PdfSmart10Service generator;
     @POST
+    @Path("/smart10")
     public PdfSmart10Service.Result generate(@Context HttpHeaders headers,PdfSmart10Service.Input input) {
         authorize(headers);
         return generator.generate(input);
@@ -40,20 +41,37 @@ public class PdfSmart10Resource {
                         PdfSmart10Service.Result result, String message, Integer status) { }
 
     @POST
-    @Path("/stream")
+    @Path("/smart10/stream")
     @Blocking
     @Produces(MediaType.SERVER_SENT_EVENTS)
     @RestStreamElementType(MediaType.APPLICATION_JSON)
     public Multi<Event> stream(@Context HttpHeaders headers, @Context HttpServerResponse response,
                               PdfSmart10Service.Input input) {
+        return streamProposal(headers, response, input, false);
+    }
+
+    @POST
+    @Path("/clue-jam/stream")
+    @Blocking
+    @Produces(MediaType.SERVER_SENT_EVENTS)
+    @RestStreamElementType(MediaType.APPLICATION_JSON)
+    public Multi<Event> streamClueJam(@Context HttpHeaders headers, @Context HttpServerResponse response,
+                                     PdfSmart10Service.Input input) {
+        return streamProposal(headers, response, input, true);
+    }
+
+    private Multi<Event> streamProposal(HttpHeaders headers, HttpServerResponse response,
+                                        PdfSmart10Service.Input input, boolean clueJam) {
         authorize(headers);
         response.putHeader("Cache-Control", "no-store, no-transform");
         response.putHeader("X-Accel-Buffering", "no");
         return Multi.createFrom().emitter(emitter -> {
             FutureTask<Void> task = new FutureTask<>(() -> {
                 try {
-                    var result = generator.generate(input,
-                            progress -> emitter.emit(new Event("progress", progress, null, null, null)));
+                    java.util.function.Consumer<PdfSmart10Service.Progress> progress =
+                            value -> emitter.emit(new Event("progress", value, null, null, null));
+                    var result = clueJam ? generator.generateClueJam(input, progress)
+                            : generator.generate(input, progress);
                     emitter.emit(new Event("complete", null, result, null, null));
                 } catch(WebApplicationException error) {
                     Object entity = error.getResponse().getEntity();

@@ -37,3 +37,10 @@ spec:
                 name: gamebased-learning-api
                 port:
                   number: 8080
+          - path: /api/ai/clue-jam
+            pathType: Prefix
+            backend:
+              service:
+                name: gamebased-learning-api
+                port:
+                  number: 8080

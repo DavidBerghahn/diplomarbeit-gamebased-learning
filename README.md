@@ -14,18 +14,22 @@ persistierende Spielabläufe bis zur ausdrücklichen Freischaltung deaktiviert.
 
 ## Lokaler Ollama-Prototyp
 
-Der Ablauf **PDF → ausgewählte Seiten → Ollama → Brain-12-Vorschau** ist unter
-`http://localhost:4200/createGame` in die Spielerstellung integriert. Nach Anmeldung
-als Lehrkraft/Admin Brain 12 und „Wahr oder falsch“ auswählen. Unter „Brain 12 · Fragen aus PDF
-erstellen“ eine PDF-Datei bis 10 MiB mit höchstens 200 physischen Seiten hochladen
-und die Seiten für das Quiz wählen. Seiten ohne ausreichend auslesbaren Text
-werden bei gemischten Auszügen übersprungen und in der Vorschau genannt.
-Pro Auftrag sind bis zu 36.000 UTF-8-Bytes extrahierter Text möglich.
-Bei längeren Auszügen verarbeitet Ollama mehrere Abschnitte nacheinander.
-Der Editor zeigt Abschnitt und Kartenfortschritt für den gesamten Vorschlag.
-Vorschau und Quellen prüfen, die Bestätigung setzen und in den Editor übernehmen.
-Erst „Spiel speichern“ legt ein Spiel an. Quellen sind zusätzlich als JSON downloadbar;
-das bestehende Spielschema speichert diese Quellen noch nicht.
+Unter `http://localhost:4200/createGame` können Lehrkräfte und Admins PDF-Inhalte
+mit Ollama erstellen. Brain 12 im Modus „Wahr oder falsch“ erzeugt zwölf Karten.
+Clue Jam schlägt eine Karte mit sechs Begriffen vor.
+
+Wähle eine PDF-Datei bis 10 MiB mit höchstens 200 physischen Seiten. Die App wertet
+standardmäßig das ganze PDF aus. Über „Seitenbereich auswählen“ lässt sich der
+Auszug begrenzen. Bei mehr als 36.000 UTF-8-Bytes auslesbarem Text muss der Bereich
+verkleinert werden. Seiten ohne ausreichend auslesbaren Text werden bei gemischten
+Auszügen in der Vorschau genannt. Längere Auszüge verarbeitet Ollama abschnittsweise.
+
+Prüfe Vorschau und Originalquellen vor der Übernahme. „Spiel speichern“ speichert
+die bearbeiteten Karten. „Quellen-Nachweis herunterladen“ legt einen JSON-Bericht
+mit dem KI-Vorschlag, Seitenzahlen und Zitaten für deine Unterlagen ab.
+Die CSV-Vorlage ist für eigene oder bereits tabellarisch erfasste Spielinhalte gedacht.
+Eine CSV-Datei kann mehrere Karten enthalten. Für Clue Jam enthält jede Karte sechs
+Begriffe. Der Quellen-Nachweis lässt sich nicht über den CSV-Importer einlesen.
 
 Nach der KI-Übernahme führt „Übernommene Fragen bearbeiten“ zum Frageneditor.
 Dort lassen sich eigene Fragen hinzufügen und einzelne Fragen entfernen, auch die
@@ -55,9 +59,9 @@ keine dauerhaften Aufträge und keine Wiederaufnahme nach Neuladen. Vorhandene
 Editorinhalte bleiben erhalten, Spiele werden weiterhin erst explizit gespeichert.
 Belohnungen bleiben ein späterer Schritt.
 
-Der zusätzliche authentifizierte POST `/api/ai/smart10/stream` liefert Fortschritt
-und das geprüfte Ergebnis als Server-Sent Events. Der ursprüngliche JSON-Endpunkt
-`/api/ai/smart10` bleibt verfügbar. Beide erlauben zusammen höchstens eine laufende
+Die authentifizierten Endpunkte `/api/ai/smart10/stream` und `/api/ai/clue-jam/stream`
+liefern Fortschritt und Ergebnis als Server-Sent Events. Der ursprüngliche JSON-Endpunkt
+`/api/ai/smart10` bleibt verfügbar. Die Endpunkte erlauben zusammen höchstens eine laufende
 Generierung pro Backend-Instanz; das Zeitlimit beträgt 600 Sekunden einschließlich
 des Lesens der Ollama-Antwort. Die Fortschrittsanzeige benötigt Backend und Frontend
 auf diesem Stand. Reverse-Proxys müssen SSE ungepuffert weiterleiten.

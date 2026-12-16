@@ -200,11 +200,84 @@ class PdfSmart10BatchTest {
         }
     }
 
+    @Test
+    void clueJamUsesPhysicalSourcesAndSixBatchesForLongPdf() throws Exception {
+        var service = fixtures.service();
+        var server = server(false, false);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        try {
+            var upload = input(8, 63);
+            var events = new ArrayList<PdfSmart10Service.Progress>();
+            var result = service.generateClueJam(new PdfSmart10Service.Input(upload.filename(),
+                    upload.pdfBase64(), null), events::add);
+            assertEquals("CLUE_JAM", result.proposal().path("kind").asText());
+            assertEquals("Clue Jam zum PDF-Lernstoff", result.proposal().path("title").asText());
+            assertEquals("Begriffe aus dem PDF-Lernstoff", result.proposal().path("question").asText());
+            for (var request : requests) {
+                var fields = request.path("format").path("properties");
+                assertFalse(fields.has("title"));
+                assertFalse(fields.has("question"));
+                assertTrue(prompt(request).contains("Begriffe aus dem PDF-Lernstoff"));
+            }
+            assertEquals(6, requests.size());
+            var cards = result.proposal().path("cards");
+            assertEquals(6, cards.size());
+            var words = new java.util.HashSet<String>();
+            for (int i = 0; i < cards.size(); i++) {
+                var card = cards.get(i);
+                assertEquals(3, card.size());
+                assertEquals(i + 1, card.path("position").asInt());
+                assertTrue(words.add(card.path("word").asText()));
+                assertTrue(card.path("source").path("quote").asText().contains(card.path("word").asText()));
+                assertTrue(prompt(requests.get(i)).contains("=== PDF-SEITE " + card.path("source").path("page").asInt() + " ==="));
+            }
+            assertEquals(new PdfSmart10Service.Progress("VALIDATING", 6), events.getLast());
+            requests.clear();
+            var shortUpload = input(3, 10, 0, "2");
+            var shortResult = service.generateClueJam(shortUpload, null);
+            assertEquals(1, requests.size());
+            assertEquals("Testwissen", shortResult.proposal().path("title").asText());
+            assertEquals(QUESTION, shortResult.proposal().path("question").asText());
+            for (var card : shortResult.proposal().path("cards"))
+                assertEquals(2, card.path("source").path("page").asInt());
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
+    @Test
+    void reservesSharedWordsForTheBatchWithoutAlternatives() {
+        var all = new java.util.LinkedHashSet<>(List.of("Router", "Switch", "Firewall", "Server", "Client", "Gateway"));
+        var shared = new java.util.LinkedHashSet<>(List.of("router", "Switch", "Firewall"));
+        assertEquals(java.util.Map.of("server", 0, "client", 0, "gateway", 0,
+                        "router", 1, "switch", 1, "firewall", 1),
+                PdfSmart10Service.reserveClueWords(List.of(all, shared), List.of(3, 3)));
+        assertEquals(java.util.Map.of("router", 0, "switch", 0, "firewall", 0),
+                PdfSmart10Service.reserveClueWords(List.of(all), List.of(3)));
+    }
+
+    @Test
+    void retriesClueJamWordOutsideTheOfferedEnum() throws Exception {
+        var service = fixtures.service();
+        var server = server(false, true);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        try {
+            var result = service.generateClueJam(input(2, 10, 0, "2"), null);
+            assertEquals(2, requests.size());
+            var firstChoice = positions(requests.getFirst()).get(0).path("properties").path("word").path("enum").get(0);
+            assertEquals(firstChoice, result.proposal().path("cards").get(0).path("word"));
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
     private HttpServer server(boolean alwaysInvalid) throws Exception {
         return server(alwaysInvalid, true);
     }
 
-    private HttpServer server(boolean alwaysInvalid, boolean injectInvalid) throws Exception {
+    HttpServer server(boolean alwaysInvalid, boolean injectInvalid) throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/chat", exchange -> {
             try {
@@ -225,7 +298,13 @@ class PdfSmart10BatchTest {
                             .put("statement", "Eindeutige Aussage Nummer " + position)
                             .put("explanation", "Diese Aussage wird mit dem Testfakt geprueft.");
                     boolean invalid = injectInvalid && position == 5 && (attempt == 2 || alwaysInvalid);
-                    if (fields.has("sourceId")) {
+                    if (fields.has("word")) {
+                        int first = positions(request).get(0).path("properties").path("position").path("const").asInt();
+                        card.remove(List.of("answer", "statement", "explanation"));
+                        assertFalse(fields.has("sourceId"));
+                        card.put("word", injectInvalid && attempt == 1 && position == 1
+                                ? "NichtImPDF" : fields.path("word").path("enum").get(position - first).asText());
+                    } else if (fields.has("sourceId")) {
                         var passage = PASSAGE.matcher(prompt);
                         if (!passage.find()) throw new IllegalStateException("Fehlende Quellenstellen");
                         int id = Integer.parseInt(passage.group(1));
@@ -240,7 +319,8 @@ class PdfSmart10BatchTest {
                 }
                 var response = fixtures.mapper.createObjectNode().put("done", true).put("done_reason", "stop");
                 response.putObject("message").put("content", result.toString());
-                byte[] body = response.toString().getBytes(StandardCharsets.UTF_8);
+                String wireResponse = response.toString() + (request.path("stream").asBoolean() ? "\n" : "");
+                byte[] body = wireResponse.getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200, body.length);
                 exchange.getResponseBody().write(body);
             } finally {
@@ -272,7 +352,7 @@ class PdfSmart10BatchTest {
         return input(pages, lines, 0, "1-" + pages);
     }
 
-    private static PdfSmart10Service.Input input(int pages, int lines, int blankPages, String selection) throws Exception {
+    static PdfSmart10Service.Input input(int pages, int lines, int blankPages, String selection) throws Exception {
         try (var document = new PDDocument(); var bytes = new ByteArrayOutputStream()) {
             var font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
             for (int page = 0; page < pages; page++) {

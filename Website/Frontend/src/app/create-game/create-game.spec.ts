@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { AiEvent, AiProposal, CreateGame } from './create-game';
+import { AiClueProposal, AiEvent, AiProposal, CreateGame } from './create-game';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MyGames } from '../my-games/my-games';
@@ -420,6 +420,7 @@ describe('CreateGame', () => {
     component.chooseAiPdf({
       target: { files: [new File(['PDF'], 'unterricht.pdf')] },
     } as unknown as Event);
+    component.aiPageScope = 'range';
     component.aiPages = '2-3';
     vi.mocked(TestBed.inject(ApiService).stream).mockImplementation(
       async (_path, _body, notify) => {
@@ -442,6 +443,161 @@ describe('CreateGame', () => {
     expect(fixture.nativeElement.querySelectorAll('.ai-cards li')).toHaveLength(12);
     expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain('PDF-Seite 1');
     expect(component.questions[0].frage).toBe('');
+  });
+
+  it('defaults to the whole PDF and exposes the optional range in the editor', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const scope = fixture.nativeElement.querySelector('[name=aiPageScope]') as HTMLSelectElement;
+    expect(scope.value).toBe('all');
+    expect(fixture.nativeElement.querySelector('[name=aiPages]')).toBeNull();
+
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
+    const stream = vi.mocked(TestBed.inject(ApiService).stream);
+    stream.mockImplementation(async (_path, _body, notify) => {
+      (notify as (event: AiEvent) => void)({ type: 'complete', result: proposal });
+    });
+    await component.generateAi();
+    expect(stream.mock.calls[0][1]).toEqual({
+      filename: 'unterricht.pdf',
+      pdfBase64: 'UERG',
+    });
+
+    scope.value = 'range';
+    scope.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('[name=aiPages]')).not.toBeNull();
+    await component.generateAi();
+    expect(stream).toHaveBeenCalledTimes(1);
+    expect(component.aiError()).toContain('Seitenbereich');
+  });
+
+  it('clears the PDF selection when switching to a mode without PDF generation', async () => {
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
+    component.smart10Mode = 'ORDERING';
+    component.changeMode();
+    component.smart10Mode = 'TRUE_FALSE';
+    component.changeMode();
+    expect(component.aiFile).toBeNull();
+    await component.generateAi();
+    expect(TestBed.inject(ApiService).stream).not.toHaveBeenCalled();
+  });
+
+  it('generates and imports a Clue Jam card with six editable terms and downloads the source evidence', async () => {
+    const clueProposal: AiClueProposal = {
+      ...proposal,
+      proposal: {
+        kind: 'CLUE_JAM',
+        title: 'Datenbanken',
+        question: 'NoSQL',
+        cards: ['Sharding', 'Replikation', 'Graph', 'Knoten', 'Dokument', 'Index'].map(
+          (word, index) => ({
+            position: index + 1,
+            word,
+            source: { page: 20 + index, quote: 'Ein Zitat zu ' + word },
+          }),
+        ),
+      },
+    };
+    component.selectGameType('just-one');
+    const existing = component.questions[0];
+    existing.frage = 'Vorhandene Karte';
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
+    vi.mocked(TestBed.inject(ApiService).stream).mockImplementation(
+      async (_path, _body, notify) => {
+        (notify as (event: AiEvent) => void)({ type: 'complete', result: clueProposal });
+      },
+    );
+    await component.generateAi();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(TestBed.inject(ApiService).stream).toHaveBeenCalledWith(
+      '/api/ai/clue-jam/stream',
+      { filename: 'unterricht.pdf', pdfBase64: 'UERG' },
+      expect.any(Function),
+      expect.any(AbortSignal),
+    );
+    expect(fixture.nativeElement.querySelectorAll('.ai-cards li')).toHaveLength(6);
+    expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain('PDF-Seite 20');
+    expect(fixture.nativeElement.querySelector('.ai-preview').textContent).not.toContain('Lösung:');
+    component.importAi();
+    expect(component.questions).toEqual([existing]);
+    component.aiReviewed = true;
+    component.importAi();
+    component.importAi();
+    expect(component.questions).toHaveLength(2);
+    expect(component.questions[0]).toBe(existing);
+    expect(component.questions[1].typ).toBe('JUST_ONE');
+    expect(component.questions[1].antwortmoeglichkeiten.map((option) => option.text)).toEqual(
+      clueProposal.proposal.cards.map((card) => card.word),
+    );
+    const download = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:ki-vorschlag');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.download).toBe('clue-jam-ki-vorschlag.json');
+    });
+    try {
+      component.downloadAi();
+      const blob = download.mock.calls[0][0] as Blob;
+      expect(blob.type).toBe('application/json');
+      const text = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsText(blob);
+      });
+      expect(JSON.parse(text)).toEqual(clueProposal);
+      expect(click).toHaveBeenCalledOnce();
+      expect(revoke).toHaveBeenCalledWith('blob:ki-vorschlag');
+    } finally {
+      download.mockRestore();
+      revoke.mockRestore();
+      click.mockRestore();
+    }
+    expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
+    await component.submit();
+    expect(TestBed.inject(GameRestService).createGame).toHaveBeenCalledWith(
+      expect.objectContaining({ spiel_typ: 'JustOne', fragen: component.questions }),
+    );
+  });
+
+  it('downloads the Clue Jam CSV template and imports multiple complete cards', async () => {
+    component.selectGameType('just-one');
+    const download = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:spiel-vorlage');
+    const revoke = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      expect(this.download).toBe('spiel-vorlage.csv');
+    });
+    try {
+      component.downloadTemplate();
+      const blob = download.mock.calls[0][0] as Blob;
+      expect(blob.type).toContain('text/csv');
+      const template = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = reject;
+        reader.readAsText(blob);
+      });
+      const lines = template.trim().split(/\r?\n/);
+      expect(lines).toHaveLength(7);
+      const csv = [...lines, ...lines.slice(1).map((line) => line.replace('Programmieren', 'Datenbanken'))].join('\n');
+      await component.readCsv({
+        target: { files: [{ size: csv.length, text: async () => csv }] },
+      } as unknown as Event);
+      expect(component.questions.map((card) => card.frage)).toEqual(['Programmieren', 'Datenbanken']);
+      expect(component.questions.every((card) => card.antwortmoeglichkeiten.length === 6)).toBe(true);
+      expect(component.csvMessage).toContain('2 Fragen/Karten hinzugefügt');
+      expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
+    } finally {
+      download.mockRestore();
+      revoke.mockRestore();
+      click.mockRestore();
+    }
   });
 
   it('shows real intermediate card counts without making a partial proposal importable', async () => {

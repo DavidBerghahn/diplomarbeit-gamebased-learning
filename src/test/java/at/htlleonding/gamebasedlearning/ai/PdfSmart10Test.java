@@ -22,7 +22,8 @@ class PdfSmart10Test {
     @Test void extractsOnlySelectedPagesAndRejectsBadInputs() throws Exception {
         var pages=PdfSmart10Service.extract(pdf(),"2");
         assertEquals(Set.of(2),pages.keySet());assertFalse(pages.get(2).contains("x = 5"));
-        for(String invalid:List.of("0","3","2-1","1-99999","1,,2"))
+        assertEquals(Set.of(1, 2), PdfSmart10Service.extract(pdf(),null).keySet());
+        for(String invalid:List.of("0","3","2-1","1-99999","1,,2","","  "))
             assertThrows(WebApplicationException.class,()->PdfSmart10Service.extract(pdf(),invalid));
         assertThrows(WebApplicationException.class,()->PdfSmart10Service.extract(new byte[]{1,2,3},"1"));
     }
@@ -54,7 +55,7 @@ class PdfSmart10Test {
         });server.start();
         try {
             var service=service();service.baseUrl="http://127.0.0.1:"+server.getAddress().getPort();
-            var result=service.generate(new PdfSmart10Service.Input("test.pdf",Base64.getEncoder().encodeToString(pdf()),"1-2"));
+            var result=service.generate(new PdfSmart10Service.Input("test.pdf",Base64.getEncoder().encodeToString(pdf()),null));
             assertEquals(12,result.proposal().path("cards").size());assertEquals(64,result.sha256().length());
             assertFalse(captured.get().path("stream").asBoolean());
             assertEquals(12,captured.get().path("format").path("properties").path("cards").path("items").size());

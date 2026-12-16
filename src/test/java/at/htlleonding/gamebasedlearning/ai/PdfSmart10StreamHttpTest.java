@@ -125,6 +125,47 @@ class PdfSmart10StreamHttpTest {
         return client.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    @Test void clueJamStreamsCompleteProposalWithOriginalPage() throws Exception {
+        var user = new AppUser();
+        user.active = true;
+        user.role = UserRole.TEACHER;
+        QuarkusMock.installMockForType(new AuthProvider() {
+            @Override public AuthenticatedUser currentUser(HttpHeaders headers) {
+                return new AuthenticatedUser("clue-test", "test", "Test", null, UserRole.TEACHER);
+            }
+        }, AuthProvider.class);
+        QuarkusMock.installMockForType(new UserService() {
+            @Override public AppUser getOrCreateFromIdentity(AuthenticatedUser identity) { return user; }
+        }, UserService.class);
+        var input = PdfSmart10BatchTest.input(2, 10, 0, "2");
+        var server = new PdfSmart10BatchTest().server(false, false);
+        PdfSmart10Service service = ClientProxy.unwrap(generator);
+        String originalUrl = service.baseUrl;
+        try {
+            service.baseUrl = PdfSmart10ProgressTest.url(server);
+            var request = HttpRequest.newBuilder(root.resolve("/api/ai/clue-jam/stream"))
+                    .header("Content-Type", "application/json").header("Accept", "text/event-stream")
+                    .timeout(Duration.ofSeconds(15))
+                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(input))).build();
+            var response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString());
+            assertEquals(200, response.statusCode());
+            var events = response.body().lines().filter(line -> line.startsWith("data:")).toList();
+            assertTrue(events.size() > 1, response.body());
+            var complete = mapper.readTree(events.getLast().substring(5));
+            assertEquals("complete", complete.path("type").asText(), response.body());
+            var result = complete.path("result");
+            assertEquals(input.filename(), result.path("filename").asText());
+            var proposal = result.path("proposal");
+            assertEquals("CLUE_JAM", proposal.path("kind").asText());
+            assertEquals(6, proposal.path("cards").size());
+            for (var card : proposal.path("cards"))
+                assertEquals(2, card.path("source").path("page").asInt());
+        } finally {
+            service.baseUrl = originalUrl;
+            server.stop(0);
+        }
+    }
+
     @Test void streamsBeforeCompletionAndProtectsTheEndpoint() throws Exception {
         var fixtures=new PdfSmart10Test();
         var input=new PdfSmart10Service.Input("test.pdf",Base64.getEncoder().encodeToString(fixtures.pdf()),"1-2");
@@ -141,6 +182,7 @@ class PdfSmart10StreamHttpTest {
         },UserService.class);
         String path="/api/ai/smart10/stream";
         given().contentType("application/json").body(input).post(path).then().statusCode(401);
+        given().contentType("application/json").body(input).post("/api/ai/clue-jam/stream").then().statusCode(401);
         signedIn.set(true);user.role=UserRole.STUDENT;
         given().contentType("application/json").body(input).post(path).then().statusCode(403);
         user.role=UserRole.TEACHER;user.active=false;
@@ -173,7 +215,8 @@ class PdfSmart10StreamHttpTest {
             service.baseUrl=PdfSmart10ProgressTest.url(server);
             var request=HttpRequest.newBuilder(root.resolve(path)).header("Content-Type","application/json")
                     .header("Accept","text/event-stream").timeout(Duration.ofSeconds(15))
-                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(input))).build();
+                    .POST(HttpRequest.BodyPublishers.ofString(mapper.createObjectNode().put("filename", input.filename())
+                            .put("pdfBase64", input.pdfBase64()).toString())).build();
             var response=HttpClient.newHttpClient().send(request,HttpResponse.BodyHandlers.ofInputStream());
             assertEquals(200,response.statusCode());
             assertTrue(response.headers().firstValue("Content-Type").orElse("").startsWith("text/event-stream"));

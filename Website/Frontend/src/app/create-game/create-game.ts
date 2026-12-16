@@ -7,24 +7,47 @@ import { ApiService } from '../api.service';
 import { Game, Question, Smart10Mode } from '../model/game.model';
 import { CLUE_JAM_WORD_COUNT, parseGameCsv, csvTemplate } from '../game-csv';
 
-export interface AiProposal {
-  proposal: {
-    title: string;
-    question: string;
-    cards: {
-      position: number;
-      statement: string;
-      answer: boolean;
-      explanation: string;
-      source: { page: number; quote: string };
-    }[];
-  };
+interface AiSource {
+  page: number;
+  quote: string;
+}
+
+interface AiBrainCard {
+  position: number;
+  statement: string;
+  answer: boolean;
+  explanation: string;
+  source: AiSource;
+}
+
+interface AiClueCard {
+  position: number;
+  word: string;
+  source: AiSource;
+}
+
+interface AiResult<P> {
+  proposal: P;
   filename: string;
   sha256: string;
   model: string;
   seconds: number;
   warnings: string[];
 }
+
+export type AiProposal = AiResult<{
+  kind?: never;
+  title: string;
+  question: string;
+  cards: AiBrainCard[];
+}>;
+
+export type AiClueProposal = AiResult<{
+  kind: 'CLUE_JAM';
+  title: string;
+  question: string;
+  cards: AiClueCard[];
+}>;
 
 export interface AiProgress {
   stage:
@@ -44,7 +67,7 @@ export interface AiProgress {
 export type AiEvent =
   | { type: 'heartbeat' }
   | { type: 'progress'; progress: AiProgress }
-  | { type: 'complete'; result: AiProposal }
+  | { type: 'complete'; result: AiProposal | AiClueProposal }
   | { type: 'error'; message: string; status: number };
 
 type Smart10Card = NonNullable<Question['karten']>[number];
@@ -99,16 +122,41 @@ export class CreateGame implements OnInit {
   selectedQuestions = new Set<number>();
   readonly aiMaxPdfMiB = 10;
   aiFile: File | null = null;
-  aiPages = '1-2';
+  aiPageScope: 'all' | 'range' = 'all';
+  aiPages = '';
   readonly aiBusy = signal(false);
   readonly aiError = signal('');
-  readonly aiResult = signal<AiProposal | null>(null);
+  readonly aiResult = signal<AiProposal | AiClueProposal | null>(null);
   aiReviewed = false;
   readonly aiImported = signal(false);
   readonly aiProgress = signal<AiProgress | null>(null);
   readonly aiElapsed = signal(0);
   private aiAbort: AbortController | null = null;
-  readonly aiSteps = ['PDF auslesen', 'KI vorbereiten', '12 Karten erstellen', 'Quellen prüfen'];
+
+  get supportsAi(): boolean {
+    return this.justOne || this.smart10Mode === 'TRUE_FALSE';
+  }
+
+  get aiItemCount(): number {
+    return this.justOne ? CLUE_JAM_WORD_COUNT : 12;
+  }
+
+  get aiSteps(): string[] {
+    return [
+      'PDF auslesen',
+      'KI vorbereiten',
+      this.justOne ? '6 Begriffe finden' : '12 Karten erstellen',
+      'Quellen prüfen',
+    ];
+  }
+
+  aiCardText(card: AiBrainCard | AiClueCard): string {
+    return 'word' in card ? card.word : card.statement;
+  }
+
+  isBrainCard(card: AiBrainCard | AiClueCard): card is AiBrainCard {
+    return 'answer' in card;
+  }
 
   get aiStep(): number {
     return ['READING', 'EXTRACTING'].includes(this.aiProgress()?.stage ?? '')
@@ -132,8 +180,11 @@ export class CreateGame implements OnInit {
       case 'PREPARING':
         return 'KI wird vorbereitet und liest den Text …';
       case 'GENERATING':
-        return progress.retry
-          ? 'Karten werden erneut erzeugt …'
+        if (progress.retry) return this.justOne
+          ? 'Begriffe werden erneut ausgewählt …'
+          : 'Karten werden erneut erzeugt …';
+        return this.justOne
+          ? 'Clue-Jam-Begriffe werden ausgewählt …'
           : 'Wahr/Falsch-Karten werden erstellt …';
       case 'VALIDATING':
         return 'Karten und Quellen werden geprüft …';
@@ -154,12 +205,7 @@ export class CreateGame implements OnInit {
   chooseAiPdf(event: Event): void {
     if (this.aiBusy()) return;
     this.aiFile = (event.target as HTMLInputElement).files?.[0] ?? null;
-    this.aiResult.set(null);
-    this.aiReviewed = false;
-    this.aiImported.set(false);
-    this.aiError.set('');
-    this.aiProgress.set(null);
-    this.aiElapsed.set(0);
+    this.resetAiPreview();
     if (
       this.aiFile &&
       (!this.aiFile.name.toLowerCase().endsWith('.pdf') || this.aiFile.size > this.aiMaxPdfMiB * 1024 * 1024)
@@ -168,13 +214,30 @@ export class CreateGame implements OnInit {
       this.aiError.set(`Bitte eine PDF-Datei mit höchstens ${this.aiMaxPdfMiB} MiB auswählen.`);
     }
   }
-  async generateAi(): Promise<void> {
-    if (this.aiBusy() || this.justOne || this.smart10Mode !== 'TRUE_FALSE') return;
+  clearAiSelection(): void {
+    this.aiFile = null;
+    this.resetAiPreview();
+  }
+
+  resetAiPreview(): void {
+    this.aiResult.set(null);
+    this.aiReviewed = false;
+    this.aiImported.set(false);
     this.aiError.set('');
-    if (!this.aiFile || !this.aiPages.trim()) {
-      this.aiError.set('Bitte ein PDF und die Seiten auswählen.');
+    this.aiProgress.set(null);
+    this.aiElapsed.set(0);
+  }
+
+  async generateAi(): Promise<void> {
+    if (this.aiBusy() || !this.supportsAi || this.creationMode !== 'new-questions') return;
+    this.aiError.set('');
+    const file = this.aiFile;
+    const pages = this.aiPageScope === 'range' ? this.aiPages.trim() : undefined;
+    if (!file || pages === '') {
+      this.aiError.set(!file ? 'Bitte ein PDF auswählen.' : 'Bitte einen Seitenbereich angeben.');
       return;
     }
+    const clueJam = this.justOne;
     this.aiBusy.set(true);
     this.aiResult.set(null);
     this.aiReviewed = false;
@@ -200,23 +263,21 @@ export class CreateGame implements OnInit {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result).split(',')[1]);
         reader.onerror = () => reject(new Error('PDF konnte nicht gelesen werden.'));
-        reader.readAsDataURL(this.aiFile!);
+        reader.readAsDataURL(file);
       });
       abort.signal.throwIfAborted();
       await this.api.stream<AiEvent>(
-        '/api/ai/smart10/stream',
-        {
-          filename: this.aiFile.name,
-          pdfBase64,
-          pages: this.aiPages.trim(),
-        },
+        clueJam ? '/api/ai/clue-jam/stream' : '/api/ai/smart10/stream',
+        { filename: file.name, pdfBase64, ...(pages === undefined ? {} : { pages }) },
         (event) => {
           if (abort.signal.aborted || this.destroyRef.destroyed) return;
           if (event.type === 'error') throw new Error(event.message);
           if (event.type === 'progress') this.aiProgress.set(event.progress);
           if (event.type === 'complete') {
+            if ((event.result.proposal.kind === 'CLUE_JAM') !== clueJam)
+              throw new Error('Der KI-Vorschlag passt nicht zum ausgewählten Spiel.');
             this.aiResult.set(event.result);
-            this.aiProgress.set({ stage: 'COMPLETED', cards: 12 });
+            this.aiProgress.set({ stage: 'COMPLETED', cards: this.aiItemCount });
           }
         },
         abort.signal,
@@ -256,24 +317,33 @@ export class CreateGame implements OnInit {
       !this.aiReviewed ||
       this.aiImported() ||
       this.aiBusy() ||
-      this.justOne ||
-      this.smart10Mode !== 'TRUE_FALSE' ||
+      !this.supportsAi ||
+      (result.proposal.kind === 'CLUE_JAM') !== this.justOne ||
       this.creationMode !== 'new-questions'
     )
       return;
     const proposal = result.proposal;
     this.questions = this.questions.filter((q) => this.hasQuestionContent(q));
-    const question: Question = {
-      typ: 'TRUE_FALSE',
-      modus: 'TRUE_FALSE',
-      frage: proposal.question,
-      antwortmoeglichkeiten: [],
-      karten: proposal.cards.map((c) => ({
-        position: c.position,
-        text: c.statement,
-        loesung: c.answer,
-      })),
-    };
+    const question: Question = proposal.kind === 'CLUE_JAM'
+      ? {
+          typ: 'JUST_ONE',
+          frage: proposal.question,
+          antwortmoeglichkeiten: proposal.cards.map((card) => ({
+            text: card.word,
+            ist_richtig: false,
+          })),
+        }
+      : {
+          typ: 'TRUE_FALSE',
+          modus: 'TRUE_FALSE',
+          frage: proposal.question,
+          antwortmoeglichkeiten: [],
+          karten: proposal.cards.map((card) => ({
+            position: card.position,
+            text: card.statement,
+            loesung: card.answer,
+          })),
+        };
     this.aiOriginals.set(question, structuredClone(question));
     this.questions.push(question);
     if (!this.gameName.trim()) this.gameName = proposal.title;
@@ -282,13 +352,16 @@ export class CreateGame implements OnInit {
     this.saved = null;
   }
   downloadAi(): void {
-    if (!this.aiResult()) return;
+    const result = this.aiResult();
+    if (!result) return;
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(this.aiResult(), null, 2)], { type: 'application/json' }),
+      new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }),
     );
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'brain-12-ki-vorschlag.json';
+    link.download = result.proposal.kind === 'CLUE_JAM'
+      ? 'clue-jam-ki-vorschlag.json'
+      : 'brain-12-ki-vorschlag.json';
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -386,6 +459,8 @@ export class CreateGame implements OnInit {
       removed: this.removedQuestions(),
     });
     this.activeDraft = key;
+    if (this.supportsAi) this.resetAiPreview();
+    else this.clearAiSelection();
     const draft = this.drafts.get(key);
     this.questions = draft?.questions ?? [];
     this.removedQuestions.set(draft?.removed ?? []);

@@ -2,6 +2,13 @@
 
 Stand: 16. Dezember 2026
 
+## Clue Jam aus PDF und Ganz-PDF-Auswahl (16. Dezember)
+
+- Lokaler Branch `codex/clue-jam-pdf`, Basis `9d259c8`. Der Editor verwendet für Clue Jam und Brain 12 standardmäßig das ganze PDF. „Seitenbereich auswählen“ begrenzt den Auszug bei Bedarf. Die bestehenden Upload-, Text- und Zeitgrenzen gelten weiterhin. Die Datei wird nicht abgelegt.
+- Der Clue-Jam-Endpunkt erzeugt eine Karte mit sechs unterschiedlichen, wörtlich belegten Begriffen. Nach Prüfung übernimmt der Editor die Karte zum Bearbeiten. Der JSON-Quellennachweis bleibt getrennt vom CSV-Import. Die heruntergeladene Clue-Jam-Vorlage wurde mit zwei vollständigen Karten im Editor wieder eingelesen. Ein Export gespeicherter Spiele wurde nicht ergänzt.
+- 91 Backendtests bestanden (neun übersprungen), 112 Frontendtests und Produktionsbuild erfolgreich. Lokaler Generator gegen das echte LeoCloud-Ollama: ein synthetisches Netzwerk-PDF ohne Seitenangabe ergab sechs Begriffe mit Originalquellen in 31 Sekunden. „Diplomarbeit · Reviewer“ prüfte nach den Korrekturen auch überlappende Begriffe aus mehreren Abschnitten.
+- Für den nächsten Rollout das Image und den ergänzten Pfad `/api/ai/clue-jam` des vorhandenen PDF-Ingress bereitstellen. Die Ingress-Konfiguration wurde serverseitig im Trockenlauf geprüft. Kein Commit, Push oder Rollout. Der vollständige Browserlauf mit Schul-Login bleibt nach Veröffentlichung zu prüfen.
+
 ## Größere PDF-Uploads ohne Ablage (16. Dezember)
 
 - Lokaler Branch `codex/pdf-intake`. Die App akzeptiert bis zu 10 MiB pro PDF mit höchstens 200 Dokumentseiten. Pro ausgewähltem Auszug gelten 36.000 UTF-8-Bytes und die bisherige Modellanfragegrenze. Gemischte Auszüge können Seiten ohne ausreichend auslesbaren Text überspringen; die Vorschau meldet deren Seitennummern. Keine OCR und keine Speicherung des PDFs.
