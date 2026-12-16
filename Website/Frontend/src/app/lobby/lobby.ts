@@ -53,6 +53,7 @@ export class Lobby implements OnInit, OnDestroy {
   readonly allowUneven = signal(false);
   readonly busy = signal(false);
   readonly clueDraft = signal('');
+  readonly secondClueDraft = signal('');
   readonly guessDraft = signal('');
   readonly uneven = computed(() => {
     const sizes = this.room()?.teams.map((team) => team.members.length) ?? [0];
@@ -194,6 +195,48 @@ export class Lobby implements OnInit, OnDestroy {
     return Array.from({ length: size }, (_, index) => index + 1);
   }
 
+  submitClues(): void {
+    const first = this.clueDraft().trim();
+    const second = this.secondClueDraft().trim();
+    if (first) void this.justOne('clue', { words: second ? [first, second] : [first] });
+  }
+
+  readonly activeClueTeam = computed(() => {
+    const room = this.room();
+    if (room?.phase !== 'PLAYING' || !room.justOne) return null;
+    const turn = room.justOne;
+    switch (turn.phase) {
+      case 'NUMBER':
+        return turn.drawTeam;
+      case 'DECISION':
+        return turn.reviewTeam ?? null;
+      case 'CLUES':
+      case 'GUESS':
+        return this.currentPlayer()?.team === turn.team ? turn.team : null;
+      default:
+        return null;
+    }
+  });
+
+  readonly clueWinners = computed(() => {
+    const room = this.room();
+    if (!room?.justOne || room.phase !== 'FINISHED' || !room.teams.length) return [];
+    const topScore = Math.max(...room.teams.map((team) => team.points));
+    return room.teams.filter((team) => team.points === topScore);
+  });
+
+  readonly clueAccent = computed(() => {
+    const team = this.activeClueTeam();
+    if (team !== null) return this.teamColor(team);
+    const winners = this.clueWinners();
+    return winners.length === 1 ? this.teamColor(winners[0].number) : null;
+  });
+
+  async returnHome(): Promise<void> {
+    await this.multiplayer.leave().catch(() => {});
+    await this.router.navigate(['/home']);
+  }
+
   async justOne(action: string, data: Record<string, unknown> = {}): Promise<void> {
     const room = this.room();
     if (!room?.justOne || this.busy()) return;
@@ -201,6 +244,7 @@ export class Lobby implements OnInit, OnDestroy {
     await this.run(() => this.multiplayer.justOne(room.code, action, { round, ...data }));
     if (!this.error()) {
       this.clueDraft.set('');
+      this.secondClueDraft.set('');
       this.guessDraft.set('');
     }
   }

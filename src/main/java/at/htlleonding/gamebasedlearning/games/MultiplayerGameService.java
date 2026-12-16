@@ -531,7 +531,7 @@ public class MultiplayerGameService {
     private void prepareJustOne(Room room) {
         room.clueTurns.clear();
         for (Team team : room.teams.values()) {
-            String guesser = team.members.get(ThreadLocalRandom.current().nextInt(team.members.size()));
+            String guesser = team.members.get(room.questionIndex % team.members.size());
             room.clueTurns.put(team.number, new ClueTurn(team.number, guesser));
         }
         room.cluePhase = CluePhase.DRAW;
@@ -563,6 +563,8 @@ public class MultiplayerGameService {
         view.put("potSize", options(room).size());
         view.put("takenNumbers", room.clueTurns.values().stream().map(turn -> turn.number)
                 .filter(java.util.Objects::nonNull).toList());
+        view.put("reviewTeam", room.cluePhase == CluePhase.REVIEW ? room.clueCursor : null);
+        view.put("clueGivers", shown == null ? 0 : room.teams.get(shown.team).members.size() - 1);
         view.put("submittedTeams", room.clueTurns.values().stream().filter(turn -> turn.guess != null).count());
         view.put("number", review != null || sameTeamPlaying ? shown.number : null);
         view.put("guess", review == null ? null : review.guess);
@@ -578,14 +580,14 @@ public class MultiplayerGameService {
     }
 
     private List<Map<String,Object>> clueHints(Room room, ClueTurn turn, boolean includeDuplicates) {
-        Map<String,Long> counts = turn.clues.values().stream().collect(java.util.stream.Collectors.groupingBy(
+        Map<String,Long> counts = turn.clues.values().stream().flatMap(List::stream).collect(java.util.stream.Collectors.groupingBy(
                 clue -> clue.toLowerCase(java.util.Locale.ROOT), java.util.stream.Collectors.counting()));
         List<Map<String,Object>> hints = new ArrayList<>();
-        turn.clues.forEach((id, text) -> {
+        turn.clues.forEach((id, words) -> words.forEach(text -> {
             boolean duplicate = counts.get(text.toLowerCase(java.util.Locale.ROOT)) > 1;
             if (includeDuplicates || !duplicate)
                 hints.add(Map.of("player", room.players.get(id).name, "text", text, "duplicate", duplicate));
-        });
+        }));
         return hints;
     }
 
@@ -633,10 +635,9 @@ public class MultiplayerGameService {
             }
             case "clue" -> {
                 if (room.cluePhase != CluePhase.PLAY || own == null || own.guesser.equals(connection.id())
-                        || own.guess != null || text.isBlank() || text.length() > 80
-                        || text.codePoints().anyMatch(Character::isWhitespace) || own.clues.containsKey(connection.id()))
-                    throw new IllegalArgumentException("Ein einzelner Hinweis pro Mitspieler ist erlaubt.");
-                own.clues.put(connection.id(), text);
+                        || own.guess != null || own.clues.containsKey(connection.id()))
+                    throw new IllegalArgumentException("Du kannst deine Hinweise nur einmal abgeben.");
+                own.clues.put(connection.id(), readClueWords(request, text));
             }
             case "guess" -> {
                 if (room.cluePhase != CluePhase.PLAY || own == null || !own.guesser.equals(connection.id())
@@ -677,13 +678,27 @@ public class MultiplayerGameService {
         return snapshotAndBroadcast(room, connection);
     }
 
+    private List<String> readClueWords(JsonNode request, String legacyWord) {
+        JsonNode input = request.path("words");
+        List<String> words = new ArrayList<>();
+        if (input.isMissingNode()) {
+            words.add(legacyWord);
+        } else if (input.isArray() && input.size() >= 1 && input.size() <= 2) {
+            input.forEach(word -> words.add(word.isTextual() ? word.textValue().trim() : ""));
+        }
+        if (words.isEmpty() || words.stream().anyMatch(word -> word.isBlank() || word.length() > 80
+                || word.codePoints().anyMatch(ch -> Character.isWhitespace(ch) || Character.isSpaceChar(ch))))
+            throw new IllegalArgumentException("Gib einen oder zwei einzelne Begriffe als Hinweise ab.");
+        return List.copyOf(words);
+    }
+
     private enum CluePhase { DRAW, PLAY, REVIEW, RESULT }
 
     private static final class ClueTurn {
         final UUID id = UUID.randomUUID();
         final int team;
         final String guesser;
-        final Map<String,String> clues = new LinkedHashMap<>();
+        final Map<String,List<String>> clues = new LinkedHashMap<>();
         Integer number;
         String guess;
 

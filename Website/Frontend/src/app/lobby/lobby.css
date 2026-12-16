@@ -776,3 +776,163 @@ small {
     border-radius: 0 var(--app-radius) 0 0;
   }
 }
+
+.clue-progress {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+.clue-progress span,
+.clue-verdict {
+  width: fit-content;
+  padding: 0.3rem 0.55rem;
+  border-radius: 0.25rem;
+  background: var(--app-paper);
+  color: var(--app-muted);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.clue-progress span {
+  width: auto;
+  text-align: center;
+}
+.clue-progress [aria-current='step'] {
+  background: var(--app-navy);
+  color: #fff;
+}
+.clue-board[data-phase='NUMBER'] .clue-cards {
+  margin-top: 0.85rem;
+}
+.clue-cards small {
+  margin: 0;
+  color: inherit;
+  opacity: 1;
+}
+.clue-inputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.6rem;
+}
+.clue-inputs label small {
+  margin-inline-start: 0.35rem;
+}
+.clue-verdict.valid {
+  background: #e1f3e8;
+  color: #185936;
+}
+.clue-verdict.invalid {
+  background: #f9e6e3;
+  color: #832720;
+}
+.design-page .clue-controls .clue-valid-button {
+  background: #185936;
+  border-color: #185936;
+}
+.design-page .clue-controls .clue-invalid-button {
+  background: #832720;
+  border-color: #832720;
+}
+.design-page .clue-controls :is(.clue-valid-button, .clue-invalid-button):hover:not(:disabled) {
+  background: var(--app-navy);
+}
+.clue-finale h2 {
+  color: var(--app-navy);
+  font: 800 clamp(1.7rem, 3vw, 2.5rem)/1.1 var(--app-display);
+}
+.clue-finale ul {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+.clue-finale li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.4rem 1rem;
+  padding: 0.7rem 0.85rem;
+  border-inline-start: 0.35rem solid var(--team-color);
+  border-radius: var(--app-radius);
+  background: color-mix(in srgb, var(--team-color) 12%, white);
+  color: var(--app-navy);
+}
+
+.clue-team-accent .clue-round-stage {
+  background: linear-gradient(
+    to bottom,
+    var(--clue-accent) 0.35rem,
+    color-mix(in srgb, var(--clue-accent) 24%, white) 0.35rem
+  );
+}
+
+.clue-team-accent :is(.clue-board, .clue-controls, .clue-finished) {
+  border-block-start: 0.3rem solid var(--clue-accent);
+}
+
+.clue-team-accent .clue-progress [aria-current='step'] {
+  box-shadow: inset 0 -0.22rem var(--clue-accent);
+  background: color-mix(in srgb, var(--clue-accent) 18%, white);
+  color: var(--app-ink);
+}
+
+.clue-team-accent .clue-board :is(.brain-turn, .clue-words > div, .clue-hints li:not(.duplicate)) {
+  background: color-mix(in srgb, var(--clue-accent) 11%, white);
+}
+
+.multiplayer-page.clue-team-accent .clue-cards .brain-card:not(.resolved) {
+  border-color: var(--clue-accent);
+  background: color-mix(in srgb, var(--clue-accent) 10%, white);
+}
+
+.multiplayer-page.clue-team-accent .clue-finished {
+  background: color-mix(in srgb, var(--clue-accent) 7%, white);
+}
+
+.clue-scoreboard .score-row {
+  align-items: flex-start;
+  padding: 0.8rem;
+  border: 1px solid var(--app-border);
+  border-inline-start: 0.3rem solid var(--team-color);
+  border-radius: var(--app-radius);
+  box-shadow: 0 2px 6px rgb(21 38 55 / 7%);
+  color: var(--app-ink);
+}
+
+.multiplayer-page .clue-scoreboard .score-row:is(.current, .clue-winning-team) {
+  border-color: var(--team-color);
+  background: color-mix(in srgb, var(--team-color) 9%, white);
+  box-shadow: 0 0 0 1px var(--team-color);
+}
+
+.clue-scoreboard .team-name {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font: 800 1.15rem/1.1 var(--app-display);
+}
+
+.clue-team-dot {
+  flex: 0 0 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--team-color);
+}
+
+.clue-scoreboard .score-points {
+  min-width: 2.8rem;
+  padding: 0.35rem 0.4rem;
+  border-radius: var(--app-radius);
+  background: color-mix(in srgb, var(--team-color) 15%, white);
+  text-align: center;
+}
+
+.multiplayer-page .clue-scoreboard .score-row:is(.current, .clue-winning-team) em {
+  width: fit-content;
+  padding: 0.15rem 0.4rem;
+  border-radius: var(--app-radius);
+  background: color-mix(in srgb, var(--team-color) 18%, white);
+  color: var(--app-ink);
+  font-weight: 700;
+  opacity: 1;
+}

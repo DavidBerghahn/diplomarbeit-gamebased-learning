@@ -159,7 +159,7 @@ Zufallszuweisung SHALL die Teamgrößen höchstens um eins unterscheiden lassen.
 - **THEN** wird der Start ohne ausdrückliche Hostbestätigung abgewiesen
 
 ### Requirement: Just One mit getrennten Spieleransichten
-Clue Jam (technisch Just One) SHALL synchronisierte Räume mit mindestens zwei Personen pro Team verwenden. Kartenauswahl, parallele Teamzüge und Bewertung SHALL den Anforderungen von `parallel-clue-jam` entsprechen. Mitspieler SHALL Hinweise senden und doppelte Hinweise SHALL für den Ratenden ausgeblendet bleiben. Der Host SHALL ungültige Versuche auch nach Spielende idempotent zurücknehmen können; dafür vergebene Punkte SHALL genau einmal vom Team und allen Mitgliedern abgezogen werden.
+Clue Jam (technisch Just One) SHALL synchronisierte Räume mit mindestens zwei Personen pro Team verwenden. Kartenauswahl, parallele Teamzüge und Bewertung SHALL den Anforderungen von `parallel-clue-jam` entsprechen. Mitspieler SHALL einen oder zwei Hinweise pro Kategorie senden können. Doppelte Hinweise SHALL für den Ratenden ausgeblendet bleiben. Der Host SHALL ungültige Versuche auch nach Spielende idempotent zurücknehmen können; dafür vergebene Punkte SHALL genau einmal vom Team und allen Mitgliedern abgezogen werden.
 
 #### Scenario: Ratender wählt eine Nummer
 - **WHEN** der Ratende eine Nummer auswählt

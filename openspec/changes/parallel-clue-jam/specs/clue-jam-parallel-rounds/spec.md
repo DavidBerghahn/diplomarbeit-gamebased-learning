@@ -22,7 +22,7 @@ Neue oder bearbeitete Clue-Jam-Karten sowie CSV-Importe SHALL sechs Begriffe pro
 
 ### Requirement: Gleichzeitige Teamzüge und gemeinsames Warten
 
-Nach dem letzten Zug aus dem Pot SHALL jedes Team unabhängig von den anderen Teams Hinweise sammeln und einen Tipp abgeben können. Doppelte Hinweise SHALL für den Ratenden ausgeblendet bleiben. Zielbegriffe, Hinweise und Tipps MUST bis zur Auswertung auf die für den jeweiligen Spielerschritt berechtigten Empfänger beschränkt bleiben. Nach seinem Tipp SHALL ein Team den Abgabefortschritt sehen und warten.
+Nach dem letzten Zug aus dem Pot SHALL jedes Team unabhängig von den anderen Teams Hinweise sammeln und einen Tipp abgeben können. Die Rolle des Ratenden SHALL mit jeder Kategorie zyklisch durch die Mitgliederliste des Teams wechseln. Pro Kategorie SHALL jeder Hinweisgeber einmalig einen oder zwei einzelne Begriffe abgeben können. Doppelte Hinweise SHALL für den Ratenden ausgeblendet bleiben. Zielbegriffe, Hinweise und Tipps MUST bis zur Auswertung auf die für den jeweiligen Spielerschritt berechtigten Empfänger beschränkt bleiben. Nach seinem Tipp SHALL ein Team den Abgabefortschritt sehen und warten.
 
 #### Scenario: Ein Team ist früher fertig
 
@@ -31,7 +31,7 @@ Nach dem letzten Zug aus dem Pot SHALL jedes Team unabhängig von den anderen Te
 
 ### Requirement: Ein Host-Urteil für den gesamten Teamversuch
 
-Erst nach allen Tipps SHALL der Host genau einen Teamversuch zur Bewertung sehen, mit Zielbegriff, sämtlichen abgegebenen Hinweisen und Tipp. Er SHALL den Versuch als Ganzes gültig oder ungültig bewerten. Hält er auch nur einen Begriff für unzulässig oder den Tipp für falsch, gilt der ganze Versuch als ungültig. Eine gültige Bewertung SHALL genau einen Punkt vergeben, eine ungültige keinen. Nach jedem Urteil SHALL der nächste Versuch in Teamreihenfolge folgen. Nach der letzten Bewertung SHALL der Host die nächste Karte starten können oder die Partie SHALL regulär abgeschlossen werden, wenn keine Karte mehr folgt.
+Erst nach allen Tipps SHALL der Host genau einen Teamversuch zur Bewertung sehen, mit Zielbegriff, sämtlichen abgegebenen Hinweisen und Tipp. Er SHALL den Versuch als Ganzes gültig oder ungültig bewerten. Hält er auch nur einen Begriff für unzulässig oder den Tipp für falsch, gilt der ganze Versuch als ungültig. Eine gültige Bewertung SHALL genau einen Punkt vergeben, eine ungültige keinen. Nach jedem Urteil SHALL der nächste Versuch in Teamreihenfolge folgen. Nach der letzten Bewertung SHALL der Host die nächste Karte starten können oder die Partie SHALL regulär abgeschlossen werden, wenn keine Karte mehr folgt. Am Ende SHALL die Anwendung alle Teams mit dem höchsten Punktestand als Gewinner anzeigen und die Rückkehr zur Startseite anbieten.
 
 #### Scenario: Ein Hinweis ist ungültig
 

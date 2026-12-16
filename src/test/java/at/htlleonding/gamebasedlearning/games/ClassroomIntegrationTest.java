@@ -527,6 +527,15 @@ class ClassroomIntegrationTest {
                 second.answerOptions.add(option);
             }
             twoCards.questions.add(second);
+            Question third = new Question();
+            third.type = "JUST_ONE";
+            third.text = "Dritte Karte";
+            for (int i = 1; i <= 6; i++) {
+                AnswerOption option = new AnswerOption();
+                option.text = "DritterBegriff" + i;
+                third.answerOptions.add(option);
+            }
+            twoCards.questions.add(third);
             games.update(twoCards.id, twoCards).orElseThrow();
 
             Client host = client(owner);
@@ -539,7 +548,14 @@ class ClassroomIntegrationTest {
             Client guesser = clueView(host).path("guesser").asText().equals(a.connection().id()) ? a : b;
             Client helper = guesser == a ? b : a;
             engine.justOne(guesser.connection(), clueAction(code, "number").put("number", 3));
-            engine.justOne(helper.connection(), clueAction(code, "clue").put("text", "Hinweis"));
+            assertEquals(a.connection().id(), guesser.connection().id());
+            ObjectNode hints = clueAction(code, "clue");
+            hints.putArray("words").add("Wald").add("Baum").add("Blatt");
+            assertThrows(IllegalArgumentException.class, () -> engine.justOne(helper.connection(), hints));
+            hints.putArray("words").add("Wald").add("Baum");
+            engine.justOne(helper.connection(), hints);
+            assertEquals(2, clueView(guesser).path("clues").size());
+            assertThrows(IllegalArgumentException.class, () -> engine.justOne(helper.connection(), hints));
             engine.justOne(guesser.connection(), clueAction(code, "guess").put("text", "Geheim3"));
             assertThrows(IllegalArgumentException.class, () -> engine.justOne(host.connection(), clueAction(code, "next")));
             engine.justOne(host.connection(), clueAction(code, "judge")
@@ -555,12 +571,30 @@ class ClassroomIntegrationTest {
             assertEquals("NUMBER", draw.path("phase").asText());
             assertEquals(1, draw.path("round").asInt());
             assertEquals(0, draw.path("takenNumbers").size());
-            Client nextGuesser = draw.path("guesser").asText().equals(a.connection().id()) ? a : b;
+            assertEquals(b.connection().id(), draw.path("guesser").asText());
+            Client nextGuesser = b;
             assertThrows(IllegalArgumentException.class, () ->
                     engine.justOne(nextGuesser.connection(), clueAction(code, "number").put("number", 3)));
             engine.justOne(nextGuesser.connection(), clueAction(code, "number").put("round", 1).put("number", 3));
             Client nextHelper = nextGuesser == a ? b : a;
             assertEquals("Ziel3", clueView(nextHelper).path("word").asText());
+            ObjectNode duplicate = clueAction(code, "clue").put("round", 1);
+            duplicate.putArray("words").add("Wald").add("wald");
+            engine.justOne(a.connection(), duplicate);
+            assertEquals(0, clueView(b).path("clues").size());
+            engine.justOne(b.connection(), clueAction(code, "guess").put("round", 1).put("text", "Ziel3"));
+            assertEquals(2, clueView(host).path("clues").size());
+            engine.justOne(host.connection(), clueAction(code, "judge").put("round", 1)
+                    .put("reviewId", clueView(host).path("reviewId").asText()).put("correct", false));
+            engine.justOne(host.connection(), clueAction(code, "next").put("round", 1));
+            assertEquals(a.connection().id(), clueView(host).path("guesser").asText());
+            engine.justOne(a.connection(), clueAction(code, "number").put("round", 2).put("number", 3));
+            engine.justOne(b.connection(), clueAction(code, "clue").put("round", 2).put("text", "Hinweis"));
+            engine.justOne(a.connection(), clueAction(code, "guess").put("round", 2).put("text", "DritterBegriff3"));
+            JsonNode finale = mapper.valueToTree(engine.justOne(host.connection(), clueAction(code, "judge").put("round", 2)
+                    .put("reviewId", clueView(host).path("reviewId").asText()).put("correct", true)));
+            assertEquals("FINISHED", finale.path("phase").asText());
+            assertEquals(2, finale.path("teams").get(0).path("points").asInt());
         } finally { engine.stopClock(); }
     }
 

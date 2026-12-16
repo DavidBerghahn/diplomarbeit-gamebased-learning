@@ -66,6 +66,8 @@ export interface MultiplayerRoomState {
     potSize: number;
     takenNumbers: number[];
     drawTeam: number | null;
+    reviewTeam?: number | null;
+    clueGivers?: number;
     team: number | null;
     submittedTeams: number;
     reviewId: string | null;
