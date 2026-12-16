@@ -26,6 +26,23 @@ public class UserResource {
     @Inject
     UserService userService;
 
+    @Inject
+    MilestoneService milestones;
+
+    public record NameEffectRequest(String effect) { }
+
+    @GET
+    @Path("/me/milestones")
+    public MilestoneService.Progress ownMilestones(@Context HttpHeaders headers) {
+        return milestones.progress(currentUser(headers));
+    }
+
+    @PUT
+    @Path("/me/milestones/name-effect")
+    public MilestoneService.Progress equipNameEffect(@Context HttpHeaders headers, NameEffectRequest request) {
+        return milestones.equip(currentUser(headers).id, request == null ? null : request.effect());
+    }
+
     @GET
     @Path("/me")
     public UserProfileResponse ownProfile(@Context HttpHeaders headers) {

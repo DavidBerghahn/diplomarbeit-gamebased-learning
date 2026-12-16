@@ -1,0 +1,87 @@
+.milestone-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+.milestone-card {
+  border: 1px solid var(--app-border);
+  background: #fff;
+}
+.milestone-card h2 {
+  margin: 0;
+  font: 800 2rem/1.05 var(--app-display);
+}
+.badge-header {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+}
+.badge-header p {
+  margin: 0.4rem 0 0;
+}
+.badge-icon {
+  display: grid;
+  flex: 0 0 3.75rem;
+  aspect-ratio: 1;
+  place-items: center;
+  font-size: 1.65rem;
+  border-radius: var(--app-radius);
+  background: var(--app-paper);
+  color: var(--app-muted);
+}
+.badge-icon.unlocked {
+  background: #fff0cd;
+  color: #825109;
+}
+.progress-label {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 1.5rem;
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 1rem;
+  margin-top: 0.45rem;
+  accent-color: var(--app-blue);
+}
+.badge-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.badge-status {
+  color: var(--app-muted);
+}
+.effect-preview {
+  margin: 1rem 0;
+  padding: 1rem 0.75rem;
+  border: 1px solid #e8c879;
+  border-radius: var(--app-radius);
+  background: #fff8e6;
+  text-align: center;
+}
+.effect-preview app-player-name {
+  font-size: clamp(1.2rem, 3vw, 1.65rem);
+}
+figcaption {
+  margin-top: 0.3rem;
+  color: var(--app-muted);
+  font-size: 0.85rem;
+}
+.milestone-error {
+  color: #832720;
+}
+.effect-notice {
+  color: #185936;
+}
+@media (max-width: 760px) {
+  .milestone-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

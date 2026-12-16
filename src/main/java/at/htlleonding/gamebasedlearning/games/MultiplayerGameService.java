@@ -75,12 +75,13 @@ public class MultiplayerGameService {
         if (room.turnSeconds < 5 || room.turnSeconds > 120) throw new IllegalArgumentException("Zeitlimit: 5–120 Sekunden");
         room.versionId = stored == null ? null : stored.currentVersionId;
         room.hostName = actor.displayName();
+        room.hostNameEffect = actor.nameEffect();
         room.privateGame = stored != null && !GameAccess.publicGame(stored);
         room.ownerId = stored == null || stored.createdBy == null ? null : stored.createdBy.id;
         room.justOne = stored != null && "JustOne".equals(stored.gameType);
         for (int index=0; index<room.teamCount; index++) room.teams.put(index, new Team(index));
         if (request.path("hostPlays").asBoolean(false)) {
-            Player host = new Player(connection.id(), actor.userId(), actor.displayName());
+            Player host = new Player(connection.id(), actor);
             room.players.put(host.id, host);
             assignPlayer(room, host);
         }
@@ -99,7 +100,7 @@ public class MultiplayerGameService {
         if (room.hostUserId.equals(actor.userId()) || room.players.values().stream()
                 .anyMatch(existing -> existing.userId.equals(actor.userId())))
             throw new IllegalArgumentException("User already in room");
-        Player player = new Player(connection.id(), actor.userId(), actor.displayName());
+        Player player = new Player(connection.id(), actor);
         register(connection);
         room.players.put(player.id, player);
         assignPlayer(room, player);
@@ -371,6 +372,7 @@ public class MultiplayerGameService {
         snapshot.put("phase", room.phase.name());
         snapshot.put("hostId", room.hostId);
         snapshot.put("hostName", room.hostName);
+        snapshot.put("hostNameEffect", room.hostNameEffect);
         snapshot.put("players", room.players.values().stream().map(Player::asMap).toList());
         snapshot.put("teams", room.teams.values().stream().map(Team::asMap).toList());
         snapshot.put("currentQuestion", questionSnapshot(room));
@@ -773,6 +775,7 @@ public class MultiplayerGameService {
         UUID versionId;
         boolean justOne;
         String hostName;
+        String hostNameEffect;
         boolean privateGame;
         UUID ownerId;
         CluePhase cluePhase = CluePhase.DRAW;
@@ -793,10 +796,16 @@ public class MultiplayerGameService {
         final String id;
         final UUID userId;
         final String name;
+        final String nameEffect;
         int team;
 
-        Player(String id, UUID userId, String name) { this.id = id; this.userId = userId; this.name = name; }
-        Map<String, Object> asMap() { return Map.of("id", id, "name", name, "host", false, "team", team); }
+        Player(String id, Smart10Tickets.Actor actor) {
+            this.id = id;
+            this.userId = actor.userId();
+            this.name = actor.displayName();
+            this.nameEffect = actor.nameEffect();
+        }
+        Map<String, Object> asMap() { return Map.of("id", id, "name", name, "nameEffect", nameEffect, "host", false, "team", team); }
     }
 
     private static final class Team {

@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import type { NameEffect } from './player-name';
 import { ApiService } from './api.service';
 import { Game } from './model/game.model';
 
@@ -16,6 +17,7 @@ export interface MultiplayerQuestion {
 export interface MultiplayerPlayer {
   id: string;
   name: string;
+  nameEffect?: NameEffect;
   host: boolean;
   team: number;
 }
@@ -42,6 +44,7 @@ export interface MultiplayerRoomState {
   phase: 'LOBBY' | 'PLAYING' | 'FINISHED';
   hostId: string;
   hostName: string;
+  hostNameEffect?: NameEffect;
   players: MultiplayerPlayer[];
   teams: MultiplayerTeam[];
   currentQuestion: MultiplayerQuestion;

@@ -1,6 +1,7 @@
 import { gameTitleLabel } from '../model/game-branding';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
+import { NameEffect, PlayerName } from '../player-name';
 import { AppIcon } from '../app-icon';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../api.service';
@@ -19,6 +20,7 @@ interface Play {
 interface Student {
   id: string;
   name: string;
+  nameEffect?: NameEffect;
   schoolClass: string;
   plays: Play[];
 }
@@ -30,7 +32,7 @@ interface ClassSummary {
 }
 @Component({
   selector: 'app-statistics',
-  imports: [AppIcon, FormsModule, DatePipe, DecimalPipe],
+  imports: [AppIcon, FormsModule, DatePipe, DecimalPipe, PlayerName],
   styleUrl: './statistics.css',
   templateUrl: './statistics.html',
 })

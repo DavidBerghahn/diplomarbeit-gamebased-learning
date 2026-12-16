@@ -42,6 +42,9 @@ public class AppUser extends PanacheEntityBase {
     @Column(nullable = false)
     public boolean active = true;
 
+    @Column(name = "name_effect", nullable = false, length = 16)
+    public String nameEffect = "NONE";
+
     @Column(name = "created_at", nullable = false)
     public Instant createdAt;
 

@@ -58,6 +58,14 @@
 }
 
 <main class="design-page home-page">
+  @if (profile(); as user) {
+    <div class="home-profile">
+      <a routerLink="/profile/milestones" aria-label="Meine Meilensteine">
+        <app-icon name="medal" />
+        <app-player-name [name]="user.displayName || user.username" [effect]="user.nameEffect" />
+      </a>
+    </div>
+  }
   <h1>Was spielen wir heute?</h1>
   <div class="home-tiles">
     <a class="design-tile" routerLink="/games" [queryParams]="{ type: 'brain-12' }">

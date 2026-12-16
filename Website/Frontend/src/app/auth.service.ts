@@ -1,3 +1,4 @@
+import type { NameEffect } from './player-name';
 import { Injectable } from '@angular/core';
 
 interface AuthConfig {
@@ -22,6 +23,7 @@ export interface UserProfile {
   externalSubject: string;
   username: string;
   displayName: string;
+  nameEffect?: NameEffect;
   schoolClass?: string;
   role: 'STUDENT' | 'TEACHER' | 'ADMIN';
   active: boolean;

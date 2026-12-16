@@ -11,6 +11,7 @@ public record UserProfileResponse(
         String schoolClass,
         UserRole role,
         boolean active,
+        String nameEffect,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -23,6 +24,7 @@ public record UserProfileResponse(
                 user.schoolClass,
                 user.role,
                 user.active,
+                user.nameEffect,
                 user.createdAt,
                 user.updatedAt
         );

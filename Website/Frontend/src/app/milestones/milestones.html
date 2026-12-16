@@ -1,0 +1,78 @@
+<main class="design-page milestones-page">
+  <header class="page-header">
+    <span class="eyebrow">Profil</span>
+    <h1>Meilensteine</h1>
+  </header>
+
+  @if (loading()) {
+    <p role="status">Meilensteine werden geladen …</p>
+  }
+  @if (error()) {
+    <p role="alert" class="milestone-error">{{ error() }}</p>
+    @if (!progress() && !loading()) {
+      <button type="button" class="design-button design-button--secondary" (click)="load()">
+        Erneut versuchen
+      </button>
+    }
+  }
+  @if (progress(); as state) {
+    <p>
+      Dein ausgerüsteter Namenseffekt erscheint auf der Startseite, in der Lobby und in der
+      Klassenstatistik.
+    </p>
+    <p class="effect-notice" role="status">{{ notice() }}</p>
+    <div class="milestone-grid">
+      @for (milestone of state.milestones; track milestone.effect) {
+        @let unlocked = milestone.completed >= milestone.goal;
+        @let equipped = state.nameEffect === milestone.effect;
+        @let completed = unlocked ? milestone.goal : milestone.completed;
+        <section class="panel milestone-card" [attr.aria-labelledby]="'badge-' + milestone.effect">
+          <header class="badge-header">
+            <span class="badge-icon" [class.unlocked]="unlocked"><app-icon name="medal" /></span>
+            <div>
+              <h2 [id]="'badge-' + milestone.effect">{{ milestone.title }}</h2>
+              <p>{{ milestone.requirement }}</p>
+            </div>
+          </header>
+          <div class="progress-label">
+            <label [for]="'progress-' + milestone.effect">{{ milestone.unit }}</label>
+            <strong>{{ completed }} von {{ milestone.goal }}</strong>
+          </div>
+          <progress
+            [id]="'progress-' + milestone.effect"
+            [max]="milestone.goal"
+            [value]="completed"
+          ></progress>
+          <figure class="effect-preview">
+            <app-player-name [name]="displayName()" [effect]="milestone.effect" />
+            <figcaption>{{ milestone.effectLabel }} · Vorschau</figcaption>
+          </figure>
+          <div class="badge-actions">
+            <span class="badge-status">
+              {{ equipped ? 'Ausgerüstet' : unlocked ? 'Freigeschaltet' : 'Gesperrt' }}
+            </span>
+            @if (equipped) {
+              <button
+                type="button"
+                class="design-button design-button--secondary"
+                [disabled]="saving()"
+                (click)="setEffect('NONE')"
+              >
+                Ablegen
+              </button>
+            } @else {
+              <button
+                type="button"
+                class="design-button"
+                [disabled]="!unlocked || saving()"
+                (click)="setEffect(milestone.effect)"
+              >
+                Ausrüsten
+              </button>
+            }
+          </div>
+        </section>
+      }
+    </div>
+  }
+</main>

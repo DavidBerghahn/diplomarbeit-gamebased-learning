@@ -151,7 +151,10 @@
       <p class="temporary-note">Demo: Dieses Ergebnis wird nicht gespeichert.</p>
     }
     @if (!brainPlaying && !clueGame) {
-      <p>Host: {{ r.hostName }} {{ isHost() ? '(du)' : '' }}</p>
+      <p>
+        Host: <app-player-name [name]="r.hostName" [effect]="r.hostNameEffect" />
+        {{ isHost() ? '(du)' : '' }}
+      </p>
     }
     @if (r.phase === 'LOBBY') {
       <section class="room-card">
@@ -159,7 +162,7 @@
         <div class="player-list">
           @for (player of r.players; track player.id) {
             <span
-              >{{ player.name }}
+              ><app-player-name [name]="player.name" [effect]="player.nameEffect" />
               @if (player.id === multiplayer.connectionId) {
                 (du)
               }
@@ -643,7 +646,9 @@
                       : team.passed
                         ? 'für diese Runde ausgesetzt'
                         : r.phase === 'FINISHED'
-                          ? (clueWinner ? 'Siegerteam' : 'beendet')
+                          ? clueWinner
+                            ? 'Siegerteam'
+                            : 'beendet'
                           : clueGame
                             ? r.justOne?.phase === 'NUMBER' && team.number === r.justOne?.drawTeam
                               ? 'zieht eine Karte'
@@ -651,7 +656,9 @@
                                   team.number === r.justOne?.reviewTeam
                                 ? 'wird bewertet'
                                 : team.number === activeClueTeam()
-                                  ? (r.justOne?.phase === 'CLUES' ? 'sammelt Hinweise' : 'rät')
+                                  ? r.justOne?.phase === 'CLUES'
+                                    ? 'sammelt Hinweise'
+                                    : 'rät'
                                   : ''
                             : team.number === r.currentTeam
                               ? 'am Zug'
@@ -660,7 +667,9 @@
                 }
                 <div class="members">
                   @for (id of team.members; track id) {
-                    <span>{{ playerName(id) }}</span>
+                    <span
+                      ><app-player-name [name]="playerName(id)" [effect]="playerEffect(id)"
+                    /></span>
                     @if (isHost() && r.phase === 'LOBBY') {
                       <select
                         aria-label="Spieler umverteilen"

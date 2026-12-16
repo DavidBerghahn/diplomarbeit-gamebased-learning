@@ -5,11 +5,12 @@ import { Footer } from '../footer/footer';
 import { AuthService, UserProfile } from '../auth.service';
 import { AdminView, AdminViewService } from '../admin-view.service';
 import { MultiplayerWebSocketService } from '../multiplayer-websocket.service';
+import { PlayerName } from '../player-name';
 import { AppIcon } from '../app-icon';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, FormsModule, Footer, AppIcon],
+  imports: [RouterLink, FormsModule, Footer, AppIcon, PlayerName],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })

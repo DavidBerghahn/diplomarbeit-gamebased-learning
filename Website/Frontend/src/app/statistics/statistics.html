@@ -114,7 +114,9 @@
             <tbody>
               @for (student of group.students; track student.id) {
                 <tr [class.selected]="studentId() === student.id">
-                  <th scope="row">{{ student.name }}</th>
+                  <th scope="row">
+                    <app-player-name [name]="student.name" [effect]="student.nameEffect" />
+                  </th>
                   <td>{{ plays(student).length }}</td>
                   <td class="student-points">{{ points(student) | number: '1.0-0' }}</td>
                   <td>
@@ -167,7 +169,10 @@
   }
   @if (selected(); as student) {
     <section class="details">
-      <h2>{{ student.name }} · {{ student.schoolClass }}</h2>
+      <h2>
+        <app-player-name [name]="student.name" [effect]="student.nameEffect" /> ·
+        {{ student.schoolClass }}
+      </h2>
       <p>
         <strong>{{ points(student) | number: '1.0-0' }} Punkte</strong> ·
         {{ plays(student).length }} Spiele im gewählten Zeitraum

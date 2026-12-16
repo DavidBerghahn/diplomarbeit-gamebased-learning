@@ -21,7 +21,8 @@ export class App {
       this.router?.lastSuccessfulNavigation()?.finalUrl?.root.children['primary']?.segments[0]
         ?.path;
     return (
-      !!path && /^(home|games|lobby|solo|brain-12|statistics|hosted|myGames|createGame)$/.test(path)
+      !!path &&
+      /^(home|games|lobby|solo|brain-12|statistics|hosted|myGames|createGame|profile)$/.test(path)
     );
   });
   protected readonly canManageGames = computed(() => {

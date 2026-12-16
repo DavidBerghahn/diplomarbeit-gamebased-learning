@@ -25,6 +25,7 @@ class ClassroomIntegrationTest {
     @Inject ObjectMapper mapper;
     @Inject EntityManager em;
     @Inject UserService users;
+    @Inject MilestoneService milestones;
     @Inject PublicGameView publicView;
 
     private AppUser user(UserRole role) {
@@ -94,6 +95,60 @@ class ClassroomIntegrationTest {
         assertEquals(46,store.totalPoints(user.id));
         assertThrows(IllegalArgumentException.class,()->solo.finish(UUID.randomUUID(),start.roundId()));
     }
+    @Test void milestonesCountCompletedParticipationsAndExposeOnlyTheEquippedEffectInTheLobby() {
+        var player = user(UserRole.STUDENT);
+        var host = user(UserRole.TEACHER);
+        var brain = game("Smart10", host);
+        var clue = game("JustOne", host, 6);
+        Instant started = Instant.now().minusSeconds(10);
+        var participant = new CompletedRoundStore.Participant(player.id, "Team 1", 0, 1, started, List.of());
+        var teams = List.of(new CompletedRoundStore.Team("Team 1", 0, 1));
+
+        assertEquals(0, milestones.progress(player).milestones().getFirst().completed());
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(player.id, "GOLD"));
+        assertThrows(jakarta.ws.rs.BadRequestException.class, () -> milestones.equip(player.id, "OTHER"));
+        for (int i = 0; i < 15; i++) {
+            var game = i % 2 == 0 ? brain : clue;
+            var round = new CompletedRoundStore.Round(UUID.randomUUID(), CompletedRoundStore.State.COMPLETED,
+                    game.id, game.currentVersionId, host.id, "MULTIPLAYER", started, Instant.now(),
+                    teams, List.of(participant));
+            UUID saved = game == brain ? store.saveSmart10(round) : store.saveJustOne(round, List.of());
+            assertEquals(saved, game == brain ? store.saveSmart10(round) : store.saveJustOne(round, List.of()));
+            assertEquals(i + 1, milestones.progress(player).milestones().getFirst().completed());
+            if (i == 0) {
+                assertEquals("COPPER", milestones.equip(player.id, "COPPER").nameEffect());
+                assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(player.id, "VIOLET"));
+            }
+            if (i == 1) {
+                assertEquals("VIOLET", milestones.equip(player.id, "VIOLET").nameEffect());
+            }
+            if (i == 4) {
+                assertEquals("GOLD", milestones.equip(player.id, "GOLD").nameEffect());
+                assertEquals("OCEAN", milestones.equip(player.id, "OCEAN").nameEffect());
+                assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(player.id, "JADE"));
+            }
+            if (i == 5) {
+                assertEquals("JADE", milestones.equip(player.id, "JADE").nameEffect());
+            }
+            if (i == 13) {
+                assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(player.id, "FLAME"));
+            }
+        }
+        assertEquals(0, milestones.progress(host).milestones().getFirst().completed());
+        assertEquals("FLAME", milestones.equip(player.id, "FLAME").nameEffect());
+        assertEquals("FLAME", QuarkusTransaction.requiringNew().call(() -> UserProfileResponse.from(users.getById(player.id)).nameEffect()));
+
+        var engine = engine();
+        var owner = client(host);
+        var guest = client(player);
+        var room = engine.createRoom(owner.connection(), create(brain, 1, false));
+        var joined = mapper.valueToTree(engine.joinRoom(guest.connection(), request((String)room.get("code"))));
+        assertEquals("FLAME", joined.path("players").get(0).path("nameEffect").asText());
+
+        assertEquals("NONE", milestones.equip(player.id, "NONE").nameEffect());
+        assertEquals("NONE", QuarkusTransaction.requiringNew().call(() -> UserProfileResponse.from(users.getById(player.id)).nameEffect()));
+    }
+
     @Test void healthChecksDatabaseConnection() {
         io.restassured.RestAssured.given().get("/api/health").then().statusCode(200)
                 .body("status",org.hamcrest.Matchers.equalTo("UP")).body("database",org.hamcrest.Matchers.equalTo("UP"));
@@ -144,12 +199,14 @@ class ClassroomIntegrationTest {
         var round=solo.start(student.id,game.id);
         for(var card:round.questions().getFirst().cards())solo.answer(student.id,round.roundId(),card.id(),mapper.getNodeFactory().booleanNode(true));
         solo.finish(student.id,round.roundId());
+        milestones.equip(student.id, "COPPER");
         StatisticsResource resource=new StatisticsResource();resource.users=users;resource.em=em;
         resource.auth=auth(teacher);
         var data=resource.statistics(null);
         assertTrue(data.stream().anyMatch(s->s.id().equals(other.id.toString()) && s.schoolClass().equals("4OTHER")));
         var result=data.stream().filter(s->s.id().equals(student.id.toString())).findFirst().orElseThrow();
         assertEquals(1,result.plays().size());assertEquals(46,result.plays().getFirst().score());
+        assertEquals("COPPER", result.nameEffect());
         assertEquals(List.of(student.displayName),result.plays().getFirst().players());
         String json=mapper.valueToTree(result).toString();
         assertFalse(json.contains("Aussage"));assertFalse(json.contains("answerData"));

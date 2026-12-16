@@ -1,6 +1,7 @@
 import { gameTitleLabel, gameTypeLabel, turnClock } from '../model/game-branding';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
+import { PlayerName } from '../player-name';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../auth.service';
 import { GameRestService } from '../game-rest.service';
@@ -14,7 +15,7 @@ import {
 
 @Component({
   selector: 'app-lobby',
-  imports: [FormsModule],
+  imports: [FormsModule, PlayerName],
   templateUrl: './lobby.html',
   styleUrl: './lobby.css',
 })
@@ -183,6 +184,10 @@ export class Lobby implements OnInit, OnDestroy {
       this.room()?.players.find((player) => player.id === id)?.name ?? 'wird zum Start ausgelost'
     );
   }
+  playerEffect(id: string) {
+    return this.room()?.players.find((player) => player.id === id)?.nameEffect;
+  }
+
   async chooseTeam(team: number, playerId?: string): Promise<void> {
     const room = this.room();
     if (room) await this.run(() => this.multiplayer.chooseTeam(room.code, team, playerId));

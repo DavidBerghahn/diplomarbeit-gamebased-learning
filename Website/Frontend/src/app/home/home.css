@@ -332,3 +332,26 @@ app-footer {
 .home-info-content section > p:first-of-type:not(ol + p) {
   margin-bottom: 0.4rem;
 }
+
+.home-profile {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+}
+.home-profile a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: 100%;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-paper);
+  color: var(--app-navy);
+  font-size: clamp(1rem, 2vw, 1.35rem);
+  text-decoration: none;
+}
+.home-profile a:hover {
+  border-color: var(--app-blue);
+  background: #e8f3fe;
+}

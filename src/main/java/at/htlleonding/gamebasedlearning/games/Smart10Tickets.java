@@ -23,7 +23,7 @@ public class Smart10Tickets {
     @Inject EntityManager entityManager;
     @Inject Smart10Feature feature;
 
-    public record Actor(UUID userId, UserRole role, String displayName) { }
+    public record Actor(UUID userId, UserRole role, String displayName, String nameEffect) { }
     private record Ticket(UUID userId, Instant expiresAt) { }
 
     public String issue(AppUser user) {
@@ -62,6 +62,6 @@ public class Smart10Tickets {
     private Actor load(UUID id) {
         AppUser user = entityManager.find(AppUser.class, id);
         if (user == null || !user.active) throw new IllegalArgumentException("Active account required");
-        return new Actor(user.id, user.role, user.displayName);
+        return new Actor(user.id, user.role, user.displayName, user.nameEffect);
     }
 }

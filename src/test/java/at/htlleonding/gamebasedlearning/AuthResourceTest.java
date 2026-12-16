@@ -17,6 +17,13 @@ class AuthResourceTest {
     }
 
     @Test
+    void rejectsAnonymousMilestoneRequests() {
+        given().get("/api/users/me/milestones").then().statusCode(401);
+        given().contentType("application/json").body("{\"effect\":\"GOLD\"}")
+                .put("/api/users/me/milestones/name-effect").then().statusCode(401);
+    }
+
+    @Test
     void exposesAuthConfig() {
         given()
                 .when().get("/api/auth/config")

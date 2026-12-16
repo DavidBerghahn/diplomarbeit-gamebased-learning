@@ -32,6 +32,11 @@ export const routes: Routes = [
   { path: 'clue-jam', redirectTo: clueJamLibrary, pathMatch: 'full' },
   { path: 'solo/:id', component: Solo, canActivate: [authenticatedGuard] },
   { path: 'home', component: Home, canActivate: [authenticatedGuard] },
+  {
+    path: 'profile/milestones',
+    loadComponent: () => import('./milestones/milestones').then((module) => module.Milestones),
+    canActivate: [authenticatedGuard],
+  },
   { path: 'statistics', component: Statistics, canActivate: [authenticatedGuard] },
   { path: 'hosted', component: HostedSessions, canActivate: [authenticatedGuard] },
   { path: 'games', component: Games, canActivate: [authenticatedGuard] },
