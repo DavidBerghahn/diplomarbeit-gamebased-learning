@@ -1,0 +1,92 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gamebased-learning-ollama-models
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 8Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gamebased-learning-ollama
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: gamebased-learning-ollama
+  template:
+    metadata:
+      labels:
+        app: gamebased-learning-ollama
+    spec:
+      automountServiceAccountToken: false
+      nodeSelector:
+        leocloud.htl-leonding.ac.at/cpu: fast
+      containers:
+        - name: ollama
+          image: ollama/ollama:0.40.22@sha256:d7edb5650ebf7affccf385e66c64dd65c73bb4d49b8d56f9d1250f5873ffcc06
+          env:
+            - name: OLLAMA_NO_CLOUD
+              value: "1"
+            - name: OLLAMA_NUM_PARALLEL
+              value: "1"
+          ports:
+            - name: http
+              containerPort: 11434
+          readinessProbe:
+            httpGet:
+              path: /api/version
+              port: http
+          resources:
+            requests:
+              cpu: "2"
+              memory: 6Gi
+              ephemeral-storage: 1Gi
+            limits:
+              cpu: "4"
+              memory: 8Gi
+              ephemeral-storage: 4Gi
+          volumeMounts:
+            - name: models
+              mountPath: /root/.ollama
+      volumes:
+        - name: models
+          persistentVolumeClaim:
+            claimName: gamebased-learning-ollama-models
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gamebased-learning-ollama
+spec:
+  selector:
+    app: gamebased-learning-ollama
+  ports:
+    - name: http
+      port: 11434
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gamebased-learning-ollama
+spec:
+  podSelector:
+    matchLabels:
+      app: gamebased-learning-ollama
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: gamebased-learning-api
+      ports:
+        - protocol: TCP
+          port: 11434

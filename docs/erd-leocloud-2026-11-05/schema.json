@@ -1,0 +1,1353 @@
+{
+  "source": "LeoCloud PostgreSQL public, schema-only export",
+  "date": "2026-11-05",
+  "flyway": [
+    "1",
+    "2",
+    "3",
+    "4"
+  ],
+  "tables": {
+    "accepted_text_answers": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "question_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "answer",
+          "type": "character varying(1000)",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": []
+    },
+    "answer_options": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "is_correct",
+          "type": "boolean",
+          "nullable": true
+        },
+        {
+          "name": "text",
+          "type": "character varying(1000)",
+          "nullable": false
+        },
+        {
+          "name": "question_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "answer_order",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "question_version_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": []
+    },
+    "app_user": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "active",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        },
+        {
+          "name": "display_name",
+          "type": "character varying(160)",
+          "nullable": false
+        },
+        {
+          "name": "external_subject",
+          "type": "character varying(160)",
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "type": "character varying(24)",
+          "nullable": false
+        },
+        {
+          "name": "school_class",
+          "type": "character varying(40)",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        },
+        {
+          "name": "username",
+          "type": "character varying(80)",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "external_subject"
+        ]
+      ]
+    },
+    "flyway_schema_history": {
+      "columns": [
+        {
+          "name": "installed_rank",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "version",
+          "type": "character varying(50)",
+          "nullable": true
+        },
+        {
+          "name": "description",
+          "type": "character varying(200)",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "character varying(20)",
+          "nullable": false
+        },
+        {
+          "name": "script",
+          "type": "character varying(1000)",
+          "nullable": false
+        },
+        {
+          "name": "checksum",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "installed_by",
+          "type": "character varying(100)",
+          "nullable": false
+        },
+        {
+          "name": "installed_on",
+          "type": "timestamp without time zone",
+          "nullable": false
+        },
+        {
+          "name": "execution_time",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "success",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "installed_rank"
+      ],
+      "unique": []
+    },
+    "game_branches": {
+      "columns": [
+        {
+          "name": "game_id",
+          "type": "character varying(255)",
+          "nullable": false
+        },
+        {
+          "name": "branch",
+          "type": "character varying(200)",
+          "nullable": true
+        },
+        {
+          "name": "branch_order",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "game_id",
+        "branch_order"
+      ],
+      "unique": []
+    },
+    "game_families": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": []
+    },
+    "game_sessions": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "completion_key",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "payload_hash",
+          "type": "character varying(64)",
+          "nullable": false
+        },
+        {
+          "name": "game_id",
+          "type": "character varying(255)",
+          "nullable": false
+        },
+        {
+          "name": "game_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "host_user_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "mode",
+          "type": "character varying(40)",
+          "nullable": false
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        },
+        {
+          "name": "finished_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        },
+        {
+          "name": "host_participates",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "completion_key"
+        ]
+      ]
+    },
+    "game_version_branches": {
+      "columns": [
+        {
+          "name": "game_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "branch",
+          "type": "character varying(200)",
+          "nullable": true
+        }
+      ],
+      "pk": [
+        "game_version_id",
+        "position"
+      ],
+      "unique": []
+    },
+    "game_version_questions": {
+      "columns": [
+        {
+          "name": "game_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "question_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "game_version_id",
+        "position"
+      ],
+      "unique": [
+        [
+          "game_version_id",
+          "question_version_id"
+        ]
+      ]
+    },
+    "game_version_tags": {
+      "columns": [
+        {
+          "name": "game_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "tag_id",
+          "type": "uuid",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "game_version_id",
+        "tag_id"
+      ],
+      "unique": []
+    },
+    "game_versions": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "game_id",
+          "type": "character varying(255)",
+          "nullable": false
+        },
+        {
+          "name": "version_number",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "title",
+          "type": "character varying(160)",
+          "nullable": false
+        },
+        {
+          "name": "description",
+          "type": "character varying(2000)",
+          "nullable": true
+        },
+        {
+          "name": "game_type",
+          "type": "character varying(80)",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "game_id",
+          "id"
+        ],
+        [
+          "game_id",
+          "version_number"
+        ]
+      ]
+    },
+    "games": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "character varying(255)",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "description",
+          "type": "character varying(2000)",
+          "nullable": true
+        },
+        {
+          "name": "game_type",
+          "type": "character varying(80)",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "character varying(160)",
+          "nullable": false
+        },
+        {
+          "name": "played_rounds",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "subject",
+          "type": "character varying(120)",
+          "nullable": true
+        },
+        {
+          "name": "teacher_name",
+          "type": "character varying(160)",
+          "nullable": false
+        },
+        {
+          "name": "created_by_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "family_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "copied_from_game_id",
+          "type": "character varying(255)",
+          "nullable": true
+        },
+        {
+          "name": "current_version_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": true
+        },
+        {
+          "name": "visibility",
+          "type": "character varying(16)",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": []
+    },
+    "just_one_attempts": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "team_name",
+          "type": "character varying(160)",
+          "nullable": false
+        },
+        {
+          "name": "awarded",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "invalidated",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": []
+    },
+    "ordering_items": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "question_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "text",
+          "type": "character varying(1000)",
+          "nullable": false
+        },
+        {
+          "name": "correct_position",
+          "type": "integer",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "question_version_id",
+          "correct_position"
+        ]
+      ]
+    },
+    "player_answers": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "participant_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "question_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "answer_data",
+          "type": "character varying(4000)",
+          "nullable": false
+        },
+        {
+          "name": "correct",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "answered_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        },
+        {
+          "name": "smart10_card_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "answer_slot_key",
+          "type": "character varying(64)",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "participant_id",
+          "question_version_id",
+          "answer_slot_key"
+        ]
+      ]
+    },
+    "question_reports": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "question_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "reporter_user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "comment",
+          "type": "character varying(4000)",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": []
+    },
+    "question_versions": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "question_id",
+          "type": "bigint",
+          "nullable": true
+        },
+        {
+          "name": "version_number",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "character varying(80)",
+          "nullable": false
+        },
+        {
+          "name": "text",
+          "type": "character varying(2000)",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "question_id",
+          "version_number"
+        ]
+      ]
+    },
+    "questions": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "text",
+          "type": "character varying(2000)",
+          "nullable": false
+        },
+        {
+          "name": "type",
+          "type": "character varying(80)",
+          "nullable": false
+        },
+        {
+          "name": "game_id",
+          "type": "character varying(255)",
+          "nullable": true
+        },
+        {
+          "name": "question_order",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "current_version_id",
+          "type": "uuid",
+          "nullable": true
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": []
+    },
+    "session_participants": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "team_id",
+          "type": "uuid",
+          "nullable": true
+        },
+        {
+          "name": "score",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "placement",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "joined_at",
+          "type": "timestamp(6) with time zone",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "session_id",
+          "user_id"
+        ]
+      ]
+    },
+    "smart10_cards": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "question_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "position",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "text",
+          "type": "character varying(1000)",
+          "nullable": false
+        },
+        {
+          "name": "solution_boolean",
+          "type": "boolean",
+          "nullable": true
+        },
+        {
+          "name": "solution_text",
+          "type": "character varying(1000)",
+          "nullable": true
+        },
+        {
+          "name": "solution_rank",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "question_version_id",
+          "id"
+        ],
+        [
+          "question_version_id",
+          "position"
+        ],
+        [
+          "question_version_id",
+          "solution_rank"
+        ]
+      ]
+    },
+    "tags": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "character varying(120)",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "name"
+        ]
+      ]
+    },
+    "teams": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "session_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "character varying(160)",
+          "nullable": false
+        },
+        {
+          "name": "score",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "placement",
+          "type": "integer",
+          "nullable": true
+        }
+      ],
+      "pk": [
+        "id"
+      ],
+      "unique": [
+        [
+          "session_id",
+          "name"
+        ],
+        [
+          "session_id",
+          "id"
+        ]
+      ]
+    },
+    "true_false_configs": {
+      "columns": [
+        {
+          "name": "question_version_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "correct_value",
+          "type": "boolean",
+          "nullable": false
+        }
+      ],
+      "pk": [
+        "question_version_id"
+      ],
+      "unique": []
+    }
+  },
+  "foreign_keys": [
+    {
+      "name": "fk_answer_participant",
+      "child": "player_answers",
+      "columns": [
+        "participant_id"
+      ],
+      "parent": "session_participants",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_answer_question_version",
+      "child": "player_answers",
+      "columns": [
+        "question_version_id"
+      ],
+      "parent": "question_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_answer_smart10_card",
+      "child": "player_answers",
+      "columns": [
+        "question_version_id",
+        "smart10_card_id"
+      ],
+      "parent": "smart10_cards",
+      "references": [
+        "question_version_id",
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "fk_game_current_version",
+      "child": "games",
+      "columns": [
+        "id",
+        "current_version_id"
+      ],
+      "parent": "game_versions",
+      "references": [
+        "game_id",
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": true
+    },
+    {
+      "name": "fk_game_version_identity",
+      "child": "game_versions",
+      "columns": [
+        "game_id"
+      ],
+      "parent": "games",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_games_copy",
+      "child": "games",
+      "columns": [
+        "copied_from_game_id"
+      ],
+      "parent": "games",
+      "references": [
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "fk_games_family",
+      "child": "games",
+      "columns": [
+        "family_id"
+      ],
+      "parent": "game_families",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_gvb_game_version",
+      "child": "game_version_branches",
+      "columns": [
+        "game_version_id"
+      ],
+      "parent": "game_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_gvq_game_version",
+      "child": "game_version_questions",
+      "columns": [
+        "game_version_id"
+      ],
+      "parent": "game_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_gvq_question_version",
+      "child": "game_version_questions",
+      "columns": [
+        "question_version_id"
+      ],
+      "parent": "question_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_gvt_game_version",
+      "child": "game_version_tags",
+      "columns": [
+        "game_version_id"
+      ],
+      "parent": "game_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_gvt_tag",
+      "child": "game_version_tags",
+      "columns": [
+        "tag_id"
+      ],
+      "parent": "tags",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_option_question_version",
+      "child": "answer_options",
+      "columns": [
+        "question_version_id"
+      ],
+      "parent": "question_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "fk_ordering_version",
+      "child": "ordering_items",
+      "columns": [
+        "question_version_id"
+      ],
+      "parent": "question_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_participant_session",
+      "child": "session_participants",
+      "columns": [
+        "session_id"
+      ],
+      "parent": "game_sessions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_participant_team",
+      "child": "session_participants",
+      "columns": [
+        "session_id",
+        "team_id"
+      ],
+      "parent": "teams",
+      "references": [
+        "session_id",
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "fk_participant_user",
+      "child": "session_participants",
+      "columns": [
+        "user_id"
+      ],
+      "parent": "app_user",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_question_current_version",
+      "child": "questions",
+      "columns": [
+        "current_version_id"
+      ],
+      "parent": "question_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "fk_question_version_identity",
+      "child": "question_versions",
+      "columns": [
+        "question_id"
+      ],
+      "parent": "questions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "fk_report_question_version",
+      "child": "question_reports",
+      "columns": [
+        "question_version_id"
+      ],
+      "parent": "question_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_report_user",
+      "child": "question_reports",
+      "columns": [
+        "reporter_user_id"
+      ],
+      "parent": "app_user",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_session_game",
+      "child": "game_sessions",
+      "columns": [
+        "game_id"
+      ],
+      "parent": "games",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_session_game_version",
+      "child": "game_sessions",
+      "columns": [
+        "game_id",
+        "game_version_id"
+      ],
+      "parent": "game_versions",
+      "references": [
+        "game_id",
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_session_host",
+      "child": "game_sessions",
+      "columns": [
+        "host_user_id"
+      ],
+      "parent": "app_user",
+      "references": [
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "fk_smart10_card_question",
+      "child": "smart10_cards",
+      "columns": [
+        "question_version_id"
+      ],
+      "parent": "question_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_team_session",
+      "child": "teams",
+      "columns": [
+        "session_id"
+      ],
+      "parent": "game_sessions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_text_answer_version",
+      "child": "accepted_text_answers",
+      "columns": [
+        "question_version_id"
+      ],
+      "parent": "question_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fk_true_false_version",
+      "child": "true_false_configs",
+      "columns": [
+        "question_version_id"
+      ],
+      "parent": "question_versions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": true
+    },
+    {
+      "name": "fkbd99jkgwkgwsqfelg24gopvh5",
+      "child": "games",
+      "columns": [
+        "created_by_id"
+      ],
+      "parent": "app_user",
+      "references": [
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "fkfapodm8kfiu9a9a4o2r43rcgp",
+      "child": "answer_options",
+      "columns": [
+        "question_id"
+      ],
+      "parent": "questions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "fkiywobddwvyg9mlc0t40wuufh3",
+      "child": "game_branches",
+      "columns": [
+        "game_id"
+      ],
+      "parent": "games",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    },
+    {
+      "name": "fkqb9j9eqkuhw2m8j21c7uvrf1g",
+      "child": "questions",
+      "columns": [
+        "game_id"
+      ],
+      "parent": "games",
+      "references": [
+        "id"
+      ],
+      "parent_optional": true,
+      "child_unique": false
+    },
+    {
+      "name": "just_one_attempts_session_id_fkey",
+      "child": "just_one_attempts",
+      "columns": [
+        "session_id"
+      ],
+      "parent": "game_sessions",
+      "references": [
+        "id"
+      ],
+      "parent_optional": false,
+      "child_unique": false
+    }
+  ]
+}

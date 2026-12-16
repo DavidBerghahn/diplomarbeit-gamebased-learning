@@ -1,0 +1,209 @@
+erDiagram
+    session_participants ||--o{ player_answers : "participant_id"
+    question_versions ||--o{ player_answers : "question_version_id"
+    smart10_cards |o--o{ player_answers : "question_version_id,smart10_card_id"
+    game_versions |o--o| games : "id,current_version_id"
+    games ||--o{ game_versions : "game_id"
+    games |o--o{ games : "copied_from_game_id"
+    game_families ||--o{ games : "family_id"
+    game_versions ||--o{ game_version_branches : "game_version_id"
+    game_versions ||--o{ game_version_questions : "game_version_id"
+    question_versions ||--o{ game_version_questions : "question_version_id"
+    game_versions ||--o{ game_version_tags : "game_version_id"
+    tags ||--o{ game_version_tags : "tag_id"
+    question_versions |o--o{ answer_options : "question_version_id"
+    question_versions ||--o{ ordering_items : "question_version_id"
+    game_sessions ||--o{ session_participants : "session_id"
+    teams |o--o{ session_participants : "session_id,team_id"
+    app_user ||--o{ session_participants : "user_id"
+    question_versions |o--o{ questions : "current_version_id"
+    questions |o--o{ question_versions : "question_id"
+    question_versions ||--o{ question_reports : "question_version_id"
+    app_user ||--o{ question_reports : "reporter_user_id"
+    games ||--o{ game_sessions : "game_id"
+    game_versions ||--o{ game_sessions : "game_id,game_version_id"
+    app_user |o--o{ game_sessions : "host_user_id"
+    question_versions ||--o{ smart10_cards : "question_version_id"
+    game_sessions ||--o{ teams : "session_id"
+    question_versions ||--o{ accepted_text_answers : "question_version_id"
+    question_versions ||--o| true_false_configs : "question_version_id"
+    app_user |o--o{ games : "created_by_id"
+    questions |o--o{ answer_options : "question_id"
+    games ||--o{ game_branches : "game_id"
+    games |o--o{ questions : "game_id"
+    game_sessions ||--o{ just_one_attempts : "session_id"
+    accepted_text_answers {
+        uuid id PK
+        uuid question_version_id FK
+        varchar_1000 answer
+    }
+    answer_options {
+        bigint id PK
+        boolean is_correct "nullable"
+        varchar_1000 text
+        bigint question_id FK "nullable"
+        integer answer_order "nullable"
+        uuid question_version_id FK "nullable"
+    }
+    app_user {
+        uuid id PK
+        boolean active
+        timestamp_6_with_time_zone created_at
+        varchar_160 display_name
+        varchar_160 external_subject
+        varchar_24 role
+        varchar_40 school_class "nullable"
+        timestamp_6_with_time_zone updated_at
+        varchar_80 username
+    }
+    flyway_schema_history {
+        integer installed_rank PK
+        varchar_50 version "nullable"
+        varchar_200 description
+        varchar_20 type
+        varchar_1000 script
+        integer checksum "nullable"
+        varchar_100 installed_by
+        timestamp_without_time_zone installed_on
+        integer execution_time
+        boolean success
+    }
+    game_branches {
+        varchar_255 game_id PK, FK
+        varchar_200 branch "nullable"
+        integer branch_order PK
+    }
+    game_families {
+        uuid id PK
+    }
+    game_sessions {
+        uuid id PK
+        uuid completion_key
+        varchar_64 payload_hash
+        varchar_255 game_id FK
+        uuid game_version_id FK
+        uuid host_user_id FK "nullable"
+        varchar_40 mode
+        timestamp_6_with_time_zone started_at
+        timestamp_6_with_time_zone finished_at
+        timestamp_6_with_time_zone created_at
+        boolean host_participates
+    }
+    game_version_branches {
+        uuid game_version_id PK, FK
+        integer position PK
+        varchar_200 branch "nullable"
+    }
+    game_version_questions {
+        uuid game_version_id PK, FK
+        uuid question_version_id FK
+        integer position PK
+    }
+    game_version_tags {
+        uuid game_version_id PK, FK
+        uuid tag_id PK, FK
+    }
+    game_versions {
+        uuid id PK
+        varchar_255 game_id FK
+        integer version_number
+        varchar_160 title
+        varchar_2000 description "nullable"
+        varchar_80 game_type
+        timestamp_6_with_time_zone created_at
+    }
+    games {
+        varchar_255 id PK, FK
+        date created_at "nullable"
+        varchar_2000 description "nullable"
+        varchar_80 game_type
+        varchar_160 name
+        integer played_rounds "nullable"
+        varchar_120 subject "nullable"
+        varchar_160 teacher_name
+        uuid created_by_id FK "nullable"
+        uuid family_id FK
+        varchar_255 copied_from_game_id FK "nullable"
+        uuid current_version_id FK "nullable"
+        timestamp_6_with_time_zone deleted_at "nullable"
+        varchar_16 visibility
+    }
+    just_one_attempts {
+        uuid id PK
+        uuid session_id FK
+        varchar_160 team_name
+        boolean awarded
+        boolean invalidated
+    }
+    ordering_items {
+        uuid id PK
+        uuid question_version_id FK
+        varchar_1000 text
+        integer correct_position
+    }
+    player_answers {
+        uuid id PK
+        uuid participant_id FK
+        uuid question_version_id FK
+        varchar_4000 answer_data
+        boolean correct
+        timestamp_6_with_time_zone answered_at
+        uuid smart10_card_id FK "nullable"
+        varchar_64 answer_slot_key
+    }
+    question_reports {
+        uuid id PK
+        uuid question_version_id FK
+        uuid reporter_user_id FK
+        varchar_4000 comment
+        timestamp_6_with_time_zone created_at
+    }
+    question_versions {
+        uuid id PK
+        bigint question_id FK "nullable"
+        integer version_number
+        varchar_80 type
+        varchar_2000 text
+        timestamp_6_with_time_zone created_at
+    }
+    questions {
+        bigint id PK
+        varchar_2000 text
+        varchar_80 type
+        varchar_255 game_id FK "nullable"
+        integer question_order "nullable"
+        uuid current_version_id FK "nullable"
+    }
+    session_participants {
+        uuid id PK
+        uuid session_id FK
+        uuid user_id FK
+        uuid team_id FK "nullable"
+        integer score
+        integer placement "nullable"
+        timestamp_6_with_time_zone joined_at
+    }
+    smart10_cards {
+        uuid id PK
+        uuid question_version_id FK
+        integer position
+        varchar_1000 text
+        boolean solution_boolean "nullable"
+        varchar_1000 solution_text "nullable"
+        integer solution_rank "nullable"
+    }
+    tags {
+        uuid id PK
+        varchar_120 name
+    }
+    teams {
+        uuid id PK
+        uuid session_id FK
+        varchar_160 name
+        integer score
+        integer placement "nullable"
+    }
+    true_false_configs {
+        uuid question_version_id PK, FK
+        boolean correct_value
+    }

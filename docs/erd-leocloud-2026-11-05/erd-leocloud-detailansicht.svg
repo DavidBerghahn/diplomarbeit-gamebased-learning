@@ -1,0 +1,638 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1610" height="2320" viewBox="0 0 1610 2320" role="img" aria-label="LeoCloud-Datenbankmodell mit allen 23 Tabellen">
+<style>
+text { font-family: Helvetica, Arial, sans-serif; }
+.title { font-weight: 700; font-size: 38px; fill: #172033; }
+.subtitle { font-size: 18px; fill: #43536a; }
+.legend { font-size: 14px; fill: #43536a; }
+.group { font-size: 18px; font-weight: bold; }
+.table, .col, .datatype, .ref, .target { font-family: Menlo, monospace; }
+.table { font-size: 17px; font-weight: 700; }
+.col { font-size: 12px; fill: #172033; }
+.datatype { font-size: 10.5px; fill: #43536a; }
+.ref { font-size: 10.8px; fill: #43536a; }
+.small { font-size: 9px; }
+.target { font-size: 9px; fill: #145185; }
+.badge { font-size: 10px; font-weight: bold; fill: #5b3d84; }
+.fk { fill: #145185; }
+.null { fill: #76500d; }
+</style>
+<rect width="1610" height="2320" fill="#fafbfc"/>
+<text x="32" y="60" class="title" >Datenbankmodell auf LeoCloud</text>
+<text x="32" y="93" class="subtitle" >PostgreSQL · public · 23 Tabellen · 129 Spalten · 33 Fremdschlüssel · Stand 16. November 2026</text>
+<text x="32" y="122" class="legend" >PK = Primärschlüssel     ·     FK = Fremdschlüssel     ·     ? = NULL zulässig     ·     → = referenzierte Tabelle mit Zielspalten</text>
+<rect x="32" y="148" width="502" height="1726" rx="15" fill="#ebf3ff"/>
+<text x="47" y="176" class="group" fill="#244e80">Spiele und Spielversionen</text>
+<g id="game_families"><rect x="46" y="192" width="474" height="72" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="60" y="217" class="table" fill="#244e80">game_families</text>
+<path d="M46 229 h474" stroke="#dfe5ed"/>
+<text x="60" y="247" class="col" >id</text>
+<text x="260" y="247" class="datatype" >uuid</text>
+<text x="450" y="247" class="badge" >PK</text>
+</g>
+<g id="games"><rect x="46" y="276" width="474" height="458" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="60" y="301" class="table" fill="#244e80">games</text>
+<path d="M46 313 h474" stroke="#dfe5ed"/>
+<text x="60" y="331" class="col" >id</text>
+<text x="260" y="331" class="datatype" >character varying(255)</text>
+<text x="450" y="331" class="badge" >PK</text>
+<text x="471" y="331" class="badge fk" >FK</text>
+<text x="60" y="353" class="col" >created_at</text>
+<text x="260" y="353" class="datatype" >date</text>
+<text x="495" y="353" class="badge null" >?</text>
+<text x="60" y="375" class="col" >description</text>
+<text x="260" y="375" class="datatype" >character varying(2000)</text>
+<text x="495" y="375" class="badge null" >?</text>
+<text x="60" y="397" class="col" >game_type</text>
+<text x="260" y="397" class="datatype" >character varying(80)</text>
+<text x="60" y="419" class="col" >name</text>
+<text x="260" y="419" class="datatype" >character varying(160)</text>
+<text x="60" y="441" class="col" >played_rounds</text>
+<text x="260" y="441" class="datatype" >integer</text>
+<text x="495" y="441" class="badge null" >?</text>
+<text x="60" y="463" class="col" >subject</text>
+<text x="260" y="463" class="datatype" >character varying(120)</text>
+<text x="495" y="463" class="badge null" >?</text>
+<text x="60" y="485" class="col" >teacher_name</text>
+<text x="260" y="485" class="datatype" >character varying(160)</text>
+<text x="60" y="507" class="col" >created_by_id</text>
+<text x="260" y="507" class="datatype" >uuid</text>
+<text x="471" y="507" class="badge fk" >FK</text>
+<text x="495" y="507" class="badge null" >?</text>
+<text x="60" y="529" class="col" >family_id</text>
+<text x="260" y="529" class="datatype" >uuid</text>
+<text x="471" y="529" class="badge fk" >FK</text>
+<text x="60" y="551" class="col" >copied_from_game_id</text>
+<text x="260" y="551" class="datatype" >character varying(255)</text>
+<text x="471" y="551" class="badge fk" >FK</text>
+<text x="495" y="551" class="badge null" >?</text>
+<text x="60" y="573" class="col" >current_version_id</text>
+<text x="260" y="573" class="datatype" >uuid</text>
+<text x="471" y="573" class="badge fk" >FK</text>
+<text x="495" y="573" class="badge null" >?</text>
+<text x="60" y="595" class="col" >deleted_at</text>
+<text x="260" y="595" class="datatype" >timestamp(6) with time zone</text>
+<text x="495" y="595" class="badge null" >?</text>
+<text x="60" y="617" class="col" >visibility</text>
+<text x="260" y="617" class="datatype" >character varying(16)</text>
+<path d="M60 626 h446" stroke="#e2e8f0"/>
+<text x="60" y="645" class="ref" >id, current_version_id</text>
+<a href="#game_versions"><title>id, current_version_id → game_versions(game_id, id)</title>
+<text x="267" y="645" class="target" >→ game_versions(game_id, id)</text>
+</a>
+<text x="60" y="667" class="ref" >copied_from_game_id</text>
+<a href="#games"><title>copied_from_game_id → games(id)</title>
+<text x="267" y="667" class="target" >→ games(id)</text>
+</a>
+<text x="60" y="689" class="ref" >family_id</text>
+<a href="#game_families"><title>family_id → game_families(id)</title>
+<text x="267" y="689" class="target" >→ game_families(id)</text>
+</a>
+<text x="60" y="711" class="ref" >created_by_id</text>
+<a href="#app_user"><title>created_by_id → app_user(id)</title>
+<text x="267" y="711" class="target" >→ app_user(id)</text>
+</a>
+</g>
+<g id="game_versions"><rect x="46" y="746" width="474" height="282" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="60" y="771" class="table" fill="#244e80">game_versions</text>
+<path d="M46 783 h474" stroke="#dfe5ed"/>
+<text x="60" y="801" class="col" >id</text>
+<text x="260" y="801" class="datatype" >uuid</text>
+<text x="450" y="801" class="badge" >PK</text>
+<text x="60" y="823" class="col" >game_id</text>
+<text x="260" y="823" class="datatype" >character varying(255)</text>
+<text x="471" y="823" class="badge fk" >FK</text>
+<text x="60" y="845" class="col" >version_number</text>
+<text x="260" y="845" class="datatype" >integer</text>
+<text x="60" y="867" class="col" >title</text>
+<text x="260" y="867" class="datatype" >character varying(160)</text>
+<text x="60" y="889" class="col" >description</text>
+<text x="260" y="889" class="datatype" >character varying(2000)</text>
+<text x="495" y="889" class="badge null" >?</text>
+<text x="60" y="911" class="col" >game_type</text>
+<text x="260" y="911" class="datatype" >character varying(80)</text>
+<text x="60" y="933" class="col" >created_at</text>
+<text x="260" y="933" class="datatype" >timestamp(6) with time zone</text>
+<path d="M60 942 h446" stroke="#e2e8f0"/>
+<text x="60" y="961" class="ref" >game_id</text>
+<a href="#games"><title>game_id → games(id)</title>
+<text x="267" y="961" class="target" >→ games(id)</text>
+</a>
+<text x="60" y="983" class="ref" >UNIQUE (game_id, id)</text>
+<text x="60" y="1005" class="ref" >UNIQUE (game_id, version_number)</text>
+</g>
+<g id="game_version_questions"><rect x="46" y="1040" width="474" height="194" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="60" y="1065" class="table" fill="#244e80">game_version_questions</text>
+<path d="M46 1077 h474" stroke="#dfe5ed"/>
+<text x="60" y="1095" class="col" >game_version_id</text>
+<text x="260" y="1095" class="datatype" >uuid</text>
+<text x="450" y="1095" class="badge" >PK</text>
+<text x="471" y="1095" class="badge fk" >FK</text>
+<text x="60" y="1117" class="col" >question_version_id</text>
+<text x="260" y="1117" class="datatype" >uuid</text>
+<text x="471" y="1117" class="badge fk" >FK</text>
+<text x="60" y="1139" class="col" >position</text>
+<text x="260" y="1139" class="datatype" >integer</text>
+<text x="450" y="1139" class="badge" >PK</text>
+<path d="M60 1148 h446" stroke="#e2e8f0"/>
+<text x="60" y="1167" class="ref" >game_version_id</text>
+<a href="#game_versions"><title>game_version_id → game_versions(id)</title>
+<text x="267" y="1167" class="target" >→ game_versions(id)</text>
+</a>
+<text x="60" y="1189" class="ref" >question_version_id</text>
+<a href="#question_versions"><title>question_version_id → question_versions(id)</title>
+<text x="267" y="1189" class="target" >→ question_versions(id)</text>
+</a>
+<text x="60" y="1211" class="ref" >UNIQUE (game_version_id, question_version_id)</text>
+</g>
+<g id="game_version_tags"><rect x="46" y="1246" width="474" height="150" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="60" y="1271" class="table" fill="#244e80">game_version_tags</text>
+<path d="M46 1283 h474" stroke="#dfe5ed"/>
+<text x="60" y="1301" class="col" >game_version_id</text>
+<text x="260" y="1301" class="datatype" >uuid</text>
+<text x="450" y="1301" class="badge" >PK</text>
+<text x="471" y="1301" class="badge fk" >FK</text>
+<text x="60" y="1323" class="col" >tag_id</text>
+<text x="260" y="1323" class="datatype" >uuid</text>
+<text x="450" y="1323" class="badge" >PK</text>
+<text x="471" y="1323" class="badge fk" >FK</text>
+<path d="M60 1332 h446" stroke="#e2e8f0"/>
+<text x="60" y="1351" class="ref" >game_version_id</text>
+<a href="#game_versions"><title>game_version_id → game_versions(id)</title>
+<text x="267" y="1351" class="target" >→ game_versions(id)</text>
+</a>
+<text x="60" y="1373" class="ref" >tag_id</text>
+<a href="#tags"><title>tag_id → tags(id)</title>
+<text x="267" y="1373" class="target" >→ tags(id)</text>
+</a>
+</g>
+<g id="tags"><rect x="46" y="1408" width="474" height="128" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="60" y="1433" class="table" fill="#244e80">tags</text>
+<path d="M46 1445 h474" stroke="#dfe5ed"/>
+<text x="60" y="1463" class="col" >id</text>
+<text x="260" y="1463" class="datatype" >uuid</text>
+<text x="450" y="1463" class="badge" >PK</text>
+<text x="60" y="1485" class="col" >name</text>
+<text x="260" y="1485" class="datatype" >character varying(120)</text>
+<path d="M60 1494 h446" stroke="#e2e8f0"/>
+<text x="60" y="1513" class="ref" >UNIQUE (name)</text>
+</g>
+<g id="game_version_branches"><rect x="46" y="1548" width="474" height="150" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="60" y="1573" class="table" fill="#244e80">game_version_branches</text>
+<path d="M46 1585 h474" stroke="#dfe5ed"/>
+<text x="60" y="1603" class="col" >game_version_id</text>
+<text x="260" y="1603" class="datatype" >uuid</text>
+<text x="450" y="1603" class="badge" >PK</text>
+<text x="471" y="1603" class="badge fk" >FK</text>
+<text x="60" y="1625" class="col" >position</text>
+<text x="260" y="1625" class="datatype" >integer</text>
+<text x="450" y="1625" class="badge" >PK</text>
+<text x="60" y="1647" class="col" >branch</text>
+<text x="260" y="1647" class="datatype" >character varying(200)</text>
+<text x="495" y="1647" class="badge null" >?</text>
+<path d="M60 1656 h446" stroke="#e2e8f0"/>
+<text x="60" y="1675" class="ref" >game_version_id</text>
+<a href="#game_versions"><title>game_version_id → game_versions(id)</title>
+<text x="267" y="1675" class="target" >→ game_versions(id)</text>
+</a>
+</g>
+<g id="game_branches"><rect x="46" y="1710" width="474" height="150" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="60" y="1735" class="table" fill="#244e80">game_branches</text>
+<path d="M46 1747 h474" stroke="#dfe5ed"/>
+<text x="60" y="1765" class="col" >game_id</text>
+<text x="260" y="1765" class="datatype" >character varying(255)</text>
+<text x="450" y="1765" class="badge" >PK</text>
+<text x="471" y="1765" class="badge fk" >FK</text>
+<text x="60" y="1787" class="col" >branch</text>
+<text x="260" y="1787" class="datatype" >character varying(200)</text>
+<text x="495" y="1787" class="badge null" >?</text>
+<text x="60" y="1809" class="col" >branch_order</text>
+<text x="260" y="1809" class="datatype" >integer</text>
+<text x="450" y="1809" class="badge" >PK</text>
+<path d="M60 1818 h446" stroke="#e2e8f0"/>
+<text x="60" y="1837" class="ref" >game_id</text>
+<a href="#games"><title>game_id → games(id)</title>
+<text x="267" y="1837" class="target" >→ games(id)</text>
+</a>
+</g>
+<rect x="554" y="148" width="502" height="1848" rx="15" fill="#f5effb"/>
+<text x="569" y="176" class="group" fill="#624184">Fragen und Antwortformate</text>
+<g id="questions"><rect x="568" y="192" width="474" height="238" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="582" y="217" class="table" fill="#624184">questions</text>
+<path d="M568 229 h474" stroke="#dfe5ed"/>
+<text x="582" y="247" class="col" >id</text>
+<text x="782" y="247" class="datatype" >bigint</text>
+<text x="972" y="247" class="badge" >PK</text>
+<text x="582" y="269" class="col" >text</text>
+<text x="782" y="269" class="datatype" >character varying(2000)</text>
+<text x="582" y="291" class="col" >type</text>
+<text x="782" y="291" class="datatype" >character varying(80)</text>
+<text x="582" y="313" class="col" >game_id</text>
+<text x="782" y="313" class="datatype" >character varying(255)</text>
+<text x="993" y="313" class="badge fk" >FK</text>
+<text x="1017" y="313" class="badge null" >?</text>
+<text x="582" y="335" class="col" >question_order</text>
+<text x="782" y="335" class="datatype" >integer</text>
+<text x="1017" y="335" class="badge null" >?</text>
+<text x="582" y="357" class="col" >current_version_id</text>
+<text x="782" y="357" class="datatype" >uuid</text>
+<text x="993" y="357" class="badge fk" >FK</text>
+<text x="1017" y="357" class="badge null" >?</text>
+<path d="M582 366 h446" stroke="#e2e8f0"/>
+<text x="582" y="385" class="ref" >current_version_id</text>
+<a href="#question_versions"><title>current_version_id → question_versions(id)</title>
+<text x="789" y="385" class="target" >→ question_versions(id)</text>
+</a>
+<text x="582" y="407" class="ref" >game_id</text>
+<a href="#games"><title>game_id → games(id)</title>
+<text x="789" y="407" class="target" >→ games(id)</text>
+</a>
+</g>
+<g id="question_versions"><rect x="568" y="442" width="474" height="238" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="582" y="467" class="table" fill="#624184">question_versions</text>
+<path d="M568 479 h474" stroke="#dfe5ed"/>
+<text x="582" y="497" class="col" >id</text>
+<text x="782" y="497" class="datatype" >uuid</text>
+<text x="972" y="497" class="badge" >PK</text>
+<text x="582" y="519" class="col" >question_id</text>
+<text x="782" y="519" class="datatype" >bigint</text>
+<text x="993" y="519" class="badge fk" >FK</text>
+<text x="1017" y="519" class="badge null" >?</text>
+<text x="582" y="541" class="col" >version_number</text>
+<text x="782" y="541" class="datatype" >integer</text>
+<text x="582" y="563" class="col" >type</text>
+<text x="782" y="563" class="datatype" >character varying(80)</text>
+<text x="582" y="585" class="col" >text</text>
+<text x="782" y="585" class="datatype" >character varying(2000)</text>
+<text x="582" y="607" class="col" >created_at</text>
+<text x="782" y="607" class="datatype" >timestamp(6) with time zone</text>
+<path d="M582 616 h446" stroke="#e2e8f0"/>
+<text x="582" y="635" class="ref" >question_id</text>
+<a href="#questions"><title>question_id → questions(id)</title>
+<text x="789" y="635" class="target" >→ questions(id)</text>
+</a>
+<text x="582" y="657" class="ref" >UNIQUE (question_id, version_number)</text>
+</g>
+<g id="answer_options"><rect x="568" y="692" width="474" height="238" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="582" y="717" class="table" fill="#624184">answer_options</text>
+<path d="M568 729 h474" stroke="#dfe5ed"/>
+<text x="582" y="747" class="col" >id</text>
+<text x="782" y="747" class="datatype" >bigint</text>
+<text x="972" y="747" class="badge" >PK</text>
+<text x="582" y="769" class="col" >is_correct</text>
+<text x="782" y="769" class="datatype" >boolean</text>
+<text x="1017" y="769" class="badge null" >?</text>
+<text x="582" y="791" class="col" >text</text>
+<text x="782" y="791" class="datatype" >character varying(1000)</text>
+<text x="582" y="813" class="col" >question_id</text>
+<text x="782" y="813" class="datatype" >bigint</text>
+<text x="993" y="813" class="badge fk" >FK</text>
+<text x="1017" y="813" class="badge null" >?</text>
+<text x="582" y="835" class="col" >answer_order</text>
+<text x="782" y="835" class="datatype" >integer</text>
+<text x="1017" y="835" class="badge null" >?</text>
+<text x="582" y="857" class="col" >question_version_id</text>
+<text x="782" y="857" class="datatype" >uuid</text>
+<text x="993" y="857" class="badge fk" >FK</text>
+<text x="1017" y="857" class="badge null" >?</text>
+<path d="M582 866 h446" stroke="#e2e8f0"/>
+<text x="582" y="885" class="ref" >question_version_id</text>
+<a href="#question_versions"><title>question_version_id → question_versions(id)</title>
+<text x="789" y="885" class="target" >→ question_versions(id)</text>
+</a>
+<text x="582" y="907" class="ref" >question_id</text>
+<a href="#questions"><title>question_id → questions(id)</title>
+<text x="789" y="907" class="target" >→ questions(id)</text>
+</a>
+</g>
+<g id="smart10_cards"><rect x="568" y="942" width="474" height="304" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="582" y="967" class="table" fill="#624184">smart10_cards</text>
+<path d="M568 979 h474" stroke="#dfe5ed"/>
+<text x="582" y="997" class="col" >id</text>
+<text x="782" y="997" class="datatype" >uuid</text>
+<text x="972" y="997" class="badge" >PK</text>
+<text x="582" y="1019" class="col" >question_version_id</text>
+<text x="782" y="1019" class="datatype" >uuid</text>
+<text x="993" y="1019" class="badge fk" >FK</text>
+<text x="582" y="1041" class="col" >position</text>
+<text x="782" y="1041" class="datatype" >integer</text>
+<text x="582" y="1063" class="col" >text</text>
+<text x="782" y="1063" class="datatype" >character varying(1000)</text>
+<text x="582" y="1085" class="col" >solution_boolean</text>
+<text x="782" y="1085" class="datatype" >boolean</text>
+<text x="1017" y="1085" class="badge null" >?</text>
+<text x="582" y="1107" class="col" >solution_text</text>
+<text x="782" y="1107" class="datatype" >character varying(1000)</text>
+<text x="1017" y="1107" class="badge null" >?</text>
+<text x="582" y="1129" class="col" >solution_rank</text>
+<text x="782" y="1129" class="datatype" >integer</text>
+<text x="1017" y="1129" class="badge null" >?</text>
+<path d="M582 1138 h446" stroke="#e2e8f0"/>
+<text x="582" y="1157" class="ref" >question_version_id</text>
+<a href="#question_versions"><title>question_version_id → question_versions(id)</title>
+<text x="789" y="1157" class="target" >→ question_versions(id)</text>
+</a>
+<text x="582" y="1179" class="ref" >UNIQUE (question_version_id, id)</text>
+<text x="582" y="1201" class="ref" >UNIQUE (question_version_id, position)</text>
+<text x="582" y="1223" class="ref" >UNIQUE (question_version_id, solution_rank)</text>
+</g>
+<g id="accepted_text_answers"><rect x="568" y="1258" width="474" height="150" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="582" y="1283" class="table" fill="#624184">accepted_text_answers</text>
+<path d="M568 1295 h474" stroke="#dfe5ed"/>
+<text x="582" y="1313" class="col" >id</text>
+<text x="782" y="1313" class="datatype" >uuid</text>
+<text x="972" y="1313" class="badge" >PK</text>
+<text x="582" y="1335" class="col" >question_version_id</text>
+<text x="782" y="1335" class="datatype" >uuid</text>
+<text x="993" y="1335" class="badge fk" >FK</text>
+<text x="582" y="1357" class="col" >answer</text>
+<text x="782" y="1357" class="datatype" >character varying(1000)</text>
+<path d="M582 1366 h446" stroke="#e2e8f0"/>
+<text x="582" y="1385" class="ref" >question_version_id</text>
+<a href="#question_versions"><title>question_version_id → question_versions(id)</title>
+<text x="789" y="1385" class="target" >→ question_versions(id)</text>
+</a>
+</g>
+<g id="ordering_items"><rect x="568" y="1420" width="474" height="194" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="582" y="1445" class="table" fill="#624184">ordering_items</text>
+<path d="M568 1457 h474" stroke="#dfe5ed"/>
+<text x="582" y="1475" class="col" >id</text>
+<text x="782" y="1475" class="datatype" >uuid</text>
+<text x="972" y="1475" class="badge" >PK</text>
+<text x="582" y="1497" class="col" >question_version_id</text>
+<text x="782" y="1497" class="datatype" >uuid</text>
+<text x="993" y="1497" class="badge fk" >FK</text>
+<text x="582" y="1519" class="col" >text</text>
+<text x="782" y="1519" class="datatype" >character varying(1000)</text>
+<text x="582" y="1541" class="col" >correct_position</text>
+<text x="782" y="1541" class="datatype" >integer</text>
+<path d="M582 1550 h446" stroke="#e2e8f0"/>
+<text x="582" y="1569" class="ref" >question_version_id</text>
+<a href="#question_versions"><title>question_version_id → question_versions(id)</title>
+<text x="789" y="1569" class="target" >→ question_versions(id)</text>
+</a>
+<text x="582" y="1591" class="ref" >UNIQUE (question_version_id, correct_position)</text>
+</g>
+<g id="true_false_configs"><rect x="568" y="1626" width="474" height="128" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="582" y="1651" class="table" fill="#624184">true_false_configs</text>
+<path d="M568 1663 h474" stroke="#dfe5ed"/>
+<text x="582" y="1681" class="col" >question_version_id</text>
+<text x="782" y="1681" class="datatype" >uuid</text>
+<text x="972" y="1681" class="badge" >PK</text>
+<text x="993" y="1681" class="badge fk" >FK</text>
+<text x="582" y="1703" class="col" >correct_value</text>
+<text x="782" y="1703" class="datatype" >boolean</text>
+<path d="M582 1712 h446" stroke="#e2e8f0"/>
+<text x="582" y="1731" class="ref" >question_version_id</text>
+<a href="#question_versions"><title>question_version_id → question_versions(id)</title>
+<text x="789" y="1731" class="target" >→ question_versions(id)</text>
+</a>
+</g>
+<g id="question_reports"><rect x="568" y="1766" width="474" height="216" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="582" y="1791" class="table" fill="#624184">question_reports</text>
+<path d="M568 1803 h474" stroke="#dfe5ed"/>
+<text x="582" y="1821" class="col" >id</text>
+<text x="782" y="1821" class="datatype" >uuid</text>
+<text x="972" y="1821" class="badge" >PK</text>
+<text x="582" y="1843" class="col" >question_version_id</text>
+<text x="782" y="1843" class="datatype" >uuid</text>
+<text x="993" y="1843" class="badge fk" >FK</text>
+<text x="582" y="1865" class="col" >reporter_user_id</text>
+<text x="782" y="1865" class="datatype" >uuid</text>
+<text x="993" y="1865" class="badge fk" >FK</text>
+<text x="582" y="1887" class="col" >comment</text>
+<text x="782" y="1887" class="datatype" >character varying(4000)</text>
+<text x="582" y="1909" class="col" >created_at</text>
+<text x="782" y="1909" class="datatype" >timestamp(6) with time zone</text>
+<path d="M582 1918 h446" stroke="#e2e8f0"/>
+<text x="582" y="1937" class="ref" >question_version_id</text>
+<a href="#question_versions"><title>question_version_id → question_versions(id)</title>
+<text x="789" y="1937" class="target" >→ question_versions(id)</text>
+</a>
+<text x="582" y="1959" class="ref" >reporter_user_id</text>
+<a href="#app_user"><title>reporter_user_id → app_user(id)</title>
+<text x="789" y="1959" class="target" >→ app_user(id)</text>
+</a>
+</g>
+<rect x="1076" y="148" width="502" height="2136" rx="15" fill="#ebf5ef"/>
+<text x="1091" y="176" class="group" fill="#25604d">Partien, Konten und Migrationen</text>
+<g id="game_sessions"><rect x="1090" y="192" width="474" height="392" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="1104" y="217" class="table" fill="#25604d">game_sessions</text>
+<path d="M1090 229 h474" stroke="#dfe5ed"/>
+<text x="1104" y="247" class="col" >id</text>
+<text x="1304" y="247" class="datatype" >uuid</text>
+<text x="1494" y="247" class="badge" >PK</text>
+<text x="1104" y="269" class="col" >completion_key</text>
+<text x="1304" y="269" class="datatype" >uuid</text>
+<text x="1104" y="291" class="col" >payload_hash</text>
+<text x="1304" y="291" class="datatype" >character varying(64)</text>
+<text x="1104" y="313" class="col" >game_id</text>
+<text x="1304" y="313" class="datatype" >character varying(255)</text>
+<text x="1515" y="313" class="badge fk" >FK</text>
+<text x="1104" y="335" class="col" >game_version_id</text>
+<text x="1304" y="335" class="datatype" >uuid</text>
+<text x="1515" y="335" class="badge fk" >FK</text>
+<text x="1104" y="357" class="col" >host_user_id</text>
+<text x="1304" y="357" class="datatype" >uuid</text>
+<text x="1515" y="357" class="badge fk" >FK</text>
+<text x="1539" y="357" class="badge null" >?</text>
+<text x="1104" y="379" class="col" >mode</text>
+<text x="1304" y="379" class="datatype" >character varying(40)</text>
+<text x="1104" y="401" class="col" >started_at</text>
+<text x="1304" y="401" class="datatype" >timestamp(6) with time zone</text>
+<text x="1104" y="423" class="col" >finished_at</text>
+<text x="1304" y="423" class="datatype" >timestamp(6) with time zone</text>
+<text x="1104" y="445" class="col" >created_at</text>
+<text x="1304" y="445" class="datatype" >timestamp(6) with time zone</text>
+<text x="1104" y="467" class="col" >host_participates</text>
+<text x="1304" y="467" class="datatype" >boolean</text>
+<path d="M1104 476 h446" stroke="#e2e8f0"/>
+<text x="1104" y="495" class="ref" >game_id</text>
+<a href="#games"><title>game_id → games(id)</title>
+<text x="1311" y="495" class="target" >→ games(id)</text>
+</a>
+<text x="1104" y="517" class="ref" >game_id, game_version_id</text>
+<a href="#game_versions"><title>game_id, game_version_id → game_versions(game_id, id)</title>
+<text x="1311" y="517" class="target" >→ game_versions(game_id, id)</text>
+</a>
+<text x="1104" y="539" class="ref" >host_user_id</text>
+<a href="#app_user"><title>host_user_id → app_user(id)</title>
+<text x="1311" y="539" class="target" >→ app_user(id)</text>
+</a>
+<text x="1104" y="561" class="ref" >UNIQUE (completion_key)</text>
+</g>
+<g id="teams"><rect x="1090" y="596" width="474" height="238" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="1104" y="621" class="table" fill="#25604d">teams</text>
+<path d="M1090 633 h474" stroke="#dfe5ed"/>
+<text x="1104" y="651" class="col" >id</text>
+<text x="1304" y="651" class="datatype" >uuid</text>
+<text x="1494" y="651" class="badge" >PK</text>
+<text x="1104" y="673" class="col" >session_id</text>
+<text x="1304" y="673" class="datatype" >uuid</text>
+<text x="1515" y="673" class="badge fk" >FK</text>
+<text x="1104" y="695" class="col" >name</text>
+<text x="1304" y="695" class="datatype" >character varying(160)</text>
+<text x="1104" y="717" class="col" >score</text>
+<text x="1304" y="717" class="datatype" >integer</text>
+<text x="1104" y="739" class="col" >placement</text>
+<text x="1304" y="739" class="datatype" >integer</text>
+<text x="1539" y="739" class="badge null" >?</text>
+<path d="M1104 748 h446" stroke="#e2e8f0"/>
+<text x="1104" y="767" class="ref" >session_id</text>
+<a href="#game_sessions"><title>session_id → game_sessions(id)</title>
+<text x="1311" y="767" class="target" >→ game_sessions(id)</text>
+</a>
+<text x="1104" y="789" class="ref" >UNIQUE (session_id, name)</text>
+<text x="1104" y="811" class="ref" >UNIQUE (session_id, id)</text>
+</g>
+<g id="session_participants"><rect x="1090" y="846" width="474" height="304" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="1104" y="871" class="table" fill="#25604d">session_participants</text>
+<path d="M1090 883 h474" stroke="#dfe5ed"/>
+<text x="1104" y="901" class="col" >id</text>
+<text x="1304" y="901" class="datatype" >uuid</text>
+<text x="1494" y="901" class="badge" >PK</text>
+<text x="1104" y="923" class="col" >session_id</text>
+<text x="1304" y="923" class="datatype" >uuid</text>
+<text x="1515" y="923" class="badge fk" >FK</text>
+<text x="1104" y="945" class="col" >user_id</text>
+<text x="1304" y="945" class="datatype" >uuid</text>
+<text x="1515" y="945" class="badge fk" >FK</text>
+<text x="1104" y="967" class="col" >team_id</text>
+<text x="1304" y="967" class="datatype" >uuid</text>
+<text x="1515" y="967" class="badge fk" >FK</text>
+<text x="1539" y="967" class="badge null" >?</text>
+<text x="1104" y="989" class="col" >score</text>
+<text x="1304" y="989" class="datatype" >integer</text>
+<text x="1104" y="1011" class="col" >placement</text>
+<text x="1304" y="1011" class="datatype" >integer</text>
+<text x="1539" y="1011" class="badge null" >?</text>
+<text x="1104" y="1033" class="col" >joined_at</text>
+<text x="1304" y="1033" class="datatype" >timestamp(6) with time zone</text>
+<path d="M1104 1042 h446" stroke="#e2e8f0"/>
+<text x="1104" y="1061" class="ref" >session_id</text>
+<a href="#game_sessions"><title>session_id → game_sessions(id)</title>
+<text x="1311" y="1061" class="target" >→ game_sessions(id)</text>
+</a>
+<text x="1104" y="1083" class="ref" >session_id, team_id</text>
+<a href="#teams"><title>session_id, team_id → teams(session_id, id)</title>
+<text x="1311" y="1083" class="target" >→ teams(session_id, id)</text>
+</a>
+<text x="1104" y="1105" class="ref" >user_id</text>
+<a href="#app_user"><title>user_id → app_user(id)</title>
+<text x="1311" y="1105" class="target" >→ app_user(id)</text>
+</a>
+<text x="1104" y="1127" class="ref" >UNIQUE (session_id, user_id)</text>
+</g>
+<g id="player_answers"><rect x="1090" y="1162" width="474" height="326" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="1104" y="1187" class="table" fill="#25604d">player_answers</text>
+<path d="M1090 1199 h474" stroke="#dfe5ed"/>
+<text x="1104" y="1217" class="col" >id</text>
+<text x="1304" y="1217" class="datatype" >uuid</text>
+<text x="1494" y="1217" class="badge" >PK</text>
+<text x="1104" y="1239" class="col" >participant_id</text>
+<text x="1304" y="1239" class="datatype" >uuid</text>
+<text x="1515" y="1239" class="badge fk" >FK</text>
+<text x="1104" y="1261" class="col" >question_version_id</text>
+<text x="1304" y="1261" class="datatype" >uuid</text>
+<text x="1515" y="1261" class="badge fk" >FK</text>
+<text x="1104" y="1283" class="col" >answer_data</text>
+<text x="1304" y="1283" class="datatype" >character varying(4000)</text>
+<text x="1104" y="1305" class="col" >correct</text>
+<text x="1304" y="1305" class="datatype" >boolean</text>
+<text x="1104" y="1327" class="col" >answered_at</text>
+<text x="1304" y="1327" class="datatype" >timestamp(6) with time zone</text>
+<text x="1104" y="1349" class="col" >smart10_card_id</text>
+<text x="1304" y="1349" class="datatype" >uuid</text>
+<text x="1515" y="1349" class="badge fk" >FK</text>
+<text x="1539" y="1349" class="badge null" >?</text>
+<text x="1104" y="1371" class="col" >answer_slot_key</text>
+<text x="1304" y="1371" class="datatype" >character varying(64)</text>
+<path d="M1104 1380 h446" stroke="#e2e8f0"/>
+<text x="1104" y="1399" class="ref" >participant_id</text>
+<a href="#session_participants"><title>participant_id → session_participants(id)</title>
+<text x="1311" y="1399" class="target" >→ session_participants(id)</text>
+</a>
+<text x="1104" y="1421" class="ref" >question_version_id</text>
+<a href="#question_versions"><title>question_version_id → question_versions(id)</title>
+<text x="1311" y="1421" class="target" >→ question_versions(id)</text>
+</a>
+<text x="1104" y="1443" class="ref small" >question_version_id, smart10_card_id</text>
+<a href="#smart10_cards"><title>question_version_id, smart10_card_id → smart10_cards(question_version_id, id)</title>
+<text x="1311" y="1443" class="target" >→ smart10_cards(question_version_id, id)</text>
+</a>
+<text x="1104" y="1465" class="ref" >UNIQUE (participant_id, question_version_id, answer_slot_key)</text>
+</g>
+<g id="just_one_attempts"><rect x="1090" y="1500" width="474" height="194" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="1104" y="1525" class="table" fill="#25604d">just_one_attempts</text>
+<path d="M1090 1537 h474" stroke="#dfe5ed"/>
+<text x="1104" y="1555" class="col" >id</text>
+<text x="1304" y="1555" class="datatype" >uuid</text>
+<text x="1494" y="1555" class="badge" >PK</text>
+<text x="1104" y="1577" class="col" >session_id</text>
+<text x="1304" y="1577" class="datatype" >uuid</text>
+<text x="1515" y="1577" class="badge fk" >FK</text>
+<text x="1104" y="1599" class="col" >team_name</text>
+<text x="1304" y="1599" class="datatype" >character varying(160)</text>
+<text x="1104" y="1621" class="col" >awarded</text>
+<text x="1304" y="1621" class="datatype" >boolean</text>
+<text x="1104" y="1643" class="col" >invalidated</text>
+<text x="1304" y="1643" class="datatype" >boolean</text>
+<path d="M1104 1652 h446" stroke="#e2e8f0"/>
+<text x="1104" y="1671" class="ref" >session_id</text>
+<a href="#game_sessions"><title>session_id → game_sessions(id)</title>
+<text x="1311" y="1671" class="target" >→ game_sessions(id)</text>
+</a>
+</g>
+<g id="app_user"><rect x="1090" y="1706" width="474" height="282" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="1104" y="1731" class="table" fill="#25604d">app_user</text>
+<path d="M1090 1743 h474" stroke="#dfe5ed"/>
+<text x="1104" y="1761" class="col" >id</text>
+<text x="1304" y="1761" class="datatype" >uuid</text>
+<text x="1494" y="1761" class="badge" >PK</text>
+<text x="1104" y="1783" class="col" >active</text>
+<text x="1304" y="1783" class="datatype" >boolean</text>
+<text x="1104" y="1805" class="col" >created_at</text>
+<text x="1304" y="1805" class="datatype" >timestamp(6) with time zone</text>
+<text x="1104" y="1827" class="col" >display_name</text>
+<text x="1304" y="1827" class="datatype" >character varying(160)</text>
+<text x="1104" y="1849" class="col" >external_subject</text>
+<text x="1304" y="1849" class="datatype" >character varying(160)</text>
+<text x="1104" y="1871" class="col" >role</text>
+<text x="1304" y="1871" class="datatype" >character varying(24)</text>
+<text x="1104" y="1893" class="col" >school_class</text>
+<text x="1304" y="1893" class="datatype" >character varying(40)</text>
+<text x="1539" y="1893" class="badge null" >?</text>
+<text x="1104" y="1915" class="col" >updated_at</text>
+<text x="1304" y="1915" class="datatype" >timestamp(6) with time zone</text>
+<text x="1104" y="1937" class="col" >username</text>
+<text x="1304" y="1937" class="datatype" >character varying(80)</text>
+<path d="M1104 1946 h446" stroke="#e2e8f0"/>
+<text x="1104" y="1965" class="ref" >UNIQUE (external_subject)</text>
+</g>
+<g id="flyway_schema_history"><rect x="1090" y="2000" width="474" height="270" rx="10" fill="#fff" stroke="#d5dde6"/>
+<text x="1104" y="2025" class="table" fill="#25604d">flyway_schema_history</text>
+<path d="M1090 2037 h474" stroke="#dfe5ed"/>
+<text x="1104" y="2055" class="col" >installed_rank</text>
+<text x="1304" y="2055" class="datatype" >integer</text>
+<text x="1494" y="2055" class="badge" >PK</text>
+<text x="1104" y="2077" class="col" >version</text>
+<text x="1304" y="2077" class="datatype" >character varying(50)</text>
+<text x="1539" y="2077" class="badge null" >?</text>
+<text x="1104" y="2099" class="col" >description</text>
+<text x="1304" y="2099" class="datatype" >character varying(200)</text>
+<text x="1104" y="2121" class="col" >type</text>
+<text x="1304" y="2121" class="datatype" >character varying(20)</text>
+<text x="1104" y="2143" class="col" >script</text>
+<text x="1304" y="2143" class="datatype" >character varying(1000)</text>
+<text x="1104" y="2165" class="col" >checksum</text>
+<text x="1304" y="2165" class="datatype" >integer</text>
+<text x="1539" y="2165" class="badge null" >?</text>
+<text x="1104" y="2187" class="col" >installed_by</text>
+<text x="1304" y="2187" class="datatype" >character varying(100)</text>
+<text x="1104" y="2209" class="col" >installed_on</text>
+<text x="1304" y="2209" class="datatype" >timestamp without time zone</text>
+<text x="1104" y="2231" class="col" >execution_time</text>
+<text x="1304" y="2231" class="datatype" >integer</text>
+<text x="1104" y="2253" class="col" >success</text>
+<text x="1304" y="2253" class="datatype" >boolean</text>
+</g>
+</svg>

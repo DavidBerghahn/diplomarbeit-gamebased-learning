@@ -1,6 +1,15 @@
 # Projektübergabe: Diplomarbeit Game-based Learning
 
-Stand: 15. Dezember 2026
+Stand: 16. Dezember 2026
+
+## LeoCloud-Pilot für PDF-Fragengenerierung (16. Dezember 2026)
+
+- Der anschließende Hotfix `17c5456` läuft auf LeoCloud ([CI-Lauf 49754539550](https://github.com/DavidBerghahn/diplomarbeit-gamebased-learning/actions/runs/49754539550)). Der PDF-Stream sendet alle zehn Sekunden ein Signal. Lokaler HTTP-Test und CI bestanden. Nach dem Rollout waren Editor, PostgreSQL und das konfigurierte Ollama-Modell erreichbar. Der vollständige Durchlauf mit Schullogin steht noch aus. Beim Beispiel-PDF passen die Abschnitte 1–3 und 4–6 jeweils in das Textbudget. Alle sechs Seiten zusammen überschreiten es.
+- Erster LeoCloud-Rollout. Backend-Commit `37b34d6`, CI-Lauf 49584125570, Image-Digest `sha256:f0abda3eeb1dbad1c23f95c298f4542785ba7e918578acccbf285fbaac73a3dc`. Im Deployment sind `OLLAMA_ENABLED=true`, `OLLAMA_URL=http://gamebased-learning-ollama:11434` und `OLLAMA_MODEL=smart10-qwen35:4b-cpu4` gesetzt. Backend und PostgreSQL melden UP. Editor HTTP 200, KI-Stream ohne Anmeldung HTTP 401. Interne Verbindung vom laufenden Backend zu Ollama geprüft. Der Modelltest lief über den PDF-Generator mit dem echten LeoCloud-Ollama. Ein manueller Browser-Durchlauf mit Schul-Login steht offen.
+- Ollama 0.40.22 läuft im Namespace `student-it220269` als separater interner Dienst. Die Konfiguration liegt in [k8s/ollama.yaml](k8s/ollama.yaml). Der Pod nutzt persistente Modelldateien auf einer 8-GiB-PVC und den LeoCloud-Knotenselektor `leocloud.htl-leonding.ac.at/cpu: fast`.
+- Auf dem älteren CPU-Knoten wurde der erste Durchlauf bei vier zugeteilten CPU-Kernen und 40 Ollama-Threads ohne fertige Karte abgebrochen. Auf dem schnelleren Knoten `hulk` lief der Test mit dem Alias `smart10-qwen35:4b-cpu4` erfolgreich. Der Alias nutzt dieselben Gewichte wie `qwen3.5:4b-q4_K_M`. Er lässt sich mit `FROM qwen3.5:4b-q4_K_M` und `PARAMETER num_thread 4` in einem Ollama-Modelfile wiederherstellen.
+- Messung mit dem zweitseitigen Beispiel-PDF, kaltem Modell und `num_ctx=16384`. Erste Karte nach 114,2 s, zwölfte nach 334,1 s, vollständiger Vorschlag mit zwölf Karten nach 335,3 s. Automatische Quellenprüfung ohne Warnungen. Ollama meldete 1244 Prompt- und 1313 Ausgabetokens. Pod-Speicher in den Kubernetes-Stichproben bis 4274 MiB. Eine einzelne Messung ist kein Lasttest.
+- Für einen späteren Kontextvergleich zuerst dasselbe Modell, dieselben vier Threads, dasselbe PDF und dieselben Startbedingungen verwenden. Anschließend längere Auszüge messen. Seitenauswahl, Textgrenze und Kontextprüfung müssen dafür gemeinsam angepasst werden.
 
 ## Fortschrittsanzeige für PDF/KI (15. Dezember)
 

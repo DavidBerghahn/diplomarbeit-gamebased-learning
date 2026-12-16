@@ -1,0 +1,892 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1452" height="1170" viewBox="0 0 1452 1170" role="img" aria-labelledby="name description">
+<title id="name">LeoCloud · Partien, Teams und Ergebnisse</title>
+<desc id="description">Partien, Teilnahmen, Antworten und Just-One-Versuche. PostgreSQL-Schema public, abgeglichen am 16. November 2026.</desc>
+<rect width="1452" height="1170" fill="#f8fafc"/>
+<rect x="19" y="126" width="1414" height="1000" rx="13" fill="white" stroke="#dbe4ee"/>
+<g font-family="Helvetica, Arial, sans-serif">
+  <text x="34" y="49" font-size="31" font-weight="700" fill="#132338">LeoCloud · Partien, Teams und Ergebnisse</text>
+  <text x="34" y="80" font-size="15" fill="#41556b">Partien, Teilnahmen, Antworten und Just-One-Versuche · 11 Tabellen · 16 Fremdschlüssel</text>
+  <text x="34" y="105" font-size="12" fill="#53677d">PostgreSQL · public · Schemaabgleich vom 16. November 2026</text>
+  <text x="34" y="1152" font-size="12" fill="#41556b">PK = Primärschlüssel · FK = Fremdschlüssel · ? = NULL zulässig</text>
+  <g transform="translate(437 1148)"><path d="M0 0H35" stroke="#506985" stroke-width="1.4"/><path d="M26 -5V5 M32 -5V5" stroke="#506985" stroke-width="1.5"/></g>
+  <text x="481" y="1152" font-size="12" fill="#41556b">genau eins</text>
+  <g transform="translate(565 1148)"><path d="M0 0H35" stroke="#506985" stroke-width="1.4"/><circle cx="24" cy="0" r="3.5" fill="#f8fafc" stroke="#506985" stroke-width="1.4"/><path d="M32 -5V5" stroke="#506985" stroke-width="1.5"/></g>
+  <text x="609" y="1152" font-size="12" fill="#41556b">null oder eins</text>
+  <g transform="translate(717 1148)"><path d="M0 0H35" stroke="#506985" stroke-width="1.4"/><circle cx="24" cy="0" r="3.5" fill="#f8fafc" stroke="#506985" stroke-width="1.4"/><path d="M27 0L35 -5 M27 0L35 5" stroke="#506985" stroke-width="1.5"/></g>
+  <text x="761" y="1152" font-size="12" fill="#41556b">null bis viele</text>
+</g>
+<g transform="translate(34 140)">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(7.2 965.2)">
+<title>db</title>
+<!-- games&#45;&gt;games -->
+<g id="fk&#45;fk_games_copy" class="edge">
+<title>games:nw&#45;&gt;games:ne</title>
+<g id="a_fk&#45;fk_games_copy"><a xlink:title="games(copied_from_game_id) → games(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M5.13,-913.19C0,-935.38 17.65,-947.2 143.19,-947.2 259.02,-947.2 283,-937.14 281.98,-918.15"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="4.66,-900.89 13,-903.72 12.43,-905.39 4.1,-902.56 4.66,-900.89"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="9.11,-901.47 7.7,-905.64"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="6.37" cy="-909.55" rx="3.52" ry="3.52"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="279.77,-910.33 281.18,-900.79 278.46,-905.71 277.48,-902.26 277.48,-902.26 277.48,-902.26 278.46,-905.71 273.56,-902.95 279.77,-910.33"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="281.3" cy="-915.74" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="143.19" y="-949.9" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">copied_from_game_id</text>
+</g>
+<!-- games&#45;&gt;game_versions -->
+<g id="fk&#45;fk_game_current_version" class="edge">
+<title>games:ne&#45;&gt;game_versions:nw</title>
+<g id="a_fk&#45;fk_game_current_version"><a xlink:title="games(id, current_version_id) → game_versions(game_id, id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M289.61,-902.54C319.04,-905.09 393.02,-911.49 422.4,-914.03"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="277.76,-905.93 278.52,-897.17 280.27,-897.32 279.51,-906.09 277.76,-905.93"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="277.26,-901.47 281.64,-901.85"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="285.76" cy="-902.21" rx="3.52" ry="3.52"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="434.19,-910.63 433.44,-919.4 431.68,-919.25 432.44,-910.48 434.19,-910.63"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="434.69,-915.09 430.31,-914.71"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="426.19" cy="-914.36" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="377.24" y="-900.16" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">id, current_version_id</text>
+</g>
+<!-- games&#45;&gt;game_versions -->
+<g id="fk&#45;fk_game_version_identity" class="edge">
+<title>games:e&#45;&gt;game_versions:sw</title>
+<g id="a_fk&#45;fk_game_version_identity"><a xlink:title="game_versions(game_id) → games(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M285.28,-764.28C309.97,-754.66 385.14,-725.4 418.48,-712.42"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="279.68,-771.18 276.48,-762.98 278.12,-762.34 281.32,-770.54 279.68,-771.18"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="277.26,-767.4 281.36,-765.8"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="283.78,-769.58 280.58,-761.38 282.22,-760.75 285.42,-768.95 283.78,-769.58"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="281.36,-765.8 285.46,-764.21"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="426.11,-709.45 435.75,-709.94 430.59,-707.7 433.93,-706.4 433.93,-706.4 433.93,-706.4 430.59,-707.7 432.88,-702.56 426.11,-709.45"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="420.88" cy="-711.48" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="338.72" y="-739.45" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">game_id</text>
+</g>
+<!-- games&#45;&gt;game_sessions -->
+<g id="fk&#45;fk_session_game" class="edge">
+<title>games&#45;&gt;game_sessions</title>
+<g id="a_fk&#45;fk_session_game"><a xlink:title="game_sessions(game_id) → games(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M284.19,-667.41C324.62,-638.75 368.51,-607.62 408.31,-579.41"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="280.52,-675.41 275.43,-668.24 276.86,-667.22 281.95,-674.4 280.52,-675.41"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="277.25,-672.33 280.84,-669.79"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="284.11,-672.87 279.02,-665.69 280.45,-664.67 285.54,-671.85 284.11,-672.87"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="280.84,-669.79 284.43,-667.24"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="414.97,-574.68 424.44,-572.82 418.89,-571.9 421.82,-569.83 421.82,-569.83 421.82,-569.83 418.89,-571.9 419.86,-566.36 414.97,-574.68"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="410.39" cy="-577.93" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="332.67" y="-623.5" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">game_id</text>
+</g>
+<!-- game_versions&#45;&gt;game_sessions -->
+<g id="fk&#45;fk_session_game_version" class="edge">
+<title>game_versions&#45;&gt;game_sessions</title>
+<g id="a_fk&#45;fk_session_game_version"><a xlink:title="game_sessions(game_id, game_version_id) → game_versions(game_id, id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M539.19,-697.71C539.19,-678.85 539.19,-659.01 539.19,-639.36"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="543.59,-705.42 534.79,-705.42 534.79,-703.66 543.59,-703.66 543.59,-705.42"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="539.19,-706.3 539.19,-701.9"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="543.59,-701.02 534.79,-701.02 534.79,-699.26 543.59,-699.26 543.59,-701.02"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="539.19,-701.9 539.19,-697.5"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="539.19,-630.99 543.15,-622.19 539.19,-626.18 539.19,-622.6 539.19,-622.6 539.19,-622.6 539.19,-626.18 535.23,-622.19 539.19,-630.99"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="539.19" cy="-636.61" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="485.15" y="-666.95" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">game_id, game_version_id</text>
+</g>
+<!-- app_user&#45;&gt;games -->
+<g id="fk&#45;fkbd99jkgwkgwsqfelg24gopvh5" class="edge">
+<title>app_user&#45;&gt;games</title>
+<g id="a_fk&#45;fkbd99jkgwkgwsqfelg24gopvh5"><a xlink:title="games(created_by_id) → app_user(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M143.19,-527.72C143.19,-549.25 143.19,-571.92 143.19,-594.38"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="138.79,-516.26 147.59,-516.26 147.59,-518.02 138.79,-518.02 138.79,-516.26"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="143.19,-515.38 143.19,-519.78"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="143.19" cy="-523.91" rx="3.52" ry="3.52"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="143.19,-602.7 139.23,-611.5 143.19,-607.51 143.19,-611.09 143.19,-611.09 143.19,-611.09 143.19,-607.51 147.15,-611.5 143.19,-602.7"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="143.19" cy="-597.09" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="114.92" y="-566.55" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">created_by_id</text>
+</g>
+<!-- app_user&#45;&gt;game_sessions -->
+<g id="fk&#45;fk_session_host" class="edge">
+<title>app_user&#45;&gt;game_sessions</title>
+<g id="a_fk&#45;fk_session_host"><a xlink:title="game_sessions(host_user_id) → app_user(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M266.95,-427.2C311.02,-436.82 360.82,-447.68 405.67,-457.47"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="254.73,-429.04 256.61,-420.44 258.33,-420.82 256.45,-429.42 254.73,-429.04"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="254.81,-424.55 259.11,-425.49"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="263.15" cy="-426.37" rx="3.52" ry="3.52"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="413.6,-459.2 421.35,-464.94 418.3,-460.22 421.8,-460.99 421.8,-460.99 421.8,-460.99 418.3,-460.22 423.04,-457.21 413.6,-459.2"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="408.11" cy="-458" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="313.01" y="-445.57" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">host_user_id</text>
+</g>
+<!-- app_user&#45;&gt;session_participants -->
+<g id="fk&#45;fk_participant_user" class="edge">
+<title>app_user&#45;&gt;session_participants</title>
+<g id="a_fk&#45;fk_participant_user"><a xlink:title="session_participants(user_id) → app_user(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M263.2,-362.6C369.36,-335.3 527.42,-309.35 659.24,-348.2 697.21,-359.39 734.81,-379.18 768.11,-400.64"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="256.65,-368.85 254.43,-360.34 256.13,-359.9 258.36,-368.41 256.65,-368.85"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="254.69,-364.82 258.95,-363.71"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="260.91,-367.74 258.69,-359.23 260.39,-358.78 262.61,-367.3 260.91,-367.74"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="258.95,-363.71 263.21,-362.6"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="774.92,-405.16 780.06,-413.32 778.93,-407.81 781.91,-409.8 781.91,-409.8 781.91,-409.8 778.93,-407.81 784.44,-406.72 774.92,-405.16"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="770.24" cy="-402.05" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="504.88" y="-331.27" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">user_id</text>
+</g>
+<!-- game_sessions&#45;&gt;teams -->
+<g id="fk&#45;fk_team_session" class="edge">
+<title>game_sessions&#45;&gt;teams</title>
+<g id="a_fk&#45;fk_team_session"><a xlink:title="teams(session_id) → game_sessions(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M662.52,-586.81C702.34,-619.17 745.99,-654.63 783.98,-685.5"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="653.62,-585.24 659.17,-578.41 660.53,-579.52 654.98,-586.35 653.62,-585.24"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="655.71,-581.27 659.12,-584.05"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="657.03,-588.02 662.58,-581.19 663.95,-582.3 658.4,-589.13 657.03,-588.02"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="659.12,-584.05 662.54,-586.82"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="790.02,-690.4 794.35,-699.03 793.75,-693.44 796.53,-695.7 796.53,-695.7 796.53,-695.7 793.75,-693.44 799.35,-692.88 790.02,-690.4"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="785.66" cy="-686.86" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="705.09" y="-641.38" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">session_id</text>
+</g>
+<!-- game_sessions&#45;&gt;session_participants -->
+<g id="fk&#45;fk_participant_session" class="edge">
+<title>game_sessions&#45;&gt;session_participants</title>
+<g id="a_fk&#45;fk_participant_session"><a xlink:title="session_participants(session_id) → game_sessions(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M664.46,-489.21C697.37,-489.9 732.79,-490.63 765.39,-491.31"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="656.5,-493.44 656.68,-484.65 658.44,-484.68 658.26,-493.48 656.5,-493.44"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="655.71,-489.03 660.11,-489.12"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="660.9,-493.54 661.08,-484.74 662.84,-484.78 662.66,-493.57 660.9,-493.54"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="660.11,-489.12 664.51,-489.21"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="773.45,-491.48 782.17,-495.62 778.26,-491.58 781.84,-491.66 781.84,-491.66 781.84,-491.66 778.26,-491.58 782.33,-487.7 773.45,-491.48"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="767.84" cy="-491.36" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="697.77" y="-493.05" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">session_id</text>
+</g>
+<!-- game_sessions&#45;&gt;just_one_attempts -->
+<g id="fk&#45;just_one_attempts_session_id_fkey" class="edge">
+<title>game_sessions&#45;&gt;just_one_attempts</title>
+<g id="a_fk&#45;just_one_attempts_session_id_fkey"><a xlink:title="just_one_attempts(session_id) → game_sessions(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M539.19,-343.02C539.19,-316.99 539.19,-290.66 539.19,-267.12"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="543.59,-350.88 534.79,-350.88 534.79,-349.12 543.59,-349.12 543.59,-350.88"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="539.19,-351.76 539.19,-347.36"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="543.59,-346.48 534.79,-346.48 534.79,-344.72 543.59,-344.72 543.59,-346.48"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="539.19,-347.36 539.19,-342.96"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="539.19,-258.93 543.15,-250.13 539.19,-254.12 539.19,-250.54 539.19,-250.54 539.19,-250.54 539.19,-254.12 535.23,-250.13 539.19,-258.93"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="539.19" cy="-264.54" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="517.92" y="-303.25" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">session_id</text>
+</g>
+<!-- teams&#45;&gt;session_participants -->
+<g id="fk&#45;fk_participant_team" class="edge">
+<title>teams&#45;&gt;session_participants</title>
+<g id="a_fk&#45;fk_participant_team"><a xlink:title="session_participants(session_id, team_id) → teams(session_id, id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M884.79,-670.64C884.79,-649.78 884.79,-627.56 884.79,-606.16"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="889.19,-682.2 880.39,-682.2 880.39,-680.44 889.19,-680.44 889.19,-682.2"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="884.79,-683.08 884.79,-678.68"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="884.79" cy="-674.55" rx="3.52" ry="3.52"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="884.79,-598.04 888.75,-589.24 884.79,-593.23 884.79,-589.65 884.79,-589.65 884.79,-589.65 884.79,-593.23 880.83,-589.24 884.79,-598.04"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="884.79" cy="-603.65" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="845.01" y="-638.76" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">session_id, team_id</text>
+</g>
+<!-- session_participants&#45;&gt;player_answers -->
+<g id="fk&#45;fk_answer_participant" class="edge">
+<title>session_participants&#45;&gt;player_answers</title>
+<g id="a_fk&#45;fk_answer_participant"><a xlink:title="player_answers(participant_id) → session_participants(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M995.19,-502.81C1024.78,-505.23 1057.28,-507.88 1088.59,-510.44"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="987.35,-506.59 988.07,-497.82 989.82,-497.96 989.1,-506.73 987.35,-506.59"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="986.83,-502.13 991.22,-502.49"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="991.73,-506.95 992.45,-498.17 994.21,-498.32 993.49,-507.09 991.73,-506.95"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="991.22,-502.49 995.6,-502.85"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="1096.66,-511.1 1105.11,-515.76 1101.46,-511.49 1105.03,-511.78 1105.03,-511.78 1105.03,-511.78 1101.46,-511.49 1105.76,-507.87 1096.66,-511.1"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="1091.07" cy="-510.64" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="1019.65" y="-509.69" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">participant_id</text>
+</g>
+<!-- question_versions&#45;&gt;smart10_cards -->
+<g id="fk&#45;fk_smart10_card_question" class="edge">
+<title>question_versions&#45;&gt;smart10_cards</title>
+<g id="a_fk&#45;fk_smart10_card_question"><a xlink:title="smart10_cards(question_version_id) → question_versions(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M1008.02,-184.2C1040.73,-184.2 1076.12,-184.2 1109.1,-184.2"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="1000.21,-188.6 1000.21,-179.8 1001.97,-179.8 1001.97,-188.6 1000.21,-188.6"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="999.33,-184.2 1003.73,-184.2"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="1004.61,-188.6 1004.61,-179.8 1006.37,-179.8 1006.37,-188.6 1004.61,-188.6"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="1003.73,-184.2 1008.13,-184.2"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="1117.41,-184.2 1126.21,-188.16 1122.22,-184.2 1125.81,-184.2 1125.81,-184.2 1125.81,-184.2 1122.22,-184.2 1126.21,-180.24 1117.41,-184.2"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="1111.8" cy="-184.2" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="1082.87" y="-176.1" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">question_version_id</text>
+</g>
+<!-- question_versions&#45;&gt;player_answers -->
+<g id="fk&#45;fk_answer_question_version" class="edge">
+<title>question_versions&#45;&gt;player_answers</title>
+<g id="a_fk&#45;fk_answer_question_version"><a xlink:title="player_answers(question_version_id) → question_versions(id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M979.47,-275.02C1021.34,-315.18 1071.1,-362.91 1115.71,-405.69"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="970.95,-272.94 977.04,-266.59 978.31,-267.81 972.22,-274.16 970.95,-272.94"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="973.36,-269.16 976.53,-272.2"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="974.12,-275.99 980.21,-269.64 981.48,-270.85 975.39,-277.2 974.12,-275.99"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="976.53,-272.2 979.71,-275.25"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="1121.49,-411.25 1125.1,-420.2 1124.96,-414.57 1127.55,-417.05 1127.55,-417.05 1127.55,-417.05 1124.96,-414.57 1130.59,-414.48 1121.49,-411.25"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="1117.44" cy="-407.36" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="1010.63" y="-346" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">question_version_id</text>
+</g>
+<!-- smart10_cards&#45;&gt;player_answers -->
+<g id="fk&#45;fk_answer_smart10_card" class="edge">
+<title>smart10_cards&#45;&gt;player_answers</title>
+<g id="a_fk&#45;fk_answer_smart10_card"><a xlink:title="player_answers(question_version_id, smart10_card_id) → smart10_cards(question_version_id, id)">
+<path fill="none" stroke="#506985" stroke-width="1.22" d="M1237.59,-310.2C1237.59,-339.6 1237.59,-370.87 1237.59,-400.12"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="1233.19,-298.7 1241.99,-298.7 1241.99,-300.46 1233.19,-300.46 1233.19,-298.7"/>
+<polyline fill="none" stroke="#506985" stroke-width="1.22" points="1237.59,-297.82 1237.59,-302.22"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="1237.59" cy="-306.35" rx="3.52" ry="3.52"/>
+<polygon fill="#506985" stroke="#506985" stroke-width="1.22" points="1237.59,-408.34 1233.63,-417.14 1237.59,-413.15 1237.59,-416.74 1237.59,-416.74 1237.59,-416.74 1237.59,-413.15 1241.55,-417.14 1237.59,-408.34"/>
+<ellipse fill="none" stroke="#506985" stroke-width="1.22" cx="1237.59" cy="-402.73" rx="3.52" ry="3.52"/>
+</a>
+</g>
+<text xml:space="preserve" text-anchor="middle" x="1161.54" y="-360.05" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#284561">question_version_id, smart10_card_id</text>
+</g>
+<!-- games -->
+<g id="table&#45;games" class="node">
+<title>games</title>
+<polygon fill="white" stroke="none" points="8.94,-611.6 8.94,-923.2 277.43,-923.2 277.43,-611.6 8.94,-611.6"/>
+<polygon fill="none" stroke="#aebdcd" points="8.94,-611.6 8.94,-923.2 277.43,-923.2 277.43,-611.6 8.94,-611.6"/>
+<polygon fill="#e7f0fc" stroke="none" points="9.94,-892.6 9.94,-922.2 276.43,-922.2 276.43,-892.6 9.94,-892.6"/>
+<text xml:space="preserve" text-anchor="start" x="16.94" y="-904.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#234d7a">games</text>
+<polygon fill="#ffffff" stroke="none" points="9.94,-872.6 9.94,-892.6 48.95,-892.6 48.95,-872.6 9.94,-872.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-879" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK / FK</text>
+<polygon fill="#ffffff" stroke="none" points="48.95,-872.6 48.95,-892.6 155.9,-892.6 155.9,-872.6 48.95,-872.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-878.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="155.9,-872.6 155.9,-892.6 276.43,-892.6 276.43,-872.6 155.9,-872.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-879" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(255)</text>
+<polygon fill="#f6f8fb" stroke="none" points="9.94,-852.6 9.94,-872.6 48.95,-872.6 48.95,-852.6 9.94,-852.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-859" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#f6f8fb" stroke="none" points="48.95,-852.6 48.95,-872.6 155.9,-872.6 155.9,-852.6 48.95,-852.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-858.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">created_at</text>
+<polygon fill="#f6f8fb" stroke="none" points="155.9,-852.6 155.9,-872.6 276.43,-872.6 276.43,-852.6 155.9,-852.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-859" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">date</text>
+<polygon fill="#ffffff" stroke="none" points="9.94,-832.6 9.94,-852.6 48.95,-852.6 48.95,-832.6 9.94,-832.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-839" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#ffffff" stroke="none" points="48.95,-832.6 48.95,-852.6 155.9,-852.6 155.9,-832.6 48.95,-832.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-838.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">description</text>
+<polygon fill="#ffffff" stroke="none" points="155.9,-832.6 155.9,-852.6 276.43,-852.6 276.43,-832.6 155.9,-832.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-839" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(2000)</text>
+<polygon fill="#f6f8fb" stroke="none" points="9.94,-812.6 9.94,-832.6 48.95,-832.6 48.95,-812.6 9.94,-812.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-819" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="48.95,-812.6 48.95,-832.6 155.9,-832.6 155.9,-812.6 48.95,-812.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-818.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">game_type</text>
+<polygon fill="#f6f8fb" stroke="none" points="155.9,-812.6 155.9,-832.6 276.43,-832.6 276.43,-812.6 155.9,-812.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-819" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(80)</text>
+<polygon fill="#ffffff" stroke="none" points="9.94,-792.6 9.94,-812.6 48.95,-812.6 48.95,-792.6 9.94,-792.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-799" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="48.95,-792.6 48.95,-812.6 155.9,-812.6 155.9,-792.6 48.95,-792.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-798.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">name</text>
+<polygon fill="#ffffff" stroke="none" points="155.9,-792.6 155.9,-812.6 276.43,-812.6 276.43,-792.6 155.9,-792.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-799" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(160)</text>
+<polygon fill="#f6f8fb" stroke="none" points="9.94,-772.6 9.94,-792.6 48.95,-792.6 48.95,-772.6 9.94,-772.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-779" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#f6f8fb" stroke="none" points="48.95,-772.6 48.95,-792.6 155.9,-792.6 155.9,-772.6 48.95,-772.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-778.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">played_rounds</text>
+<polygon fill="#f6f8fb" stroke="none" points="155.9,-772.6 155.9,-792.6 276.43,-792.6 276.43,-772.6 155.9,-772.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-779" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#ffffff" stroke="none" points="9.94,-752.6 9.94,-772.6 48.95,-772.6 48.95,-752.6 9.94,-752.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-759" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#ffffff" stroke="none" points="48.95,-752.6 48.95,-772.6 155.9,-772.6 155.9,-752.6 48.95,-752.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-758.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">subject</text>
+<polygon fill="#ffffff" stroke="none" points="155.9,-752.6 155.9,-772.6 276.43,-772.6 276.43,-752.6 155.9,-752.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-759" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(120)</text>
+<polygon fill="#f6f8fb" stroke="none" points="9.94,-732.6 9.94,-752.6 48.95,-752.6 48.95,-732.6 9.94,-732.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-739" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="48.95,-732.6 48.95,-752.6 155.9,-752.6 155.9,-732.6 48.95,-732.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-738.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">teacher_name</text>
+<polygon fill="#f6f8fb" stroke="none" points="155.9,-732.6 155.9,-752.6 276.43,-752.6 276.43,-732.6 155.9,-732.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-739" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(160)</text>
+<polygon fill="#ffffff" stroke="none" points="9.94,-712.6 9.94,-732.6 48.95,-732.6 48.95,-712.6 9.94,-712.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-719" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK ?</text>
+<polygon fill="#ffffff" stroke="none" points="48.95,-712.6 48.95,-732.6 155.9,-732.6 155.9,-712.6 48.95,-712.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-718.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">created_by_id</text>
+<polygon fill="#ffffff" stroke="none" points="155.9,-712.6 155.9,-732.6 276.43,-732.6 276.43,-712.6 155.9,-712.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-719" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="9.94,-692.6 9.94,-712.6 48.95,-712.6 48.95,-692.6 9.94,-692.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-699" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#f6f8fb" stroke="none" points="48.95,-692.6 48.95,-712.6 155.9,-712.6 155.9,-692.6 48.95,-692.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-698.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">family_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="155.9,-692.6 155.9,-712.6 276.43,-712.6 276.43,-692.6 155.9,-692.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-699" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="9.94,-672.6 9.94,-692.6 48.95,-692.6 48.95,-672.6 9.94,-672.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-679" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK ?</text>
+<polygon fill="#ffffff" stroke="none" points="48.95,-672.6 48.95,-692.6 155.9,-692.6 155.9,-672.6 48.95,-672.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-678.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">copied_from_game_id</text>
+<polygon fill="#ffffff" stroke="none" points="155.9,-672.6 155.9,-692.6 276.43,-692.6 276.43,-672.6 155.9,-672.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-679" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(255)</text>
+<polygon fill="#f6f8fb" stroke="none" points="9.94,-652.6 9.94,-672.6 48.95,-672.6 48.95,-652.6 9.94,-652.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-659" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK ?</text>
+<polygon fill="#f6f8fb" stroke="none" points="48.95,-652.6 48.95,-672.6 155.9,-672.6 155.9,-652.6 48.95,-652.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-658.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">current_version_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="155.9,-652.6 155.9,-672.6 276.43,-672.6 276.43,-652.6 155.9,-652.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-659" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="9.94,-632.6 9.94,-652.6 48.95,-652.6 48.95,-632.6 9.94,-632.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-639" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#ffffff" stroke="none" points="48.95,-632.6 48.95,-652.6 155.9,-652.6 155.9,-632.6 48.95,-632.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-638.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">deleted_at</text>
+<polygon fill="#ffffff" stroke="none" points="155.9,-632.6 155.9,-652.6 276.43,-652.6 276.43,-632.6 155.9,-632.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-639" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<polygon fill="#f6f8fb" stroke="none" points="9.94,-612.6 9.94,-632.6 48.95,-632.6 48.95,-612.6 9.94,-612.6"/>
+<text xml:space="preserve" text-anchor="start" x="13.94" y="-619" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="48.95,-612.6 48.95,-632.6 155.9,-632.6 155.9,-612.6 48.95,-612.6"/>
+<text xml:space="preserve" text-anchor="start" x="52.95" y="-618.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">visibility</text>
+<polygon fill="#f6f8fb" stroke="none" points="155.9,-612.6 155.9,-632.6 276.43,-632.6 276.43,-612.6 155.9,-612.6"/>
+<text xml:space="preserve" text-anchor="start" x="159.9" y="-619" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(16)</text>
+</g>
+<!-- game_versions -->
+<g id="table&#45;game_versions" class="node">
+<title>game_versions</title>
+<polygon fill="white" stroke="none" points="428.06,-706 428.06,-915.2 650.31,-915.2 650.31,-706 428.06,-706"/>
+<polygon fill="none" stroke="#aebdcd" points="428.06,-706 428.06,-915.2 650.31,-915.2 650.31,-706 428.06,-706"/>
+<polygon fill="#e7f0fc" stroke="none" points="429.06,-884.6 429.06,-914.2 649.31,-914.2 649.31,-884.6 429.06,-884.6"/>
+<text xml:space="preserve" text-anchor="start" x="436.06" y="-896.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#234d7a">game_versions</text>
+<polygon fill="#ffffff" stroke="none" points="429.06,-864.6 429.06,-884.6 449.07,-884.6 449.07,-864.6 429.06,-864.6"/>
+<text xml:space="preserve" text-anchor="start" x="433.06" y="-871" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="449.07,-864.6 449.07,-884.6 528.77,-884.6 528.77,-864.6 449.07,-864.6"/>
+<text xml:space="preserve" text-anchor="start" x="453.07" y="-870.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="528.77,-864.6 528.77,-884.6 649.31,-884.6 649.31,-864.6 528.77,-864.6"/>
+<text xml:space="preserve" text-anchor="start" x="532.77" y="-871" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="429.06,-844.6 429.06,-864.6 449.07,-864.6 449.07,-844.6 429.06,-844.6"/>
+<text xml:space="preserve" text-anchor="start" x="433.06" y="-851" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#f6f8fb" stroke="none" points="449.07,-844.6 449.07,-864.6 528.77,-864.6 528.77,-844.6 449.07,-844.6"/>
+<text xml:space="preserve" text-anchor="start" x="453.07" y="-850.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">game_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="528.77,-844.6 528.77,-864.6 649.31,-864.6 649.31,-844.6 528.77,-844.6"/>
+<text xml:space="preserve" text-anchor="start" x="532.77" y="-851" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(255)</text>
+<polygon fill="#ffffff" stroke="none" points="429.06,-824.6 429.06,-844.6 449.07,-844.6 449.07,-824.6 429.06,-824.6"/>
+<text xml:space="preserve" text-anchor="start" x="433.06" y="-831" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="449.07,-824.6 449.07,-844.6 528.77,-844.6 528.77,-824.6 449.07,-824.6"/>
+<text xml:space="preserve" text-anchor="start" x="453.07" y="-830.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">version_number</text>
+<polygon fill="#ffffff" stroke="none" points="528.77,-824.6 528.77,-844.6 649.31,-844.6 649.31,-824.6 528.77,-824.6"/>
+<text xml:space="preserve" text-anchor="start" x="532.77" y="-831" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#f6f8fb" stroke="none" points="429.06,-804.6 429.06,-824.6 449.07,-824.6 449.07,-804.6 429.06,-804.6"/>
+<text xml:space="preserve" text-anchor="start" x="433.06" y="-811" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="449.07,-804.6 449.07,-824.6 528.77,-824.6 528.77,-804.6 449.07,-804.6"/>
+<text xml:space="preserve" text-anchor="start" x="453.07" y="-810.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">title</text>
+<polygon fill="#f6f8fb" stroke="none" points="528.77,-804.6 528.77,-824.6 649.31,-824.6 649.31,-804.6 528.77,-804.6"/>
+<text xml:space="preserve" text-anchor="start" x="532.77" y="-811" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(160)</text>
+<polygon fill="#ffffff" stroke="none" points="429.06,-784.6 429.06,-804.6 449.07,-804.6 449.07,-784.6 429.06,-784.6"/>
+<text xml:space="preserve" text-anchor="start" x="433.06" y="-791" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#ffffff" stroke="none" points="449.07,-784.6 449.07,-804.6 528.77,-804.6 528.77,-784.6 449.07,-784.6"/>
+<text xml:space="preserve" text-anchor="start" x="453.07" y="-790.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">description</text>
+<polygon fill="#ffffff" stroke="none" points="528.77,-784.6 528.77,-804.6 649.31,-804.6 649.31,-784.6 528.77,-784.6"/>
+<text xml:space="preserve" text-anchor="start" x="532.77" y="-791" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(2000)</text>
+<polygon fill="#f6f8fb" stroke="none" points="429.06,-764.6 429.06,-784.6 449.07,-784.6 449.07,-764.6 429.06,-764.6"/>
+<text xml:space="preserve" text-anchor="start" x="433.06" y="-771" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="449.07,-764.6 449.07,-784.6 528.77,-784.6 528.77,-764.6 449.07,-764.6"/>
+<text xml:space="preserve" text-anchor="start" x="453.07" y="-770.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">game_type</text>
+<polygon fill="#f6f8fb" stroke="none" points="528.77,-764.6 528.77,-784.6 649.31,-784.6 649.31,-764.6 528.77,-764.6"/>
+<text xml:space="preserve" text-anchor="start" x="532.77" y="-771" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(80)</text>
+<polygon fill="#ffffff" stroke="none" points="429.06,-744.6 429.06,-764.6 449.07,-764.6 449.07,-744.6 429.06,-744.6"/>
+<text xml:space="preserve" text-anchor="start" x="433.06" y="-751" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="449.07,-744.6 449.07,-764.6 528.77,-764.6 528.77,-744.6 449.07,-744.6"/>
+<text xml:space="preserve" text-anchor="start" x="453.07" y="-750.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">created_at</text>
+<polygon fill="#ffffff" stroke="none" points="528.77,-744.6 528.77,-764.6 649.31,-764.6 649.31,-744.6 528.77,-744.6"/>
+<text xml:space="preserve" text-anchor="start" x="532.77" y="-751" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<text xml:space="preserve" text-anchor="start" x="433.06" y="-731.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (game_id, id)</text>
+<text xml:space="preserve" text-anchor="start" x="433.06" y="-712.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (game_id, version_number)</text>
+</g>
+<!-- app_user -->
+<g id="table&#45;app_user" class="node">
+<title>app_user</title>
+<polygon fill="white" stroke="none" points="31.5,-285 31.5,-515.4 254.87,-515.4 254.87,-285 31.5,-285"/>
+<polygon fill="none" stroke="#aebdcd" points="31.5,-285 31.5,-515.4 254.87,-515.4 254.87,-285 31.5,-285"/>
+<polygon fill="#e7f3ec" stroke="none" points="32.5,-484.8 32.5,-514.4 253.87,-514.4 253.87,-484.8 32.5,-484.8"/>
+<text xml:space="preserve" text-anchor="start" x="39.5" y="-496.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#235b45">app_user</text>
+<polygon fill="#ffffff" stroke="none" points="32.5,-464.8 32.5,-484.8 52.51,-484.8 52.51,-464.8 32.5,-464.8"/>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-471.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="52.51,-464.8 52.51,-484.8 133.33,-484.8 133.33,-464.8 52.51,-464.8"/>
+<text xml:space="preserve" text-anchor="start" x="56.51" y="-470.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="133.33,-464.8 133.33,-484.8 253.87,-484.8 253.87,-464.8 133.33,-464.8"/>
+<text xml:space="preserve" text-anchor="start" x="137.33" y="-471.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="32.5,-444.8 32.5,-464.8 52.51,-464.8 52.51,-444.8 32.5,-444.8"/>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-451.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="52.51,-444.8 52.51,-464.8 133.33,-464.8 133.33,-444.8 52.51,-444.8"/>
+<text xml:space="preserve" text-anchor="start" x="56.51" y="-450.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">active</text>
+<polygon fill="#f6f8fb" stroke="none" points="133.33,-444.8 133.33,-464.8 253.87,-464.8 253.87,-444.8 133.33,-444.8"/>
+<text xml:space="preserve" text-anchor="start" x="137.33" y="-451.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">boolean</text>
+<polygon fill="#ffffff" stroke="none" points="32.5,-424.8 32.5,-444.8 52.51,-444.8 52.51,-424.8 32.5,-424.8"/>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-431.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="52.51,-424.8 52.51,-444.8 133.33,-444.8 133.33,-424.8 52.51,-424.8"/>
+<text xml:space="preserve" text-anchor="start" x="56.51" y="-430.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">created_at</text>
+<polygon fill="#ffffff" stroke="none" points="133.33,-424.8 133.33,-444.8 253.87,-444.8 253.87,-424.8 133.33,-424.8"/>
+<text xml:space="preserve" text-anchor="start" x="137.33" y="-431.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<polygon fill="#f6f8fb" stroke="none" points="32.5,-404.8 32.5,-424.8 52.51,-424.8 52.51,-404.8 32.5,-404.8"/>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-411.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="52.51,-404.8 52.51,-424.8 133.33,-424.8 133.33,-404.8 52.51,-404.8"/>
+<text xml:space="preserve" text-anchor="start" x="56.51" y="-410.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">display_name</text>
+<polygon fill="#f6f8fb" stroke="none" points="133.33,-404.8 133.33,-424.8 253.87,-424.8 253.87,-404.8 133.33,-404.8"/>
+<text xml:space="preserve" text-anchor="start" x="137.33" y="-411.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(160)</text>
+<polygon fill="#ffffff" stroke="none" points="32.5,-384.8 32.5,-404.8 52.51,-404.8 52.51,-384.8 32.5,-384.8"/>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-391.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="52.51,-384.8 52.51,-404.8 133.33,-404.8 133.33,-384.8 52.51,-384.8"/>
+<text xml:space="preserve" text-anchor="start" x="56.51" y="-390.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">external_subject</text>
+<polygon fill="#ffffff" stroke="none" points="133.33,-384.8 133.33,-404.8 253.87,-404.8 253.87,-384.8 133.33,-384.8"/>
+<text xml:space="preserve" text-anchor="start" x="137.33" y="-391.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(160)</text>
+<polygon fill="#f6f8fb" stroke="none" points="32.5,-364.8 32.5,-384.8 52.51,-384.8 52.51,-364.8 32.5,-364.8"/>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-371.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="52.51,-364.8 52.51,-384.8 133.33,-384.8 133.33,-364.8 52.51,-364.8"/>
+<text xml:space="preserve" text-anchor="start" x="56.51" y="-370.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">role</text>
+<polygon fill="#f6f8fb" stroke="none" points="133.33,-364.8 133.33,-384.8 253.87,-384.8 253.87,-364.8 133.33,-364.8"/>
+<text xml:space="preserve" text-anchor="start" x="137.33" y="-371.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(24)</text>
+<polygon fill="#ffffff" stroke="none" points="32.5,-344.8 32.5,-364.8 52.51,-364.8 52.51,-344.8 32.5,-344.8"/>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-351.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#ffffff" stroke="none" points="52.51,-344.8 52.51,-364.8 133.33,-364.8 133.33,-344.8 52.51,-344.8"/>
+<text xml:space="preserve" text-anchor="start" x="56.51" y="-350.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">school_class</text>
+<polygon fill="#ffffff" stroke="none" points="133.33,-344.8 133.33,-364.8 253.87,-364.8 253.87,-344.8 133.33,-344.8"/>
+<text xml:space="preserve" text-anchor="start" x="137.33" y="-351.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(40)</text>
+<polygon fill="#f6f8fb" stroke="none" points="32.5,-324.8 32.5,-344.8 52.51,-344.8 52.51,-324.8 32.5,-324.8"/>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-331.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="52.51,-324.8 52.51,-344.8 133.33,-344.8 133.33,-324.8 52.51,-324.8"/>
+<text xml:space="preserve" text-anchor="start" x="56.51" y="-330.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">updated_at</text>
+<polygon fill="#f6f8fb" stroke="none" points="133.33,-324.8 133.33,-344.8 253.87,-344.8 253.87,-324.8 133.33,-324.8"/>
+<text xml:space="preserve" text-anchor="start" x="137.33" y="-331.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<polygon fill="#ffffff" stroke="none" points="32.5,-304.8 32.5,-324.8 52.51,-324.8 52.51,-304.8 32.5,-304.8"/>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-311.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="52.51,-304.8 52.51,-324.8 133.33,-324.8 133.33,-304.8 52.51,-304.8"/>
+<text xml:space="preserve" text-anchor="start" x="56.51" y="-310.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">username</text>
+<polygon fill="#ffffff" stroke="none" points="133.33,-304.8 133.33,-324.8 253.87,-324.8 253.87,-304.8 133.33,-304.8"/>
+<text xml:space="preserve" text-anchor="start" x="137.33" y="-311.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(80)</text>
+<text xml:space="preserve" text-anchor="start" x="36.5" y="-291.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (external_subject)</text>
+</g>
+<!-- game_sessions -->
+<g id="table&#45;game_sessions" class="node">
+<title>game_sessions</title>
+<polygon fill="white" stroke="none" points="422.34,-351.4 422.34,-621.8 656.04,-621.8 656.04,-351.4 422.34,-351.4"/>
+<polygon fill="none" stroke="#aebdcd" points="422.34,-351.4 422.34,-621.8 656.04,-621.8 656.04,-351.4 422.34,-351.4"/>
+<polygon fill="#e7f3ec" stroke="none" points="423.34,-591.2 423.34,-620.8 655.04,-620.8 655.04,-591.2 423.34,-591.2"/>
+<text xml:space="preserve" text-anchor="start" x="430.34" y="-603.1" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#235b45">game_sessions</text>
+<polygon fill="#ffffff" stroke="none" points="423.34,-571.2 423.34,-591.2 450.34,-591.2 450.34,-571.2 423.34,-571.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-577.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="450.34,-571.2 450.34,-591.2 534.5,-591.2 534.5,-571.2 450.34,-571.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-577.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="534.5,-571.2 534.5,-591.2 655.04,-591.2 655.04,-571.2 534.5,-571.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-577.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="423.34,-551.2 423.34,-571.2 450.34,-571.2 450.34,-551.2 423.34,-551.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-557.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="450.34,-551.2 450.34,-571.2 534.5,-571.2 534.5,-551.2 450.34,-551.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-557.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">completion_key</text>
+<polygon fill="#f6f8fb" stroke="none" points="534.5,-551.2 534.5,-571.2 655.04,-571.2 655.04,-551.2 534.5,-551.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-557.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="423.34,-531.2 423.34,-551.2 450.34,-551.2 450.34,-531.2 423.34,-531.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-537.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="450.34,-531.2 450.34,-551.2 534.5,-551.2 534.5,-531.2 450.34,-531.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-537.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">payload_hash</text>
+<polygon fill="#ffffff" stroke="none" points="534.5,-531.2 534.5,-551.2 655.04,-551.2 655.04,-531.2 534.5,-531.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-537.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(64)</text>
+<polygon fill="#f6f8fb" stroke="none" points="423.34,-511.2 423.34,-531.2 450.34,-531.2 450.34,-511.2 423.34,-511.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-517.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#f6f8fb" stroke="none" points="450.34,-511.2 450.34,-531.2 534.5,-531.2 534.5,-511.2 450.34,-511.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-517.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">game_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="534.5,-511.2 534.5,-531.2 655.04,-531.2 655.04,-511.2 534.5,-511.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-517.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(255)</text>
+<polygon fill="#ffffff" stroke="none" points="423.34,-491.2 423.34,-511.2 450.34,-511.2 450.34,-491.2 423.34,-491.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-497.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#ffffff" stroke="none" points="450.34,-491.2 450.34,-511.2 534.5,-511.2 534.5,-491.2 450.34,-491.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-497.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">game_version_id</text>
+<polygon fill="#ffffff" stroke="none" points="534.5,-491.2 534.5,-511.2 655.04,-511.2 655.04,-491.2 534.5,-491.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-497.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="423.34,-471.2 423.34,-491.2 450.34,-491.2 450.34,-471.2 423.34,-471.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-477.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK ?</text>
+<polygon fill="#f6f8fb" stroke="none" points="450.34,-471.2 450.34,-491.2 534.5,-491.2 534.5,-471.2 450.34,-471.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-477.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">host_user_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="534.5,-471.2 534.5,-491.2 655.04,-491.2 655.04,-471.2 534.5,-471.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-477.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="423.34,-451.2 423.34,-471.2 450.34,-471.2 450.34,-451.2 423.34,-451.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-457.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="450.34,-451.2 450.34,-471.2 534.5,-471.2 534.5,-451.2 450.34,-451.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-457.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">mode</text>
+<polygon fill="#ffffff" stroke="none" points="534.5,-451.2 534.5,-471.2 655.04,-471.2 655.04,-451.2 534.5,-451.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-457.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(40)</text>
+<polygon fill="#f6f8fb" stroke="none" points="423.34,-431.2 423.34,-451.2 450.34,-451.2 450.34,-431.2 423.34,-431.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-437.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="450.34,-431.2 450.34,-451.2 534.5,-451.2 534.5,-431.2 450.34,-431.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-437.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">started_at</text>
+<polygon fill="#f6f8fb" stroke="none" points="534.5,-431.2 534.5,-451.2 655.04,-451.2 655.04,-431.2 534.5,-431.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-437.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<polygon fill="#ffffff" stroke="none" points="423.34,-411.2 423.34,-431.2 450.34,-431.2 450.34,-411.2 423.34,-411.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-417.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="450.34,-411.2 450.34,-431.2 534.5,-431.2 534.5,-411.2 450.34,-411.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-417.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">finished_at</text>
+<polygon fill="#ffffff" stroke="none" points="534.5,-411.2 534.5,-431.2 655.04,-431.2 655.04,-411.2 534.5,-411.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-417.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<polygon fill="#f6f8fb" stroke="none" points="423.34,-391.2 423.34,-411.2 450.34,-411.2 450.34,-391.2 423.34,-391.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-397.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="450.34,-391.2 450.34,-411.2 534.5,-411.2 534.5,-391.2 450.34,-391.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-397.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">created_at</text>
+<polygon fill="#f6f8fb" stroke="none" points="534.5,-391.2 534.5,-411.2 655.04,-411.2 655.04,-391.2 534.5,-391.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-397.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<polygon fill="#ffffff" stroke="none" points="423.34,-371.2 423.34,-391.2 450.34,-391.2 450.34,-371.2 423.34,-371.2"/>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-377.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="450.34,-371.2 450.34,-391.2 534.5,-391.2 534.5,-371.2 450.34,-371.2"/>
+<text xml:space="preserve" text-anchor="start" x="454.34" y="-377.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">host_participates</text>
+<polygon fill="#ffffff" stroke="none" points="534.5,-371.2 534.5,-391.2 655.04,-391.2 655.04,-371.2 534.5,-371.2"/>
+<text xml:space="preserve" text-anchor="start" x="538.5" y="-377.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">boolean</text>
+<text xml:space="preserve" text-anchor="start" x="427.34" y="-358.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (completion_key)</text>
+</g>
+<!-- teams -->
+<g id="table&#45;teams" class="node">
+<title>teams</title>
+<polygon fill="white" stroke="none" points="797.14,-682.8 797.14,-852 972.43,-852 972.43,-682.8 797.14,-682.8"/>
+<polygon fill="none" stroke="#aebdcd" points="797.14,-682.8 797.14,-852 972.43,-852 972.43,-682.8 797.14,-682.8"/>
+<polygon fill="#e7f3ec" stroke="none" points="798.14,-821.4 798.14,-851 971.43,-851 971.43,-821.4 798.14,-821.4"/>
+<text xml:space="preserve" text-anchor="start" x="805.14" y="-833.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#235b45">teams</text>
+<polygon fill="#ffffff" stroke="none" points="798.14,-801.4 798.14,-821.4 818.14,-821.4 818.14,-801.4 798.14,-801.4"/>
+<text xml:space="preserve" text-anchor="start" x="802.14" y="-807.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="818.14,-801.4 818.14,-821.4 873.39,-821.4 873.39,-801.4 818.14,-801.4"/>
+<text xml:space="preserve" text-anchor="start" x="822.14" y="-807.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="873.39,-801.4 873.39,-821.4 971.43,-821.4 971.43,-801.4 873.39,-801.4"/>
+<text xml:space="preserve" text-anchor="start" x="877.39" y="-807.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="798.14,-781.4 798.14,-801.4 818.14,-801.4 818.14,-781.4 798.14,-781.4"/>
+<text xml:space="preserve" text-anchor="start" x="802.14" y="-787.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#f6f8fb" stroke="none" points="818.14,-781.4 818.14,-801.4 873.39,-801.4 873.39,-781.4 818.14,-781.4"/>
+<text xml:space="preserve" text-anchor="start" x="822.14" y="-787.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">session_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="873.39,-781.4 873.39,-801.4 971.43,-801.4 971.43,-781.4 873.39,-781.4"/>
+<text xml:space="preserve" text-anchor="start" x="877.39" y="-787.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="798.14,-761.4 798.14,-781.4 818.14,-781.4 818.14,-761.4 798.14,-761.4"/>
+<text xml:space="preserve" text-anchor="start" x="802.14" y="-767.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="818.14,-761.4 818.14,-781.4 873.39,-781.4 873.39,-761.4 818.14,-761.4"/>
+<text xml:space="preserve" text-anchor="start" x="822.14" y="-767.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">name</text>
+<polygon fill="#ffffff" stroke="none" points="873.39,-761.4 873.39,-781.4 971.43,-781.4 971.43,-761.4 873.39,-761.4"/>
+<text xml:space="preserve" text-anchor="start" x="877.39" y="-767.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(160)</text>
+<polygon fill="#f6f8fb" stroke="none" points="798.14,-741.4 798.14,-761.4 818.14,-761.4 818.14,-741.4 798.14,-741.4"/>
+<text xml:space="preserve" text-anchor="start" x="802.14" y="-747.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="818.14,-741.4 818.14,-761.4 873.39,-761.4 873.39,-741.4 818.14,-741.4"/>
+<text xml:space="preserve" text-anchor="start" x="822.14" y="-747.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">score</text>
+<polygon fill="#f6f8fb" stroke="none" points="873.39,-741.4 873.39,-761.4 971.43,-761.4 971.43,-741.4 873.39,-741.4"/>
+<text xml:space="preserve" text-anchor="start" x="877.39" y="-747.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#ffffff" stroke="none" points="798.14,-721.4 798.14,-741.4 818.14,-741.4 818.14,-721.4 798.14,-721.4"/>
+<text xml:space="preserve" text-anchor="start" x="802.14" y="-727.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#ffffff" stroke="none" points="818.14,-721.4 818.14,-741.4 873.39,-741.4 873.39,-721.4 818.14,-721.4"/>
+<text xml:space="preserve" text-anchor="start" x="822.14" y="-727.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">placement</text>
+<polygon fill="#ffffff" stroke="none" points="873.39,-721.4 873.39,-741.4 971.43,-741.4 971.43,-721.4 873.39,-721.4"/>
+<text xml:space="preserve" text-anchor="start" x="877.39" y="-727.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<text xml:space="preserve" text-anchor="start" x="802.14" y="-708.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (session_id, name)</text>
+<text xml:space="preserve" text-anchor="start" x="802.14" y="-689.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (session_id, id)</text>
+</g>
+<!-- session_participants -->
+<g id="table&#45;session_participants" class="node">
+<title>session_participants</title>
+<polygon fill="white" stroke="none" points="782.39,-398.6 782.39,-589 987.18,-589 987.18,-398.6 782.39,-398.6"/>
+<polygon fill="none" stroke="#aebdcd" points="782.39,-398.6 782.39,-589 987.18,-589 987.18,-398.6 782.39,-398.6"/>
+<polygon fill="#e7f3ec" stroke="none" points="783.39,-558.4 783.39,-588 986.18,-588 986.18,-558.4 783.39,-558.4"/>
+<text xml:space="preserve" text-anchor="start" x="790.39" y="-570.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#235b45">session_participants</text>
+<polygon fill="#ffffff" stroke="none" points="783.39,-538.4 783.39,-558.4 810.4,-558.4 810.4,-538.4 783.39,-538.4"/>
+<text xml:space="preserve" text-anchor="start" x="787.39" y="-544.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="810.4,-538.4 810.4,-558.4 865.65,-558.4 865.65,-538.4 810.4,-538.4"/>
+<text xml:space="preserve" text-anchor="start" x="814.4" y="-544.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="865.65,-538.4 865.65,-558.4 986.18,-558.4 986.18,-538.4 865.65,-538.4"/>
+<text xml:space="preserve" text-anchor="start" x="869.65" y="-544.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="783.39,-518.4 783.39,-538.4 810.4,-538.4 810.4,-518.4 783.39,-518.4"/>
+<text xml:space="preserve" text-anchor="start" x="787.39" y="-524.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#f6f8fb" stroke="none" points="810.4,-518.4 810.4,-538.4 865.65,-538.4 865.65,-518.4 810.4,-518.4"/>
+<text xml:space="preserve" text-anchor="start" x="814.4" y="-524.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">session_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="865.65,-518.4 865.65,-538.4 986.18,-538.4 986.18,-518.4 865.65,-518.4"/>
+<text xml:space="preserve" text-anchor="start" x="869.65" y="-524.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="783.39,-498.4 783.39,-518.4 810.4,-518.4 810.4,-498.4 783.39,-498.4"/>
+<text xml:space="preserve" text-anchor="start" x="787.39" y="-504.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#ffffff" stroke="none" points="810.4,-498.4 810.4,-518.4 865.65,-518.4 865.65,-498.4 810.4,-498.4"/>
+<text xml:space="preserve" text-anchor="start" x="814.4" y="-504.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">user_id</text>
+<polygon fill="#ffffff" stroke="none" points="865.65,-498.4 865.65,-518.4 986.18,-518.4 986.18,-498.4 865.65,-498.4"/>
+<text xml:space="preserve" text-anchor="start" x="869.65" y="-504.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="783.39,-478.4 783.39,-498.4 810.4,-498.4 810.4,-478.4 783.39,-478.4"/>
+<text xml:space="preserve" text-anchor="start" x="787.39" y="-484.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK ?</text>
+<polygon fill="#f6f8fb" stroke="none" points="810.4,-478.4 810.4,-498.4 865.65,-498.4 865.65,-478.4 810.4,-478.4"/>
+<text xml:space="preserve" text-anchor="start" x="814.4" y="-484.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">team_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="865.65,-478.4 865.65,-498.4 986.18,-498.4 986.18,-478.4 865.65,-478.4"/>
+<text xml:space="preserve" text-anchor="start" x="869.65" y="-484.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="783.39,-458.4 783.39,-478.4 810.4,-478.4 810.4,-458.4 783.39,-458.4"/>
+<text xml:space="preserve" text-anchor="start" x="787.39" y="-464.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="810.4,-458.4 810.4,-478.4 865.65,-478.4 865.65,-458.4 810.4,-458.4"/>
+<text xml:space="preserve" text-anchor="start" x="814.4" y="-464.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">score</text>
+<polygon fill="#ffffff" stroke="none" points="865.65,-458.4 865.65,-478.4 986.18,-478.4 986.18,-458.4 865.65,-458.4"/>
+<text xml:space="preserve" text-anchor="start" x="869.65" y="-464.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#f6f8fb" stroke="none" points="783.39,-438.4 783.39,-458.4 810.4,-458.4 810.4,-438.4 783.39,-438.4"/>
+<text xml:space="preserve" text-anchor="start" x="787.39" y="-444.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#f6f8fb" stroke="none" points="810.4,-438.4 810.4,-458.4 865.65,-458.4 865.65,-438.4 810.4,-438.4"/>
+<text xml:space="preserve" text-anchor="start" x="814.4" y="-444.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">placement</text>
+<polygon fill="#f6f8fb" stroke="none" points="865.65,-438.4 865.65,-458.4 986.18,-458.4 986.18,-438.4 865.65,-438.4"/>
+<text xml:space="preserve" text-anchor="start" x="869.65" y="-444.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#ffffff" stroke="none" points="783.39,-418.4 783.39,-438.4 810.4,-438.4 810.4,-418.4 783.39,-418.4"/>
+<text xml:space="preserve" text-anchor="start" x="787.39" y="-424.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="810.4,-418.4 810.4,-438.4 865.65,-438.4 865.65,-418.4 810.4,-418.4"/>
+<text xml:space="preserve" text-anchor="start" x="814.4" y="-424.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">joined_at</text>
+<polygon fill="#ffffff" stroke="none" points="865.65,-418.4 865.65,-438.4 986.18,-438.4 986.18,-418.4 865.65,-418.4"/>
+<text xml:space="preserve" text-anchor="start" x="869.65" y="-424.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<text xml:space="preserve" text-anchor="start" x="787.39" y="-405.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (session_id, user_id)</text>
+</g>
+<!-- just_one_attempts -->
+<g id="table&#45;just_one_attempts" class="node">
+<title>just_one_attempts</title>
+<polygon fill="white" stroke="none" points="448.76,-118.4 448.76,-250 629.61,-250 629.61,-118.4 448.76,-118.4"/>
+<polygon fill="none" stroke="#aebdcd" points="448.76,-118.4 448.76,-250 629.61,-250 629.61,-118.4 448.76,-118.4"/>
+<polygon fill="#e7f3ec" stroke="none" points="449.76,-219.4 449.76,-249 628.61,-249 628.61,-219.4 449.76,-219.4"/>
+<text xml:space="preserve" text-anchor="start" x="456.76" y="-231.3" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#235b45">just_one_attempts</text>
+<polygon fill="#ffffff" stroke="none" points="449.76,-199.4 449.76,-219.4 469.77,-219.4 469.77,-199.4 449.76,-199.4"/>
+<text xml:space="preserve" text-anchor="start" x="453.76" y="-205.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="469.77,-199.4 469.77,-219.4 530.57,-219.4 530.57,-199.4 469.77,-199.4"/>
+<text xml:space="preserve" text-anchor="start" x="473.77" y="-205.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="530.57,-199.4 530.57,-219.4 628.61,-219.4 628.61,-199.4 530.57,-199.4"/>
+<text xml:space="preserve" text-anchor="start" x="534.57" y="-205.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="449.76,-179.4 449.76,-199.4 469.77,-199.4 469.77,-179.4 449.76,-179.4"/>
+<text xml:space="preserve" text-anchor="start" x="453.76" y="-185.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#f6f8fb" stroke="none" points="469.77,-179.4 469.77,-199.4 530.57,-199.4 530.57,-179.4 469.77,-179.4"/>
+<text xml:space="preserve" text-anchor="start" x="473.77" y="-185.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">session_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="530.57,-179.4 530.57,-199.4 628.61,-199.4 628.61,-179.4 530.57,-179.4"/>
+<text xml:space="preserve" text-anchor="start" x="534.57" y="-185.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="449.76,-159.4 449.76,-179.4 469.77,-179.4 469.77,-159.4 449.76,-159.4"/>
+<text xml:space="preserve" text-anchor="start" x="453.76" y="-165.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="469.77,-159.4 469.77,-179.4 530.57,-179.4 530.57,-159.4 469.77,-159.4"/>
+<text xml:space="preserve" text-anchor="start" x="473.77" y="-165.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">team_name</text>
+<polygon fill="#ffffff" stroke="none" points="530.57,-159.4 530.57,-179.4 628.61,-179.4 628.61,-159.4 530.57,-159.4"/>
+<text xml:space="preserve" text-anchor="start" x="534.57" y="-165.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(160)</text>
+<polygon fill="#f6f8fb" stroke="none" points="449.76,-139.4 449.76,-159.4 469.77,-159.4 469.77,-139.4 449.76,-139.4"/>
+<text xml:space="preserve" text-anchor="start" x="453.76" y="-145.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="469.77,-139.4 469.77,-159.4 530.57,-159.4 530.57,-139.4 469.77,-139.4"/>
+<text xml:space="preserve" text-anchor="start" x="473.77" y="-145.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">awarded</text>
+<polygon fill="#f6f8fb" stroke="none" points="530.57,-139.4 530.57,-159.4 628.61,-159.4 628.61,-139.4 530.57,-139.4"/>
+<text xml:space="preserve" text-anchor="start" x="534.57" y="-145.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">boolean</text>
+<polygon fill="#ffffff" stroke="none" points="449.76,-119.4 449.76,-139.4 469.77,-139.4 469.77,-119.4 449.76,-119.4"/>
+<text xml:space="preserve" text-anchor="start" x="453.76" y="-125.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="469.77,-119.4 469.77,-139.4 530.57,-139.4 530.57,-119.4 469.77,-119.4"/>
+<text xml:space="preserve" text-anchor="start" x="473.77" y="-125.4" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">invalidated</text>
+<polygon fill="#ffffff" stroke="none" points="530.57,-119.4 530.57,-139.4 628.61,-139.4 628.61,-119.4 530.57,-119.4"/>
+<text xml:space="preserve" text-anchor="start" x="534.57" y="-125.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">boolean</text>
+</g>
+<!-- question_versions -->
+<g id="table&#45;question_versions" class="node">
+<title>question_versions</title>
+<polygon fill="white" stroke="none" points="770.16,-99 770.16,-269.4 999.41,-269.4 999.41,-99 770.16,-99"/>
+<polygon fill="none" stroke="#aebdcd" points="770.16,-99 770.16,-269.4 999.41,-269.4 999.41,-99 770.16,-99"/>
+<polygon fill="#f1eafb" stroke="none" points="771.16,-238.8 771.16,-268.4 998.41,-268.4 998.41,-238.8 771.16,-238.8"/>
+<text xml:space="preserve" text-anchor="start" x="778.16" y="-250.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#5d3d7c">question_versions</text>
+<polygon fill="#ffffff" stroke="none" points="771.16,-218.8 771.16,-238.8 798.17,-238.8 798.17,-218.8 771.16,-218.8"/>
+<text xml:space="preserve" text-anchor="start" x="775.16" y="-225.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="798.17,-218.8 798.17,-238.8 877.87,-238.8 877.87,-218.8 798.17,-218.8"/>
+<text xml:space="preserve" text-anchor="start" x="802.17" y="-224.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="877.87,-218.8 877.87,-238.8 998.41,-238.8 998.41,-218.8 877.87,-218.8"/>
+<text xml:space="preserve" text-anchor="start" x="881.87" y="-225.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="771.16,-198.8 771.16,-218.8 798.17,-218.8 798.17,-198.8 771.16,-198.8"/>
+<text xml:space="preserve" text-anchor="start" x="775.16" y="-205.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK ?</text>
+<polygon fill="#f6f8fb" stroke="none" points="798.17,-198.8 798.17,-218.8 877.87,-218.8 877.87,-198.8 798.17,-198.8"/>
+<text xml:space="preserve" text-anchor="start" x="802.17" y="-204.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">question_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="877.87,-198.8 877.87,-218.8 998.41,-218.8 998.41,-198.8 877.87,-198.8"/>
+<text xml:space="preserve" text-anchor="start" x="881.87" y="-205.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">bigint</text>
+<polygon fill="#ffffff" stroke="none" points="771.16,-178.8 771.16,-198.8 798.17,-198.8 798.17,-178.8 771.16,-178.8"/>
+<text xml:space="preserve" text-anchor="start" x="775.16" y="-185.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="798.17,-178.8 798.17,-198.8 877.87,-198.8 877.87,-178.8 798.17,-178.8"/>
+<text xml:space="preserve" text-anchor="start" x="802.17" y="-184.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">version_number</text>
+<polygon fill="#ffffff" stroke="none" points="877.87,-178.8 877.87,-198.8 998.41,-198.8 998.41,-178.8 877.87,-178.8"/>
+<text xml:space="preserve" text-anchor="start" x="881.87" y="-185.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#f6f8fb" stroke="none" points="771.16,-158.8 771.16,-178.8 798.17,-178.8 798.17,-158.8 771.16,-158.8"/>
+<text xml:space="preserve" text-anchor="start" x="775.16" y="-165.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="798.17,-158.8 798.17,-178.8 877.87,-178.8 877.87,-158.8 798.17,-158.8"/>
+<text xml:space="preserve" text-anchor="start" x="802.17" y="-164.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">type</text>
+<polygon fill="#f6f8fb" stroke="none" points="877.87,-158.8 877.87,-178.8 998.41,-178.8 998.41,-158.8 877.87,-158.8"/>
+<text xml:space="preserve" text-anchor="start" x="881.87" y="-165.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(80)</text>
+<polygon fill="#ffffff" stroke="none" points="771.16,-138.8 771.16,-158.8 798.17,-158.8 798.17,-138.8 771.16,-138.8"/>
+<text xml:space="preserve" text-anchor="start" x="775.16" y="-145.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="798.17,-138.8 798.17,-158.8 877.87,-158.8 877.87,-138.8 798.17,-138.8"/>
+<text xml:space="preserve" text-anchor="start" x="802.17" y="-144.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">text</text>
+<polygon fill="#ffffff" stroke="none" points="877.87,-138.8 877.87,-158.8 998.41,-158.8 998.41,-138.8 877.87,-138.8"/>
+<text xml:space="preserve" text-anchor="start" x="881.87" y="-145.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(2000)</text>
+<polygon fill="#f6f8fb" stroke="none" points="771.16,-118.8 771.16,-138.8 798.17,-138.8 798.17,-118.8 771.16,-118.8"/>
+<text xml:space="preserve" text-anchor="start" x="775.16" y="-125.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="798.17,-118.8 798.17,-138.8 877.87,-138.8 877.87,-118.8 798.17,-118.8"/>
+<text xml:space="preserve" text-anchor="start" x="802.17" y="-124.8" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">created_at</text>
+<polygon fill="#f6f8fb" stroke="none" points="877.87,-118.8 877.87,-138.8 998.41,-138.8 998.41,-118.8 877.87,-118.8"/>
+<text xml:space="preserve" text-anchor="start" x="881.87" y="-125.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<text xml:space="preserve" text-anchor="start" x="775.16" y="-105.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (question_id, version_number)</text>
+</g>
+<!-- smart10_cards -->
+<g id="table&#45;smart10_cards" class="node">
+<title>smart10_cards</title>
+<polygon fill="white" stroke="none" points="1126.59,-70.2 1126.59,-298.2 1348.59,-298.2 1348.59,-70.2 1126.59,-70.2"/>
+<polygon fill="none" stroke="#aebdcd" points="1126.59,-70.2 1126.59,-298.2 1348.59,-298.2 1348.59,-70.2 1126.59,-70.2"/>
+<polygon fill="#f1eafb" stroke="none" points="1127.59,-267.6 1127.59,-297.2 1347.59,-297.2 1347.59,-267.6 1127.59,-267.6"/>
+<text xml:space="preserve" text-anchor="start" x="1134.59" y="-279.5" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#5d3d7c">smart10_cards</text>
+<polygon fill="#ffffff" stroke="none" points="1127.59,-247.6 1127.59,-267.6 1147.59,-267.6 1147.59,-247.6 1127.59,-247.6"/>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-254" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="1147.59,-247.6 1147.59,-267.6 1244.54,-267.6 1244.54,-247.6 1147.59,-247.6"/>
+<text xml:space="preserve" text-anchor="start" x="1151.59" y="-253.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="1244.54,-247.6 1244.54,-267.6 1347.59,-267.6 1347.59,-247.6 1244.54,-247.6"/>
+<text xml:space="preserve" text-anchor="start" x="1248.54" y="-254" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="1127.59,-227.6 1127.59,-247.6 1147.59,-247.6 1147.59,-227.6 1127.59,-227.6"/>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-234" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#f6f8fb" stroke="none" points="1147.59,-227.6 1147.59,-247.6 1244.54,-247.6 1244.54,-227.6 1147.59,-227.6"/>
+<text xml:space="preserve" text-anchor="start" x="1151.59" y="-233.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">question_version_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="1244.54,-227.6 1244.54,-247.6 1347.59,-247.6 1347.59,-227.6 1244.54,-227.6"/>
+<text xml:space="preserve" text-anchor="start" x="1248.54" y="-234" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="1127.59,-207.6 1127.59,-227.6 1147.59,-227.6 1147.59,-207.6 1127.59,-207.6"/>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-214" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="1147.59,-207.6 1147.59,-227.6 1244.54,-227.6 1244.54,-207.6 1147.59,-207.6"/>
+<text xml:space="preserve" text-anchor="start" x="1151.59" y="-213.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">position</text>
+<polygon fill="#ffffff" stroke="none" points="1244.54,-207.6 1244.54,-227.6 1347.59,-227.6 1347.59,-207.6 1244.54,-207.6"/>
+<text xml:space="preserve" text-anchor="start" x="1248.54" y="-214" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#f6f8fb" stroke="none" points="1127.59,-187.6 1127.59,-207.6 1147.59,-207.6 1147.59,-187.6 1127.59,-187.6"/>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-194" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="1147.59,-187.6 1147.59,-207.6 1244.54,-207.6 1244.54,-187.6 1147.59,-187.6"/>
+<text xml:space="preserve" text-anchor="start" x="1151.59" y="-193.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">text</text>
+<polygon fill="#f6f8fb" stroke="none" points="1244.54,-187.6 1244.54,-207.6 1347.59,-207.6 1347.59,-187.6 1244.54,-187.6"/>
+<text xml:space="preserve" text-anchor="start" x="1248.54" y="-194" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(1000)</text>
+<polygon fill="#ffffff" stroke="none" points="1127.59,-167.6 1127.59,-187.6 1147.59,-187.6 1147.59,-167.6 1127.59,-167.6"/>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-174" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#ffffff" stroke="none" points="1147.59,-167.6 1147.59,-187.6 1244.54,-187.6 1244.54,-167.6 1147.59,-167.6"/>
+<text xml:space="preserve" text-anchor="start" x="1151.59" y="-173.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">solution_boolean</text>
+<polygon fill="#ffffff" stroke="none" points="1244.54,-167.6 1244.54,-187.6 1347.59,-187.6 1347.59,-167.6 1244.54,-167.6"/>
+<text xml:space="preserve" text-anchor="start" x="1248.54" y="-174" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">boolean</text>
+<polygon fill="#f6f8fb" stroke="none" points="1127.59,-147.6 1127.59,-167.6 1147.59,-167.6 1147.59,-147.6 1127.59,-147.6"/>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-154" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#f6f8fb" stroke="none" points="1147.59,-147.6 1147.59,-167.6 1244.54,-167.6 1244.54,-147.6 1147.59,-147.6"/>
+<text xml:space="preserve" text-anchor="start" x="1151.59" y="-153.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">solution_text</text>
+<polygon fill="#f6f8fb" stroke="none" points="1244.54,-147.6 1244.54,-167.6 1347.59,-167.6 1347.59,-147.6 1244.54,-147.6"/>
+<text xml:space="preserve" text-anchor="start" x="1248.54" y="-154" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(1000)</text>
+<polygon fill="#ffffff" stroke="none" points="1127.59,-127.6 1127.59,-147.6 1147.59,-147.6 1147.59,-127.6 1127.59,-127.6"/>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-134" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#ffffff" stroke="none" points="1147.59,-127.6 1147.59,-147.6 1244.54,-147.6 1244.54,-127.6 1147.59,-127.6"/>
+<text xml:space="preserve" text-anchor="start" x="1151.59" y="-133.6" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">solution_rank</text>
+<polygon fill="#ffffff" stroke="none" points="1244.54,-127.6 1244.54,-147.6 1347.59,-147.6 1347.59,-127.6 1244.54,-127.6"/>
+<text xml:space="preserve" text-anchor="start" x="1248.54" y="-134" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-114.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (question_version_id, id)</text>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-95.8" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (question_version_id, position)</text>
+<text xml:space="preserve" text-anchor="start" x="1131.59" y="-77" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (question_version_id, solution_rank)</text>
+</g>
+<!-- player_answers -->
+<g id="table&#45;player_answers" class="node">
+<title>player_answers</title>
+<polygon fill="white" stroke="none" points="1105.52,-417.4 1105.52,-627.8 1369.65,-627.8 1369.65,-417.4 1105.52,-417.4"/>
+<polygon fill="none" stroke="#aebdcd" points="1105.52,-417.4 1105.52,-627.8 1369.65,-627.8 1369.65,-417.4 1105.52,-417.4"/>
+<polygon fill="#e7f3ec" stroke="none" points="1106.52,-597.2 1106.52,-626.8 1368.65,-626.8 1368.65,-597.2 1106.52,-597.2"/>
+<text xml:space="preserve" text-anchor="start" x="1113.52" y="-609.1" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#235b45">player_answers</text>
+<polygon fill="#ffffff" stroke="none" points="1106.52,-577.2 1106.52,-597.2 1139.41,-597.2 1139.41,-577.2 1106.52,-577.2"/>
+<text xml:space="preserve" text-anchor="start" x="1110.52" y="-583.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="1139.41,-577.2 1139.41,-597.2 1242.24,-597.2 1242.24,-577.2 1139.41,-577.2"/>
+<text xml:space="preserve" text-anchor="start" x="1143.41" y="-583.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">id</text>
+<polygon fill="#ffffff" stroke="none" points="1242.24,-577.2 1242.24,-597.2 1368.65,-597.2 1368.65,-577.2 1242.24,-577.2"/>
+<text xml:space="preserve" text-anchor="start" x="1246.24" y="-583.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="1106.52,-557.2 1106.52,-577.2 1139.41,-577.2 1139.41,-557.2 1106.52,-557.2"/>
+<text xml:space="preserve" text-anchor="start" x="1110.52" y="-563.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#f6f8fb" stroke="none" points="1139.41,-557.2 1139.41,-577.2 1242.24,-577.2 1242.24,-557.2 1139.41,-557.2"/>
+<text xml:space="preserve" text-anchor="start" x="1143.41" y="-563.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">participant_id</text>
+<polygon fill="#f6f8fb" stroke="none" points="1242.24,-557.2 1242.24,-577.2 1368.65,-577.2 1368.65,-557.2 1242.24,-557.2"/>
+<text xml:space="preserve" text-anchor="start" x="1246.24" y="-563.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#ffffff" stroke="none" points="1106.52,-537.2 1106.52,-557.2 1139.41,-557.2 1139.41,-537.2 1106.52,-537.2"/>
+<text xml:space="preserve" text-anchor="start" x="1110.52" y="-543.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK</text>
+<polygon fill="#ffffff" stroke="none" points="1139.41,-537.2 1139.41,-557.2 1242.24,-557.2 1242.24,-537.2 1139.41,-537.2"/>
+<text xml:space="preserve" text-anchor="start" x="1143.41" y="-543.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">question_version_id</text>
+<polygon fill="#ffffff" stroke="none" points="1242.24,-537.2 1242.24,-557.2 1368.65,-557.2 1368.65,-537.2 1242.24,-537.2"/>
+<text xml:space="preserve" text-anchor="start" x="1246.24" y="-543.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="1106.52,-517.2 1106.52,-537.2 1139.41,-537.2 1139.41,-517.2 1106.52,-517.2"/>
+<text xml:space="preserve" text-anchor="start" x="1110.52" y="-523.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="1139.41,-517.2 1139.41,-537.2 1242.24,-537.2 1242.24,-517.2 1139.41,-517.2"/>
+<text xml:space="preserve" text-anchor="start" x="1143.41" y="-523.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">answer_data</text>
+<polygon fill="#f6f8fb" stroke="none" points="1242.24,-517.2 1242.24,-537.2 1368.65,-537.2 1368.65,-517.2 1242.24,-517.2"/>
+<text xml:space="preserve" text-anchor="start" x="1246.24" y="-523.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(4000)</text>
+<polygon fill="#ffffff" stroke="none" points="1106.52,-497.2 1106.52,-517.2 1139.41,-517.2 1139.41,-497.2 1106.52,-497.2"/>
+<text xml:space="preserve" text-anchor="start" x="1110.52" y="-503.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="1139.41,-497.2 1139.41,-517.2 1242.24,-517.2 1242.24,-497.2 1139.41,-497.2"/>
+<text xml:space="preserve" text-anchor="start" x="1143.41" y="-503.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">correct</text>
+<polygon fill="#ffffff" stroke="none" points="1242.24,-497.2 1242.24,-517.2 1368.65,-517.2 1368.65,-497.2 1242.24,-497.2"/>
+<text xml:space="preserve" text-anchor="start" x="1246.24" y="-503.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">boolean</text>
+<polygon fill="#f6f8fb" stroke="none" points="1106.52,-477.2 1106.52,-497.2 1139.41,-497.2 1139.41,-477.2 1106.52,-477.2"/>
+<text xml:space="preserve" text-anchor="start" x="1110.52" y="-483.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="1139.41,-477.2 1139.41,-497.2 1242.24,-497.2 1242.24,-477.2 1139.41,-477.2"/>
+<text xml:space="preserve" text-anchor="start" x="1143.41" y="-483.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">answered_at</text>
+<polygon fill="#f6f8fb" stroke="none" points="1242.24,-477.2 1242.24,-497.2 1368.65,-497.2 1368.65,-477.2 1242.24,-477.2"/>
+<text xml:space="preserve" text-anchor="start" x="1246.24" y="-483.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp(6) with time zone</text>
+<polygon fill="#ffffff" stroke="none" points="1106.52,-457.2 1106.52,-477.2 1139.41,-477.2 1139.41,-457.2 1106.52,-457.2"/>
+<text xml:space="preserve" text-anchor="start" x="1110.52" y="-463.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">FK ?</text>
+<polygon fill="#ffffff" stroke="none" points="1139.41,-457.2 1139.41,-477.2 1242.24,-477.2 1242.24,-457.2 1139.41,-457.2"/>
+<text xml:space="preserve" text-anchor="start" x="1143.41" y="-463.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">smart10_card_id</text>
+<polygon fill="#ffffff" stroke="none" points="1242.24,-457.2 1242.24,-477.2 1368.65,-477.2 1368.65,-457.2 1242.24,-457.2"/>
+<text xml:space="preserve" text-anchor="start" x="1246.24" y="-463.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">uuid</text>
+<polygon fill="#f6f8fb" stroke="none" points="1106.52,-437.2 1106.52,-457.2 1139.41,-457.2 1139.41,-437.2 1106.52,-437.2"/>
+<text xml:space="preserve" text-anchor="start" x="1110.52" y="-443.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="1139.41,-437.2 1139.41,-457.2 1242.24,-457.2 1242.24,-437.2 1139.41,-437.2"/>
+<text xml:space="preserve" text-anchor="start" x="1143.41" y="-443.2" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">answer_slot_key</text>
+<polygon fill="#f6f8fb" stroke="none" points="1242.24,-437.2 1242.24,-457.2 1368.65,-457.2 1368.65,-437.2 1242.24,-437.2"/>
+<text xml:space="preserve" text-anchor="start" x="1246.24" y="-443.6" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(64)</text>
+<text xml:space="preserve" text-anchor="start" x="1110.52" y="-424.2" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">UNIQUE (participant_id, question_version_id, answer_slot_key)</text>
+</g>
+<!-- flyway_schema_history -->
+<g id="table&#45;flyway_schema_history" class="node">
+<title>flyway_schema_history</title>
+<polygon fill="white" stroke="none" points="33.53,0 33.53,-231.6 252.84,-231.6 252.84,0 33.53,0"/>
+<polygon fill="none" stroke="#aebdcd" points="33.53,0 33.53,-231.6 252.84,-231.6 252.84,0 33.53,0"/>
+<polygon fill="#eef1f5" stroke="none" points="34.53,-201 34.53,-230.6 251.84,-230.6 251.84,-201 34.53,-201"/>
+<text xml:space="preserve" text-anchor="start" x="41.53" y="-212.9" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#475569">flyway_schema_history</text>
+<polygon fill="#ffffff" stroke="none" points="34.53,-181 34.53,-201 54.54,-201 54.54,-181 34.53,-181"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-187.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">PK</text>
+<polygon fill="#ffffff" stroke="none" points="54.54,-181 54.54,-201 129.8,-201 129.8,-181 54.54,-181"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-187" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">installed_rank</text>
+<polygon fill="#ffffff" stroke="none" points="129.8,-181 129.8,-201 251.84,-201 251.84,-181 129.8,-181"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-187.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#f6f8fb" stroke="none" points="34.53,-161 34.53,-181 54.54,-181 54.54,-161 34.53,-161"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-167.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#f6f8fb" stroke="none" points="54.54,-161 54.54,-181 129.8,-181 129.8,-161 54.54,-161"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-167" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">version</text>
+<polygon fill="#f6f8fb" stroke="none" points="129.8,-161 129.8,-181 251.84,-181 251.84,-161 129.8,-161"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-167.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(50)</text>
+<polygon fill="#ffffff" stroke="none" points="34.53,-141 34.53,-161 54.54,-161 54.54,-141 34.53,-141"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-147.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="54.54,-141 54.54,-161 129.8,-161 129.8,-141 54.54,-141"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-147" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">description</text>
+<polygon fill="#ffffff" stroke="none" points="129.8,-141 129.8,-161 251.84,-161 251.84,-141 129.8,-141"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-147.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(200)</text>
+<polygon fill="#f6f8fb" stroke="none" points="34.53,-121 34.53,-141 54.54,-141 54.54,-121 34.53,-121"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-127.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="54.54,-121 54.54,-141 129.8,-141 129.8,-121 54.54,-121"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-127" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">type</text>
+<polygon fill="#f6f8fb" stroke="none" points="129.8,-121 129.8,-141 251.84,-141 251.84,-121 129.8,-121"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-127.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(20)</text>
+<polygon fill="#ffffff" stroke="none" points="34.53,-101 34.53,-121 54.54,-121 54.54,-101 34.53,-101"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-107.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="54.54,-101 54.54,-121 129.8,-121 129.8,-101 54.54,-101"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-107" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">script</text>
+<polygon fill="#ffffff" stroke="none" points="129.8,-101 129.8,-121 251.84,-121 251.84,-101 129.8,-101"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-107.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(1000)</text>
+<polygon fill="#f6f8fb" stroke="none" points="34.53,-81 34.53,-101 54.54,-101 54.54,-81 34.53,-81"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-87.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569">?</text>
+<polygon fill="#f6f8fb" stroke="none" points="54.54,-81 54.54,-101 129.8,-101 129.8,-81 54.54,-81"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-87" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">checksum</text>
+<polygon fill="#f6f8fb" stroke="none" points="129.8,-81 129.8,-101 251.84,-101 251.84,-81 129.8,-81"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-87.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#ffffff" stroke="none" points="34.53,-61 34.53,-81 54.54,-81 54.54,-61 34.53,-61"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-67.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="54.54,-61 54.54,-81 129.8,-81 129.8,-61 54.54,-61"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-67" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">installed_by</text>
+<polygon fill="#ffffff" stroke="none" points="129.8,-61 129.8,-81 251.84,-81 251.84,-61 129.8,-61"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-67.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">character varying(100)</text>
+<polygon fill="#f6f8fb" stroke="none" points="34.53,-41 34.53,-61 54.54,-61 54.54,-41 34.53,-41"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-47.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="54.54,-41 54.54,-61 129.8,-61 129.8,-41 54.54,-41"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-47" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">installed_on</text>
+<polygon fill="#f6f8fb" stroke="none" points="129.8,-41 129.8,-61 251.84,-61 251.84,-41 129.8,-41"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-47.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">timestamp without time zone</text>
+<polygon fill="#ffffff" stroke="none" points="34.53,-21 34.53,-41 54.54,-41 54.54,-21 34.53,-21"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-27.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#ffffff" stroke="none" points="54.54,-21 54.54,-41 129.8,-41 129.8,-21 54.54,-21"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-27" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">execution_time</text>
+<polygon fill="#ffffff" stroke="none" points="129.8,-21 129.8,-41 251.84,-41 251.84,-21 129.8,-21"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-27.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">integer</text>
+<polygon fill="#f6f8fb" stroke="none" points="34.53,-1 34.53,-21 54.54,-21 54.54,-1 34.53,-1"/>
+<text xml:space="preserve" text-anchor="start" x="38.53" y="-7.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#475569"> </text>
+<polygon fill="#f6f8fb" stroke="none" points="54.54,-1 54.54,-21 129.8,-21 129.8,-1 54.54,-1"/>
+<text xml:space="preserve" text-anchor="start" x="58.54" y="-7" font-family="Helvetica,sans-Serif" font-size="10.00" fill="#132338">success</text>
+<polygon fill="#f6f8fb" stroke="none" points="129.8,-1 129.8,-21 251.84,-21 251.84,-1 129.8,-1"/>
+<text xml:space="preserve" text-anchor="start" x="133.8" y="-7.4" font-family="Helvetica,sans-Serif" font-size="9.00" fill="#46596c">boolean</text>
+</g>
+</g>
+</g>
+</svg>

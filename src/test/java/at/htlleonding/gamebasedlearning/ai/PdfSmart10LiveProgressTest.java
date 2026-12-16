@@ -11,7 +11,8 @@ class PdfSmart10LiveProgressTest {
     @EnabledIfSystemProperty(named="ollama.test.live",matches="true")
     void realOllamaProducesIntermediateCardCounts() throws Exception {
         var fixtures=new PdfSmart10Test();
-        var service=fixtures.service();service.model="qwen3.5:4b-q4_K_M";
+        var service=fixtures.service();
+        service.model=System.getProperty("ollama.test.model", "qwen3.5:4b-q4_K_M");
         service.baseUrl="http://127.0.0.1:11434";service.timeout=600;
         var events=new ArrayList<Map<String,Object>>();
         long start=System.nanoTime();
