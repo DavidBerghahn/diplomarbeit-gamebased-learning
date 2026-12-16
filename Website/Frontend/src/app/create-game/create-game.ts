@@ -1,5 +1,5 @@
 import { gameTitleLabel } from '../model/game-branding';
-import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
@@ -95,6 +95,7 @@ export class CreateGame implements OnInit {
   editingGame: Game | null = null;
   readonly editId = this.route.snapshot.queryParamMap.get('editClueJam');
   private readonly destroyRef = inject(DestroyRef);
+  private readonly changeDetector = inject(ChangeDetectorRef);
   selectedGameType: 'smart10' | 'just-one' = 'smart10';
   smart10Mode: Smart10Mode = 'TRUE_FALSE';
   creationMode: 'new-questions' | 'reuse-game' | 'reuse-questions' = 'new-questions';
@@ -118,6 +119,7 @@ export class CreateGame implements OnInit {
   busy = false;
   saved: Game | null = null;
   csvMessage = '';
+  csvError = '';
   library: Question[] = [];
   selectedQuestions = new Set<number>();
   readonly aiMaxPdfMiB = 10;
@@ -568,20 +570,30 @@ export class CreateGame implements OnInit {
       : this.selectedQuestions.add(index);
   }
   async readCsv(event: Event): Promise<void> {
-    const file = (event.target as HTMLInputElement).files?.[0];
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
     if (!file) return;
+    input.value = '';
+    this.csvError = '';
     try {
       if (file.size > 2_000_000) throw new Error('CSV-Datei ist größer als 2 MB.');
       const parsed = parseGameCsv(await file.text(), this.justOne);
       this.questions = [...this.questions.filter((q) => this.hasQuestionContent(q)), ...parsed];
       this.creationMode = 'new-questions';
-      this.csvMessage =
-        parsed.length +
-        ' Fragen/Karten hinzugefügt. Bitte Vorschau prüfen und anschließend speichern.';
+      const unit = this.justOne
+        ? parsed.length === 1
+          ? 'Kategorie'
+          : 'Kategorien'
+        : parsed.length === 1
+          ? 'Frage'
+          : 'Fragen';
+      this.csvMessage = `${parsed.length} ${unit} hinzugefügt. Bitte Vorschau prüfen und anschließend speichern.`;
       this.markEdited();
     } catch (error) {
       this.csvMessage = '';
-      this.saveError = error instanceof Error ? error.message : 'CSV ungültig';
+      this.csvError = error instanceof Error ? error.message : 'CSV ungültig';
+    } finally {
+      this.changeDetector.markForCheck();
     }
   }
   downloadTemplate(): void {
@@ -592,7 +604,7 @@ export class CreateGame implements OnInit {
     );
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'spiel-vorlage.csv';
+    link.download = this.justOne ? 'clue-jam-vorlage.csv' : 'smart10-vorlage.csv';
     link.click();
     URL.revokeObjectURL(url);
   }

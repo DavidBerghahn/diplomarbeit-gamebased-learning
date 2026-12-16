@@ -5,26 +5,47 @@ describe('CSV game import', () => {
     'roundtrips the %s template',
     (mode) => {
       const result = parseGameCsv(csvTemplate(mode), mode === 'JUST_ONE');
-      expect(result).toHaveLength(1);
-      expect(mode === 'JUST_ONE' ? result[0].antwortmoeglichkeiten : result[0].karten).toHaveLength(
-        mode === 'JUST_ONE' ? 6 : 12,
-      );
+      expect(result).toHaveLength(2);
+      expect(result[0].frage).not.toBe(result[1].frage);
+      for (const question of result) {
+        expect(mode === 'JUST_ONE' ? question.antwortmoeglichkeiten : question.karten).toHaveLength(
+          mode === 'JUST_ONE' ? 6 : 12,
+        );
+      }
     },
   );
   it('rejects duplicate ordering ranks and incomplete cards', () => {
     expect(() =>
-      parseGameCsv(csvTemplate('ORDERING').replace('Begriff 12;12', 'Begriff 12;11'), false),
+      parseGameCsv(csvTemplate('ORDERING').replace('Karte 12;12', 'Karte 12;11'), false),
     ).toThrow(/Reihenfolge/);
     expect(() =>
       parseGameCsv(csvTemplate('TRUE_FALSE').split('\r\n').slice(0, -1).join('\r\n'), false),
-    ).toThrow(/Kartenanzahl/);
+    ).toThrow(/11 von 12 benötigten Karten/);
+  });
+  it('accepts a blank line and Excel separator directive before the header', () => {
+    const csv = '\uFEFF\r\nsep=;\r\n' + csvTemplate('TRUE_FALSE').slice(1);
+    expect(parseGameCsv(csv, false)).toHaveLength(2);
+  });
+
+  it('accepts quoted headings and tab-separated exports', () => {
+    const csv = csvTemplate('TRUE_FALSE').slice(1).replaceAll(';', '\t');
+    const quotedHeader = '"question"\t"mode"\t"position"\t"text"\t"solution"';
+    expect(parseGameCsv(csv.replace(/^[^\r]+/, quotedHeader), false)).toHaveLength(2);
+  });
+
+  it('still imports a single question from a five-column CSV', () => {
+    const singleQuestion = csvTemplate('TRUE_FALSE').split('\r\n').slice(0, 13).join('\r\n');
+    expect(parseGameCsv(singleQuestion, false)).toHaveLength(1);
   });
   it('requires a sixth term in a Clue Jam CSV', () => {
     const fiveTerms = csvTemplate('JUST_ONE').split('\r\n').slice(0, -1).join('\r\n');
-    expect(() => parseGameCsv(fiveTerms, true)).toThrow(/Kartenanzahl/);
+    expect(() => parseGameCsv(fiveTerms, true)).toThrow(/Küche.*5 von 6 benötigten Begriffe/);
   });
   it('supports quoted delimiters, escaped quotes, and multiline text', () => {
-    const csv = csvTemplate('TRUE_FALSE').replace('Begriff 1;', '"Ein; ""Zitat""\nmehrzeilig";');
+    const csv = csvTemplate('TRUE_FALSE').replace(
+      'Die Erde umkreist die Sonne.;',
+      '"Ein; ""Zitat""\nmehrzeilig";',
+    );
     expect(parseGameCsv(csv, false)[0].karten?.[0].text).toBe('Ein; "Zitat"\nmehrzeilig');
   });
 });

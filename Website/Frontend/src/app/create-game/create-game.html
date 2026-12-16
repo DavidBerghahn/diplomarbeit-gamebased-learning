@@ -276,11 +276,19 @@
         }
         <section class="panel">
           <h2>CSV importieren</h2>
-          <p>Importiere eine Datei anhand der Vorlage und prüfe die Inhalte vor dem Speichern.</p>
+          <p>
+            Importiere mehrere {{ justOne ? 'Kategorien' : 'Fragen' }} aus einer Datei. Wiederhole
+            den Titel in der Spalte <code>question</code> für alle zugehörigen Zeilen und beginne
+            <code>position</code> bei jedem neuen Titel wieder mit 1. Pro
+            {{ justOne ? 'Kategorie sind sechs Begriffe' : 'Frage sind zwölf Karten' }} nötig.
+          </p>
           <button type="button" (click)="downloadTemplate()">CSV-Vorlage herunterladen</button>
           <label class="field"
             >CSV-Datei<input type="file" accept=".csv,text/csv" (change)="readCsv($event)"
           /></label>
+          @if (csvError) {
+            <p role="alert" class="submit-error">{{ csvError }}</p>
+          }
           @if (csvMessage) {
             <p role="status">{{ csvMessage }}</p>
           }

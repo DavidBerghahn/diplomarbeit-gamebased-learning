@@ -298,6 +298,50 @@ describe('CreateGame', () => {
     expect(component.questions[0].antwortmoeglichkeiten[0].text).toBe('Variable');
   });
 
+  it('renders Brain 12 questions after an asynchronous file selection', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const input: HTMLInputElement = fixture.nativeElement.querySelector(
+      'input[accept=".csv,text/csv"]',
+    );
+    let completeFileRead!: (csv: string) => void;
+    const pendingRead = new Promise<string>((resolve) => (completeFileRead = resolve));
+    Object.defineProperty(input, 'files', {
+      value: [{ size: 1000, text: () => pendingRead }],
+    });
+    input.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    completeFileRead(csvTemplate('TRUE_FALSE'));
+    await pendingRead;
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.question-count').textContent.trim()).toBe('2');
+    expect(fixture.nativeElement.querySelectorAll('.question-panel .answer-card')).toHaveLength(24);
+    const titles: NodeListOf<HTMLTextAreaElement> =
+      fixture.nativeElement.querySelectorAll('.question-panel textarea');
+    expect(Array.from(titles, (field) => field.value)).toEqual([
+      'Welche Aussagen über das Sonnensystem stimmen?',
+      'Welche Aussagen über Tiere stimmen?',
+    ]);
+    const firstCard: HTMLInputElement =
+      fixture.nativeElement.querySelector('.question-panel .answer-card input');
+    expect(firstCard.value).toBe('Die Erde umkreist die Sonne.');
+  });
+
+  it('explains an incomplete Brain 12 CSV next to the file input', async () => {
+    const csv = csvTemplate('TRUE_FALSE').split('\r\n').slice(0, -1).join('\r\n');
+    await component.readCsv({
+      target: { files: [{ size: csv.length, text: async () => csv }] },
+    } as unknown as Event);
+    await fixture.whenStable();
+    const alert = fixture.nativeElement
+      .querySelector('input[accept=".csv,text/csv"]')
+      .closest('section')
+      .querySelector('[role="alert"]');
+    expect(alert.textContent).toContain('11 von 12 benötigten Karten');
+    expect(component.questions.map((question) => question.frage)).toEqual(['']);
+  });
+
   it('appends CSV questions and preserves AI originals and removed entries', async () => {
     importProposal();
     const question = component.questions[0];
@@ -307,8 +351,12 @@ describe('CreateGame', () => {
     await component.readCsv({
       target: { files: [{ size: csv.length, text: async () => csv }] },
     } as unknown as Event);
-    expect(component.questions).toHaveLength(2);
+    expect(component.questions).toHaveLength(3);
     expect(component.questions[0]).toBe(question);
+    expect(component.questions.slice(1).map((question) => question.karten?.length)).toEqual([
+      12, 12,
+    ]);
+    expect(component.csvMessage).toContain('2 Fragen hinzugefügt');
     expect(component.removedQuestions()).toHaveLength(1);
     question.karten![0].text = '';
     component.restoreCard(question, question.karten![0]);
@@ -571,7 +619,7 @@ describe('CreateGame', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
       this: HTMLAnchorElement,
     ) {
-      expect(this.download).toBe('spiel-vorlage.csv');
+      expect(this.download).toBe('clue-jam-vorlage.csv');
     });
     try {
       component.downloadTemplate();
@@ -583,15 +631,16 @@ describe('CreateGame', () => {
         reader.onerror = reject;
         reader.readAsText(blob);
       });
-      const lines = template.trim().split(/\r?\n/);
-      expect(lines).toHaveLength(7);
-      const csv = [...lines, ...lines.slice(1).map((line) => line.replace('Programmieren', 'Datenbanken'))].join('\n');
+      expect(template.trim().split(/\r?\n/)).toHaveLength(13);
+      const csv = template;
       await component.readCsv({
         target: { files: [{ size: csv.length, text: async () => csv }] },
       } as unknown as Event);
-      expect(component.questions.map((card) => card.frage)).toEqual(['Programmieren', 'Datenbanken']);
-      expect(component.questions.every((card) => card.antwortmoeglichkeiten.length === 6)).toBe(true);
-      expect(component.csvMessage).toContain('2 Fragen/Karten hinzugefügt');
+      expect(component.questions.map((card) => card.frage)).toEqual(['Schule', 'Küche']);
+      expect(component.questions.every((card) => card.antwortmoeglichkeiten.length === 6)).toBe(
+        true,
+      );
+      expect(component.csvMessage).toContain('2 Kategorien hinzugefügt');
       expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
     } finally {
       download.mockRestore();
