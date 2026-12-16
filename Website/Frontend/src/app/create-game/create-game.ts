@@ -1,11 +1,11 @@
 import { gameTitleLabel } from '../model/game-branding';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
 import { ApiService } from '../api.service';
 import { Game, Question, Smart10Mode } from '../model/game.model';
-import { parseGameCsv, csvTemplate } from '../game-csv';
+import { CLUE_JAM_WORD_COUNT, parseGameCsv, csvTemplate } from '../game-csv';
 
 export interface AiProposal {
   proposal: {
@@ -68,6 +68,9 @@ export class CreateGame implements OnInit {
   private readonly games = inject(GameRestService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+  editingGame: Game | null = null;
+  readonly editId = this.route.snapshot.queryParamMap.get('editClueJam');
   private readonly destroyRef = inject(DestroyRef);
   selectedGameType: 'smart10' | 'just-one' = 'smart10';
   smart10Mode: Smart10Mode = 'TRUE_FALSE';
@@ -290,6 +293,10 @@ export class CreateGame implements OnInit {
     URL.revokeObjectURL(url);
   }
   async ngOnInit(): Promise<void> {
+    if (this.editId) {
+      await this.loadClueJamForEdit(this.editId);
+      return;
+    }
     this.newQuestion();
     try {
       this.catalog = await this.games.getPublicGames();
@@ -298,6 +305,41 @@ export class CreateGame implements OnInit {
         'Spielekatalog konnte nicht geladen werden. Neue Spiele können weiterhin erstellt werden.';
     }
   }
+  private async loadClueJamForEdit(id: string): Promise<void> {
+    this.busy = true;
+    try {
+      const game = await this.api.request<Game>('/api/games/' + encodeURIComponent(id) + '/editor');
+      if (game.spiel_typ !== 'JustOne') throw new Error('Das Spiel ist kein Clue-Jam-Spiel.');
+      this.selectGameType('just-one');
+      this.editingGame = game;
+      this.gameName = game.name;
+      this.description = game.beschreibung ?? '';
+      this.subject = game.fach ?? '';
+      this.tags = game.tags?.join(', ') ?? '';
+      this.isPublic = game.status === 'PUBLIC';
+      this.questions = game.fragen.map((question) => this.withClueJamWordSlots(question));
+    } catch (error) {
+      this.saveError =
+        error instanceof Error ? error.message : 'Spiel konnte nicht geladen werden.';
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private withClueJamWordSlots(question: Question): Question {
+    const options = question.antwortmoeglichkeiten.map((option) => ({ ...option }));
+    while (options.length < CLUE_JAM_WORD_COUNT) options.push({ text: '', ist_richtig: false });
+    return { ...question, antwortmoeglichkeiten: options };
+  }
+
+  editSelectedClueCards(): void {
+    this.questions = [...this.selectedQuestions].map((index) =>
+      this.withClueJamWordSlots(this.library[index]),
+    );
+    this.creationMode = 'new-questions';
+    this.markEdited();
+  }
+
   get justOne(): boolean {
     return this.selectedGameType === 'just-one';
   }
@@ -316,7 +358,7 @@ export class CreateGame implements OnInit {
       modus: this.justOne ? undefined : this.smart10Mode,
       frage: '',
       antwortmoeglichkeiten: this.justOne
-        ? Array.from({ length: 5 }, () => ({ text: '', ist_richtig: false }))
+        ? Array.from({ length: CLUE_JAM_WORD_COUNT }, () => ({ text: '', ist_richtig: false }))
         : [],
       karten: this.justOne
         ? undefined
@@ -480,17 +522,50 @@ export class CreateGame implements OnInit {
     URL.revokeObjectURL(url);
   }
   async submit(): Promise<void> {
-    if (this.busy || this.submitted || this.aiBusy()) return;
+    if (this.busy || this.submitted || this.aiBusy() || (this.editId && !this.editingGame)) return;
     this.busy = true;
     this.saveError = '';
     this.submitted = false;
     try {
       if (!this.gameName.trim()) throw new Error('Bitte einen Spieltitel eingeben.');
-      if (this.creationMode === 'reuse-game') {
+      if (this.editingGame) {
+        this.saved = await this.games.updateGame(this.editingGame.id, {
+          ...this.editingGame,
+          name: this.gameName,
+          beschreibung: this.description,
+          fach: this.subject,
+          status: this.isPublic
+            ? 'PUBLIC'
+            : this.editingGame.status === 'DRAFT'
+              ? 'DRAFT'
+              : 'PRIVATE',
+          tags: this.tags
+            .split(',')
+            .map((tag) => tag.trim())
+            .filter(Boolean),
+          fragen: this.questions,
+        });
+      } else if (this.creationMode === 'reuse-game') {
         if (!this.selectedGameId) throw new Error('Bitte ein Spiel auswählen.');
         const copied = await this.games.copyGame(this.selectedGameId);
+        const copy = await this.api.request<Game>(
+          '/api/games/' + encodeURIComponent(copied.id) + '/editor',
+        );
+        if (
+          copy.spiel_typ === 'JustOne' &&
+          copy.fragen.some(
+            (question) => question.antwortmoeglichkeiten.length < CLUE_JAM_WORD_COUNT,
+          )
+        ) {
+          this.editingGame = copy;
+          this.creationMode = 'new-questions';
+          this.questions = copy.fragen.map((question) => this.withClueJamWordSlots(question));
+          this.saveError =
+            'Die Kopie wurde angelegt. Ergänze den sechsten Begriff und speichere die Karte.';
+          return;
+        }
         this.saved = await this.games.updateGame(copied.id, {
-          ...(await this.api.request<Game>('/api/games/' + copied.id + '/editor')),
+          ...copy,
           name: this.gameName,
           beschreibung: this.description,
           status: this.isPublic ? 'PUBLIC' : 'PRIVATE',
@@ -521,7 +596,10 @@ export class CreateGame implements OnInit {
         });
       }
       this.submitted = true;
-      await this.router.navigate(['/myGames'], { info: { gameCreated: true } });
+      await this.router.navigate(
+        ['/myGames'],
+        this.editingGame ? {} : { info: { gameCreated: true } },
+      );
     } catch (error) {
       this.saveError = error instanceof Error ? error.message : 'Speichern fehlgeschlagen';
     } finally {

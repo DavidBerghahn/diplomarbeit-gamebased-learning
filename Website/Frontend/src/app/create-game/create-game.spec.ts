@@ -24,6 +24,7 @@ describe('CreateGame', () => {
           provide: GameRestService,
           useValue: {
             getPublicGames: vi.fn().mockResolvedValue([]),
+            updateGame: vi.fn().mockImplementation(async (_id, game) => game),
             createGame: vi.fn().mockImplementation(async (game) => game),
             getMyGames: vi.fn().mockResolvedValue([]),
           },
@@ -84,6 +85,37 @@ describe('CreateGame', () => {
     expect(component.library[0].antwortmoeglichkeiten[0].text).toBe('VerstecktesZielwort');
     expect(component.saveError).toBe('');
     expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
+  });
+
+  it('adds a sixth slot when editing an existing Clue Jam game', async () => {
+    vi.mocked(TestBed.inject(ApiService).request).mockResolvedValue({
+      id: 'legacy',
+      name: 'Altes Spiel',
+      spiel_typ: 'JustOne',
+      status: 'PRIVATE',
+      fragen: [
+        {
+          id: 8,
+          typ: 'JUST_ONE',
+          frage: 'Kategorie',
+          antwortmoeglichkeiten: Array.from({ length: 5 }, (_, i) => ({ text: 'Begriff ' + i })),
+        },
+      ],
+    });
+    const harness = await RouterTestingHarness.create('/createGame?editClueJam=legacy');
+    const editor = harness.routeDebugElement!.componentInstance as CreateGame;
+    const card = editor.questions[0];
+    expect(card.antwortmoeglichkeiten).toHaveLength(6);
+    expect(card.antwortmoeglichkeiten[5].text).toBe('');
+    card.antwortmoeglichkeiten[5].text = 'Sechster Begriff';
+    await editor.submit();
+    expect(TestBed.inject(GameRestService).updateGame).toHaveBeenCalledWith(
+      'legacy',
+      expect.objectContaining({
+        status: 'PRIVATE',
+        fragen: [card],
+      }),
+    );
   });
 
   it('opens the refreshed personal library with a dismissible success notice after saving', async () => {

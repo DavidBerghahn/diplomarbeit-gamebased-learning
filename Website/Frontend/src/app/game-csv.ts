@@ -1,5 +1,7 @@
 import { Question, Smart10Mode } from './model/game.model';
 
+export const CLUE_JAM_WORD_COUNT = 6;
+
 export function parseGameCsv(content: string, justOne: boolean): Question[] {
   if (content.length > 2_000_000) throw new Error('Die CSV-Datei darf höchstens 2 MB groß sein.');
   const input = content.replace(/^\uFEFF/, '');
@@ -46,7 +48,7 @@ export function parseGameCsv(content: string, justOne: boolean): Question[] {
     if (!(justOne ? ['JUST_ONE'] : ['TRUE_FALSE', 'FREE_TEXT', 'ORDERING']).includes(mode))
       throw new Error('Ungültiger Modus in Zeile ' + (index + 2));
     const n = Number(position),
-      count = justOne ? 5 : 12;
+      count = justOne ? CLUE_JAM_WORD_COUNT : 12;
     if (!Number.isInteger(n) || n < 1 || n > count)
       throw new Error('Ungültige Position in Zeile ' + (index + 2));
     let value: string | boolean | number = solution;
@@ -66,7 +68,7 @@ export function parseGameCsv(content: string, justOne: boolean): Question[] {
     groups.set(question, group);
   }
   return [...groups].map(([question, group]) => {
-    if (group.entries.length !== (justOne ? 5 : 12))
+    if (group.entries.length !== (justOne ? CLUE_JAM_WORD_COUNT : 12))
       throw new Error('Falsche Kartenanzahl für ' + question);
     if (group.mode === 'ORDERING' && new Set(group.entries.map((c) => c.solution)).size !== 12)
       throw new Error('Reihenfolge muss jeden Rang von 1–12 genau einmal enthalten.');
@@ -87,7 +89,7 @@ export function parseGameCsv(content: string, justOne: boolean): Question[] {
 
 export function csvTemplate(mode: Smart10Mode | 'JUST_ONE'): string {
   const rows = ['question;mode;position;text;solution'];
-  for (let i = 1; i <= (mode === 'JUST_ONE' ? 5 : 12); i++)
+  for (let i = 1; i <= (mode === 'JUST_ONE' ? CLUE_JAM_WORD_COUNT : 12); i++)
     rows.push(
       [
         'Programmieren',

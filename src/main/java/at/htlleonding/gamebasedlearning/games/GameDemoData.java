@@ -96,7 +96,7 @@ public class GameDemoData {
             Question question = new Question();
             question.type = "JUST_ONE";
             question.text = "Begriffe aus der Programmierung";
-            question.answerOptions = java.util.stream.Stream.of("Variable", "Schleife", "Klasse", "Compiler", "Datenbank")
+            question.answerOptions = java.util.stream.Stream.of("Variable", "Schleife", "Klasse", "Compiler", "Datenbank", "Funktion")
                     .map(text -> { AnswerOption option = new AnswerOption(); option.text = text; return option; }).toList();
             justOne.questions = List.of(question);
             gameRepository.create(justOne, null);

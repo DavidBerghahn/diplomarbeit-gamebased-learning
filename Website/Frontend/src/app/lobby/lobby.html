@@ -111,6 +111,9 @@
                 @case ('DECISION') {
                   Bewertung
                 }
+                @case ('WAITING') {
+                  Warten
+                }
                 @case ('RESULT') {
                   Ergebnis
                 }
@@ -292,43 +295,72 @@
         }
         @if (r.justOne; as j) {
           @if (clueGame) {
-            @let isGuesser = multiplayer.connectionId === j.guesser;
+            @let isGuesser = j.guesser !== null && multiplayer.connectionId === j.guesser;
             @let canGiveClue =
-              currentPlayer()?.team === r.currentTeam &&
+              j.team !== null &&
+              currentPlayer()?.team === j.team &&
               !isGuesser &&
               !j.submitted.includes(multiplayer.connectionId || '');
             <section class="board-card brain-board clue-board">
-              <div class="brain-turn" [style.--team-color]="teamColor(r.currentTeam)">
-                Team {{ r.currentTeam + 1 }} · {{ playerName(j.guesser) }} rät
-              </div>
+              @let shownTeam = j.phase === 'NUMBER' ? j.drawTeam : j.team;
+              @if (shownTeam !== null) {
+                <div class="brain-turn" [style.--team-color]="teamColor(shownTeam)">
+                  Team {{ shownTeam + 1 }}
+                  @if (j.guesser) {
+                    · {{ playerName(j.guesser) }}
+                  }
+                </div>
+              }
 
               @if (j.phase === 'NUMBER' && r.phase === 'PLAYING') {
                 <h2>Verdeckte Karte wählen</h2>
-                @if (isGuesser) {
-                  <div class="brain-cards clue-cards">
-                    @for (n of [1, 2, 3, 4, 5]; track n) {
-                      <button
-                        type="button"
-                        class="brain-card"
-                        [disabled]="busy()"
-                        [attr.aria-label]="'Verdeckte Karte ' + n + ' wählen'"
-                        (click)="justOne('number', { number: n })"
-                      >
-                        <span class="brain-card-number">{{ n }}</span>
-                      </button>
-                    }
-                  </div>
-                } @else {
-                  <p class="clue-status">
-                    Warte, bis {{ playerName(j.guesser) }} eine Karte gewählt hat.
-                  </p>
+                @if (!isGuesser || currentPlayer()?.team !== j.drawTeam) {
+                  <p class="clue-status">Team {{ (j.drawTeam ?? 0) + 1 }} zieht als Nächstes.</p>
                 }
+                <div class="brain-cards clue-cards">
+                  @for (n of clueCardNumbers(j.potSize); track n) {
+                    <button
+                      type="button"
+                      class="brain-card"
+                      [class.resolved]="j.takenNumbers.includes(n)"
+                      [disabled]="
+                        busy() ||
+                        !isGuesser ||
+                        currentPlayer()?.team !== j.drawTeam ||
+                        j.takenNumbers.includes(n)
+                      "
+                      [attr.aria-label]="
+                        'Verdeckte Karte ' +
+                        n +
+                        (j.takenNumbers.includes(n) ? ', bereits gezogen' : '')
+                      "
+                      (click)="justOne('number', { number: n })"
+                    >
+                      <span class="brain-card-number">{{ n }}</span>
+                    </button>
+                  }
+                </div>
+              } @else if (j.phase === 'WAITING' || (j.phase === 'DECISION' && !j.reviewId)) {
+                <h2>
+                  {{
+                    j.submittedTeams === r.teams.length
+                      ? 'Der Host bewertet'
+                      : 'Warten auf die Tipps'
+                  }}
+                </h2>
+                <p class="clue-status" role="status">
+                  {{ j.submittedTeams }} von {{ r.teams.length }} Teams haben getippt.
+                </p>
+              } @else if (j.phase === 'RESULT') {
+                <h2>
+                  {{ r.phase === 'FINISHED' ? 'Auswertung abgeschlossen' : 'Runde ausgewertet' }}
+                </h2>
               } @else {
                 @if (j.phase === 'CLUES') {
                   <h2>Hinweise sammeln</h2>
                 } @else if (j.phase === 'GUESS') {
                   <h2>Welcher Begriff ist gesucht?</h2>
-                } @else if (j.phase === 'DECISION' || j.phase === 'RESULT') {
+                } @else if (j.phase === 'DECISION') {
                   <h2>Teamversuch</h2>
                 }
 
@@ -362,10 +394,7 @@
                     <h3 id="clue-hint-title">Hinweise</h3>
                     <ul class="clue-hints">
                       @for (clue of j.clues; track $index) {
-                        @if (
-                          !clue.duplicate ||
-                          (isHost() && (j.phase === 'DECISION' || j.phase === 'RESULT'))
-                        ) {
+                        @if (!clue.duplicate || (isHost() && j.phase === 'DECISION')) {
                           <li [class.duplicate]="clue.duplicate">
                             {{ clue.text }}{{ clue.duplicate ? ' · doppelt' : '' }}
                           </li>
@@ -380,7 +409,7 @@
             @if (
               j.phase === 'CLUES' ||
               j.phase === 'GUESS' ||
-              j.phase === 'DECISION' ||
+              (j.phase === 'DECISION' && isHost() && j.reviewId) ||
               (j.phase === 'RESULT' && r.phase === 'PLAYING' && isHost())
             ) {
               <section class="control-card brain-controls clue-controls" aria-label="Spielaktionen">
@@ -431,7 +460,7 @@
                           type="button"
                           class="design-button"
                           [disabled]="busy()"
-                          (click)="justOne('judge', { correct: true })"
+                          (click)="justOne('judge', { reviewId: j.reviewId, correct: true })"
                         >
                           Gültig · +1 Punkt
                         </button>
@@ -439,7 +468,7 @@
                           type="button"
                           class="design-button design-button--secondary"
                           [disabled]="busy()"
-                          (click)="justOne('judge', { correct: false })"
+                          (click)="justOne('judge', { reviewId: j.reviewId, correct: false })"
                         >
                           Ungültig · kein Punkt
                         </button>
@@ -455,7 +484,7 @@
                       [disabled]="busy()"
                       (click)="justOne('next')"
                     >
-                      Nächstes Team
+                      Nächste Karte
                     </button>
                   }
                 }
@@ -522,7 +551,9 @@
               [style.--team-color]="teamColor(team.number)"
               [class.current]="
                 r.phase === 'PLAYING' &&
-                team.number === r.currentTeam &&
+                (clueGame
+                  ? team.number === (r.justOne?.drawTeam ?? r.justOne?.team)
+                  : team.number === r.currentTeam) &&
                 !team.passed &&
                 !team.eliminated
               "
@@ -539,9 +570,13 @@
                         ? 'für diese Runde ausgesetzt'
                         : r.phase === 'FINISHED'
                           ? 'beendet'
-                          : team.number === r.currentTeam
-                            ? 'am Zug'
-                            : 'wartet'
+                          : clueGame
+                            ? r.justOne?.phase === 'NUMBER' && team.number === r.justOne?.drawTeam
+                              ? 'zieht eine Karte'
+                              : ''
+                            : team.number === r.currentTeam
+                              ? 'am Zug'
+                              : 'wartet'
                   }}</em>
                 }
                 <div class="members">

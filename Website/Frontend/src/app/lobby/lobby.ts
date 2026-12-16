@@ -190,10 +190,15 @@ export class Lobby implements OnInit, OnDestroy {
     const room = this.room();
     if (room) await this.run(() => this.multiplayer.retrySave(room.code));
   }
+  clueCardNumbers(size: number): number[] {
+    return Array.from({ length: size }, (_, index) => index + 1);
+  }
+
   async justOne(action: string, data: Record<string, unknown> = {}): Promise<void> {
     const room = this.room();
-    if (!room) return;
-    await this.run(() => this.multiplayer.justOne(room.code, action, data));
+    if (!room?.justOne || this.busy()) return;
+    const round = room.justOne.round;
+    await this.run(() => this.multiplayer.justOne(room.code, action, { round, ...data }));
     if (!this.error()) {
       this.clueDraft.set('');
       this.guessDraft.set('');

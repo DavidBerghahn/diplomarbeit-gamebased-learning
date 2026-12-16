@@ -34,11 +34,12 @@ class ClassroomIntegrationTest {
         user.schoolClass="5TEST";user.role=role;user.active=true;
         QuarkusTransaction.requiringNew().run(()->em.persist(user));return user;
     }
-    private Game game(String type, AppUser owner) {
+    private Game game(String type, AppUser owner) { return game(type, owner, 5); }
+    private Game game(String type, AppUser owner, int words) {
         Game game=new Game();game.id=UUID.randomUUID().toString();game.name="Testspiel";game.gameType=type;
         Question question=new Question();question.text="Programmieren";question.type="JustOne".equals(type)?"JUST_ONE":"TRUE_FALSE";
         if ("JustOne".equals(type)) {
-            for (int i=1;i<=5;i++) {AnswerOption option=new AnswerOption();option.text="Geheim"+i;question.answerOptions.add(option);}
+            for (int i=1;i<=words;i++) {AnswerOption option=new AnswerOption();option.text="Geheim"+i;question.answerOptions.add(option);}
         } else {
             question.smart10Cards=new ArrayList<>();
             for (int i=1;i<=12;i++) question.smart10Cards.add(new Smart10Card(null,i,"Aussage"+i,true));
@@ -65,6 +66,10 @@ class ClassroomIntegrationTest {
         engine.tickets=tickets;engine.feature=feature;engine.store=store;engine.objectMapper=mapper;return engine;
     }
     private ObjectNode request(String code) {return mapper.createObjectNode().put("code",code);}
+    private ObjectNode clueAction(String code, String action) { return request(code).put("round", 0).put("action", action); }
+    private JsonNode clueView(Client client) throws Exception {
+        return mapper.readTree(client.messages().getLast()).path("data").path("justOne");
+    }
     private ObjectNode create(Game game,int teams, boolean hostPlays) {
         return mapper.createObjectNode().put("gameId",game.id).put("teamCount",teams).put("hostPlays",hostPlays).put("turnSeconds",5);
     }
@@ -382,13 +387,13 @@ class ClassroomIntegrationTest {
             Client guesser=guesserId.equals(a.connection().id())?a:b;
             Client other=guesser==a?b:a;
             assertFalse(guesser.messages().getLast().contains("Geheim"));
-            engine.justOne(guesser.connection(),request(code).put("action","number").put("number",2));
+            engine.justOne(guesser.connection(),clueAction(code,"number").put("number",2));
             assertFalse(guesser.messages().getLast().contains("Geheim"));
             assertTrue(other.messages().getLast().contains("Geheim2"));
-            assertThrows(IllegalArgumentException.class,()->engine.justOne(guesser.connection(),request(code).put("action","clue").put("text","x")));
-            engine.justOne(other.connection(),request(code).put("action","clue").put("text","Hinweis"));
-            engine.justOne(guesser.connection(),request(code).put("action","guess").put("text","Geheim2"));
-            JsonNode finished=mapper.valueToTree(engine.justOne(host.connection(),request(code).put("action","judge").put("correct",true)));
+            assertThrows(IllegalArgumentException.class,()->engine.justOne(guesser.connection(),clueAction(code,"clue").put("text","x")));
+            engine.justOne(other.connection(),clueAction(code,"clue").put("text","Hinweis"));
+            engine.justOne(guesser.connection(),clueAction(code,"guess").put("text","Geheim2"));
+            JsonNode finished=mapper.valueToTree(engine.justOne(host.connection(),clueAction(code,"judge").put("reviewId",clueView(host).path("reviewId").asText()).put("correct",true)));
             assertEquals("FINISHED",finished.path("phase").asText());
             assertEquals(1,store.totalPoints(tickets.actor(a.connection().id()).userId()));
             String attempt=finished.path("justOne").path("attempts").get(0).path("id").asText();
@@ -401,6 +406,164 @@ class ClassroomIntegrationTest {
             assertThrows(jakarta.ws.rs.ForbiddenException.class,()->store.invalidateJustOne(UUID.fromString(finished.path("sessionId").asText()),UUID.fromString(attempt),tickets.actor(a.connection().id()).userId()));
         } finally {engine.stopClock();}
     }
+    @Test void clueJamDrawsInOrderAndOnlyReviewsAfterAllTeamsGuess() throws Exception {
+        MultiplayerGameService engine = engine();
+        try {
+            AppUser owner = user(UserRole.TEACHER);
+            Client host = client(owner);
+            String code = engine.createRoom(host.connection(), create(game("JustOne", owner, 6), 6, false)).get("code").toString();
+            Map<String, Client> players = new LinkedHashMap<>();
+            Map<Integer, List<Client>> byTeam = new LinkedHashMap<>();
+            for (int i = 0; i < 12; i++) {
+                Client player = client(user(UserRole.STUDENT));
+                players.put(player.connection().id(), player);
+                engine.joinRoom(player.connection(), request(code));
+                int team = i / 2;
+                engine.chooseTeam(host.connection(), request(code).put("playerId", player.connection().id()).put("team", team));
+                byTeam.computeIfAbsent(team, unused -> new ArrayList<>()).add(player);
+            }
+            engine.startRoom(host.connection(), request(code));
+            List<Client> guessers = new ArrayList<>();
+            List<Client> helpers = new ArrayList<>();
+            for (int team = 0; team < 6; team++) {
+                JsonNode draw = clueView(host);
+                assertEquals(6, draw.path("potSize").asInt());
+                assertEquals(team, draw.path("drawTeam").asInt());
+                assertEquals(team, draw.path("takenNumbers").size());
+                Client guesser = players.get(draw.path("guesser").asText());
+                Client helper = byTeam.get(team).stream().filter(member -> member != guesser).findFirst().orElseThrow();
+                guessers.add(guesser);
+                helpers.add(helper);
+                if (team > 0) {
+                    assertThrows(IllegalArgumentException.class, () ->
+                            engine.justOne(guesser.connection(), clueAction(code, "number").put("number", 1)));
+                }
+                JsonNode response = mapper.valueToTree(engine.justOne(guesser.connection(),
+                        clueAction(code, "number").put("number", team + 1)));
+                assertFalse(response.toString().contains("Geheim"));
+                if (team < 5) assertEquals("NUMBER", clueView(helper).path("phase").asText());
+            }
+            for (int team = 0; team < 6; team++) {
+                Client helper = helpers.get(team);
+                assertEquals("Geheim" + (team + 1), clueView(helper).path("word").asText());
+                assertFalse(clueView(guessers.get(team)).has("word"));
+            }
+            // One team can tip while another still awaits its clue.
+            engine.justOne(helpers.getFirst().connection(), clueAction(code, "clue").put("text", "ErsterHinweis"));
+            assertEquals("GUESS", clueView(guessers.getFirst()).path("phase").asText());
+            assertEquals("CLUES", clueView(guessers.getLast()).path("phase").asText());
+            engine.justOne(guessers.getFirst().connection(), clueAction(code, "guess").put("text", "Geheim1"));
+            assertEquals("WAITING", clueView(guessers.getFirst()).path("phase").asText());
+            assertEquals(1, clueView(host).path("submittedTeams").asInt());
+            assertThrows(IllegalArgumentException.class, () ->
+                    engine.justOne(host.connection(), clueAction(code, "judge").put("correct", true)));
+            for (int team = 1; team < 6; team++) {
+                engine.justOne(helpers.get(team).connection(), clueAction(code, "clue").put("text", "Hinweis" + team));
+                JsonNode response = mapper.valueToTree(engine.justOne(guessers.get(team).connection(),
+                        clueAction(code, "guess").put("text", "Geheim" + (team + 1))));
+                assertFalse(response.toString().contains("Geheim"));
+            }
+            assertEquals(6, clueView(host).path("submittedTeams").asInt());
+            assertEquals("Geheim1", clueView(host).path("word").asText());
+            assertEquals("Geheim1", clueView(host).path("guess").asText());
+            assertEquals("ErsterHinweis", clueView(host).path("clues").get(0).path("text").asText());
+            assertFalse(clueView(helpers.getLast()).has("word"));
+            assertTrue(clueView(helpers.getLast()).path("guess").isNull());
+            String first = clueView(host).path("reviewId").asText();
+            ObjectNode verdict = clueAction(code, "judge").put("reviewId", first).put("correct", true);
+            assertThrows(IllegalArgumentException.class, () -> engine.justOne(helpers.getFirst().connection(), verdict));
+            engine.justOne(host.connection(), verdict);
+            assertThrows(IllegalArgumentException.class, () -> engine.justOne(host.connection(), verdict));
+            for (int team = 1; team < 6; team++) {
+                JsonNode review = clueView(host);
+                assertEquals(team, review.path("team").asInt());
+                engine.justOne(host.connection(), clueAction(code, "judge")
+                        .put("reviewId", review.path("reviewId").asText()).put("correct", false));
+            }
+            JsonNode finished = mapper.readTree(host.messages().getLast()).path("data");
+            assertEquals("FINISHED", finished.path("phase").asText());
+            assertFalse(finished.path("sessionId").isNull());
+            assertEquals(1, store.totalPoints(tickets.actor(guessers.getFirst().connection().id()).userId()));
+            assertEquals(0, store.totalPoints(tickets.actor(guessers.getLast().connection().id()).userId()));
+        } finally { engine.stopClock(); }
+    }
+
+    @Test void legacyClueJamPotAcceptsFiveTeamsAndRejectsSix() throws Exception {
+        MultiplayerGameService engine = engine();
+        try {
+            AppUser owner = user(UserRole.TEACHER);
+            Game legacy = game("JustOne", owner, 5);
+            List<Client> players = new ArrayList<>();
+            for (int i = 0; i < 12; i++) players.add(client(user(UserRole.STUDENT)));
+            Client host = client(owner);
+            String sixTeams = engine.createRoom(host.connection(), create(legacy, 6, false)).get("code").toString();
+            for (Client player : players) engine.joinRoom(player.connection(), request(sixTeams));
+            var missingWord = assertThrows(IllegalArgumentException.class,
+                    () -> engine.startRoom(host.connection(), request(sixTeams)));
+            assertTrue(missingWord.getMessage().contains("sechsten Begriff"));
+            engine.leaveRoom(host.connection(), request(sixTeams));
+            String fiveTeams = engine.createRoom(host.connection(), create(legacy, 5, false)).get("code").toString();
+            for (Client player : players.subList(0, 10)) engine.joinRoom(player.connection(), request(fiveTeams));
+            engine.startRoom(host.connection(), request(fiveTeams));
+            assertEquals(5, clueView(host).path("potSize").asInt());
+            engine.leave(players.getFirst().connection());
+            assertTrue(host.messages().getLast().contains("room_closed"));
+            assertThrows(IllegalStateException.class, () -> engine.retrySave(host.connection(), request(fiveTeams)));
+            assertEquals(0, store.totalPoints(tickets.actor(players.get(1).connection().id()).userId()));
+        } finally { engine.stopClock(); }
+    }
+
+    @Test void clueJamOpensTheNextPotOnlyAfterReview() throws Exception {
+        MultiplayerGameService engine = engine();
+        try {
+            AppUser owner = user(UserRole.TEACHER);
+            Game twoCards = game("JustOne", owner, 6);
+            Question second = new Question();
+            second.type = "JUST_ONE";
+            second.text = "Zweite Karte";
+            for (int i = 1; i <= 6; i++) {
+                AnswerOption option = new AnswerOption();
+                option.text = "Ziel" + i;
+                second.answerOptions.add(option);
+            }
+            twoCards.questions.add(second);
+            games.update(twoCards.id, twoCards).orElseThrow();
+
+            Client host = client(owner);
+            Client a = client(user(UserRole.STUDENT));
+            Client b = client(user(UserRole.STUDENT));
+            String code = engine.createRoom(host.connection(), create(twoCards, 1, false)).get("code").toString();
+            engine.joinRoom(a.connection(), request(code));
+            engine.joinRoom(b.connection(), request(code));
+            engine.startRoom(host.connection(), request(code));
+            Client guesser = clueView(host).path("guesser").asText().equals(a.connection().id()) ? a : b;
+            Client helper = guesser == a ? b : a;
+            engine.justOne(guesser.connection(), clueAction(code, "number").put("number", 3));
+            engine.justOne(helper.connection(), clueAction(code, "clue").put("text", "Hinweis"));
+            engine.justOne(guesser.connection(), clueAction(code, "guess").put("text", "Geheim3"));
+            assertThrows(IllegalArgumentException.class, () -> engine.justOne(host.connection(), clueAction(code, "next")));
+            engine.justOne(host.connection(), clueAction(code, "judge")
+                    .put("reviewId", clueView(host).path("reviewId").asText()).put("correct", true));
+            JsonNode between = mapper.readTree(host.messages().getLast()).path("data");
+            assertEquals("PLAYING", between.path("phase").asText());
+            assertTrue(between.path("sessionId").isNull());
+            assertEquals("RESULT", between.path("justOne").path("phase").asText());
+            assertEquals(1, between.path("teams").get(0).path("points").asInt());
+
+            engine.justOne(host.connection(), clueAction(code, "next"));
+            JsonNode draw = clueView(host);
+            assertEquals("NUMBER", draw.path("phase").asText());
+            assertEquals(1, draw.path("round").asInt());
+            assertEquals(0, draw.path("takenNumbers").size());
+            Client nextGuesser = draw.path("guesser").asText().equals(a.connection().id()) ? a : b;
+            assertThrows(IllegalArgumentException.class, () ->
+                    engine.justOne(nextGuesser.connection(), clueAction(code, "number").put("number", 3)));
+            engine.justOne(nextGuesser.connection(), clueAction(code, "number").put("round", 1).put("number", 3));
+            Client nextHelper = nextGuesser == a ? b : a;
+            assertEquals("Ziel3", clueView(nextHelper).path("word").asText());
+        } finally { engine.stopClock(); }
+    }
+
     @Test void ticketReplayAndForeignPrivateGameAreRejected() {
         MultiplayerGameService engine=engine();
         try {

@@ -26,7 +26,7 @@ class GameResourceTest {
         org.junit.jupiter.api.Assertions.assertEquals(12,smart10.load(sample.id).questions().getFirst().cards().size());
         var justOne=games.findById("sample-just-one-programming").orElseThrow();
         org.junit.jupiter.api.Assertions.assertTrue(justOne.playable());
-        org.junit.jupiter.api.Assertions.assertEquals(5,justOne.questions.getFirst().answerOptions.size());
+        org.junit.jupiter.api.Assertions.assertEquals(6,justOne.questions.getFirst().answerOptions.size());
         given().get("/api/games/{id}",legacy.id).then().statusCode(200)
                 .body("spielbar",org.hamcrest.Matchers.equalTo(false))
                 .body("startHinweis",notNullValue());

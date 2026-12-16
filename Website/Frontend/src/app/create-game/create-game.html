@@ -2,7 +2,7 @@
   <header class="page-header">
     <div class="header-copy">
       <span class="eyebrow">Spielstudio</span>
-      <h1>Spiel erstellen</h1>
+      <h1>{{ editId || editingGame ? 'Clue Jam bearbeiten' : 'Spiel erstellen' }}</h1>
     </div>
   </header>
   <form (ngSubmit)="submit()" class="creation-layout">
@@ -12,14 +12,14 @@
         <div class="game-type-grid">
           <button
             type="button"
-            [disabled]="aiBusy()"
+            [disabled]="aiBusy() || !!editId || !!editingGame"
             [class.selected]="!justOne"
             (click)="selectGameType('smart10')"
           >
             Brain 12</button
           ><button
             type="button"
-            [disabled]="aiBusy()"
+            [disabled]="aiBusy() || !!editId || !!editingGame"
             [class.selected]="justOne"
             (click)="selectGameType('just-one')"
           >
@@ -69,7 +69,7 @@
           >Ausgangspunkt<select
             name="creationMode"
             [(ngModel)]="creationMode"
-            [disabled]="aiBusy()"
+            [disabled]="aiBusy() || !!editId || !!editingGame"
           >
             <option value="new-questions">Neue Inhalte oder CSV-Import</option>
             <option value="reuse-game">Bestehendes Spiel kopieren</option>
@@ -99,6 +99,11 @@
                   (change)="toggleQuestion(index)"
                 />{{ question.frage }}</label
               >
+            }
+            @if (justOne && selectedQuestions.size) {
+              <button type="button" class="design-button" (click)="editSelectedClueCards()">
+                Ausgewählte Karten im Editor ergänzen
+              </button>
             }
           }
         }
@@ -439,7 +444,11 @@
       }
       <div class="bottom-actions">
         <a routerLink="/myGames">Abbrechen</a
-        ><button type="submit" class="save-button" [disabled]="busy || submitted || aiBusy()">
+        ><button
+          type="submit"
+          class="save-button"
+          [disabled]="busy || submitted || aiBusy() || (!!editId && !editingGame)"
+        >
           {{ busy ? 'Speichert …' : submitted ? 'Gespeichert' : 'Spiel speichern' }}
         </button>
       </div>
@@ -448,7 +457,7 @@
       <section class="tip-card">
         <h2>Gemeinsam lernen</h2>
         <p>
-          Brain 12: zwölf Karten je zentraler Frage. Clue Jam: fünf Begriffe je Karte, die Ratenden
+          Brain 12: zwölf Karten je zentraler Frage. Clue Jam: sechs Begriffe je Karte, die Ratenden
           wählen nur eine Zahl.
         </p>
       </section>

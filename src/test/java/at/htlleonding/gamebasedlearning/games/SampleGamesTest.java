@@ -49,7 +49,7 @@ class SampleGamesTest {
         var justOne = games.findById("sample-just-one-programming").orElseThrow();
         assertNotNull(justOne.currentVersionId);
         assertEquals("JUST_ONE", justOne.questions.getFirst().type);
-        assertEquals(5, justOne.questions.getFirst().answerOptions.size());
+        assertEquals(6, justOne.questions.getFirst().answerOptions.size());
     }
 
     @Test

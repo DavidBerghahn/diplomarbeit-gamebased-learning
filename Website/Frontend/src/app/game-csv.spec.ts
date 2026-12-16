@@ -7,7 +7,7 @@ describe('CSV game import', () => {
       const result = parseGameCsv(csvTemplate(mode), mode === 'JUST_ONE');
       expect(result).toHaveLength(1);
       expect(mode === 'JUST_ONE' ? result[0].antwortmoeglichkeiten : result[0].karten).toHaveLength(
-        mode === 'JUST_ONE' ? 5 : 12,
+        mode === 'JUST_ONE' ? 6 : 12,
       );
     },
   );
@@ -18,6 +18,10 @@ describe('CSV game import', () => {
     expect(() =>
       parseGameCsv(csvTemplate('TRUE_FALSE').split('\r\n').slice(0, -1).join('\r\n'), false),
     ).toThrow(/Kartenanzahl/);
+  });
+  it('requires a sixth term in a Clue Jam CSV', () => {
+    const fiveTerms = csvTemplate('JUST_ONE').split('\r\n').slice(0, -1).join('\r\n');
+    expect(() => parseGameCsv(fiveTerms, true)).toThrow(/Kartenanzahl/);
   });
   it('supports quoted delimiters, escaped quotes, and multiline text', () => {
     const csv = csvTemplate('TRUE_FALSE').replace('Begriff 1;', '"Ein; ""Zitat""\nmehrzeilig";');

@@ -88,7 +88,6 @@ public class GameSocket {
         };
         if ("mp_leave".equals(type)) return response(requestId, "room_left", data);
         data.put("selfId", connection.id());
-        multiplayerGameService.personalize(data, connection);
         return response(requestId, "room_state", data);
     }
 

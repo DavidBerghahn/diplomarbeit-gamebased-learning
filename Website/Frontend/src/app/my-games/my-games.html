@@ -59,6 +59,14 @@
                 {{ game.fach || 'Kein Fach' }} · {{ game.fragen.length }}
                 {{ game.fragen.length === 1 ? 'Frage' : 'Fragen' }}
               </div>
+              @if (game.spiel_typ === 'JustOne') {
+                <a
+                  class="design-button design-button--secondary"
+                  routerLink="/createGame"
+                  [queryParams]="{ editClueJam: game.id }"
+                  >Bearbeiten</a
+                >
+              }
               <button
                 type="button"
                 class="design-button"

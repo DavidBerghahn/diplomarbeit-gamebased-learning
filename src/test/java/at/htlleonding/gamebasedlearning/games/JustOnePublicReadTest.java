@@ -107,9 +107,14 @@ class JustOnePublicReadTest {
                 mapper.readTree(editable);
         edited.put("name", "Bearbeitetes Just One");
         io.restassured.RestAssured.given().contentType("application/json").body(edited.toString())
+                .put("/api/games/{id}", saved.id).then().statusCode(400);
+        ((com.fasterxml.jackson.databind.node.ArrayNode) edited.path("fragen").get(0).path("antwortmoeglichkeiten"))
+                .addObject().put("text", "Sechs");
+        io.restassured.RestAssured.given().contentType("application/json").body(edited.toString())
                 .put("/api/games/{id}", saved.id).then().statusCode(200);
         em.clear();
         assertEquals("Bearbeitetes Just One", games.findById(saved.id).orElseThrow().name);
+        assertEquals(6, games.findById(saved.id).orElseThrow().questions.getFirst().answerOptions.size());
         assertEquals(secret, games.findById(saved.id).orElseThrow()
                 .questions.getFirst().answerOptions.getFirst().text);
         assertFalse(io.restassured.RestAssured.given().get("/api/games/{id}", saved.id).then().statusCode(200)

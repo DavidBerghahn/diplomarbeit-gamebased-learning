@@ -58,9 +58,17 @@ export interface MultiplayerRoomState {
   turnSeconds: number;
   sessionId: string | null;
   saveError: string | null;
+  clueRevision?: number;
   justOne?: {
-    phase: string;
-    guesser: string;
+    phase: 'NUMBER' | 'CLUES' | 'GUESS' | 'WAITING' | 'DECISION' | 'RESULT';
+    guesser: string | null;
+    round: number;
+    potSize: number;
+    takenNumbers: number[];
+    drawTeam: number | null;
+    team: number | null;
+    submittedTeams: number;
+    reviewId: string | null;
     number: number | null;
     word?: string;
     guess: string | null;
@@ -234,8 +242,18 @@ export class MultiplayerWebSocketService {
       this.error.set(response.message ?? 'Raum geschlossen.');
     }
     if (response.type === 'room_state' && response.data) {
-      const selfId = response.data.selfId ?? this.room()?.selfId;
-      this.room.set(selfId ? { ...response.data, selfId } : response.data);
+      const incoming = response.data;
+      const current = this.room();
+      // A direct reply can arrive after a newer broadcast from a different team's action.
+      const olderClueState =
+        incoming.code === current?.code &&
+        incoming.clueRevision !== undefined &&
+        current.clueRevision !== undefined &&
+        incoming.clueRevision < current.clueRevision;
+      if (!olderClueState) {
+        const selfId = incoming.selfId ?? current?.selfId;
+        this.room.set(selfId ? { ...incoming, selfId } : incoming);
+      }
     }
     if (!response.requestId) return;
     const request = this.pending.get(response.requestId);

@@ -159,11 +159,11 @@ Zufallszuweisung SHALL die Teamgrößen höchstens um eins unterscheiden lassen.
 - **THEN** wird der Start ohne ausdrückliche Hostbestätigung abgewiesen
 
 ### Requirement: Just One mit getrennten Spieleransichten
-Just One SHALL synchronisierte Räume mit mindestens zwei Personen pro Team und fünf Begriffen pro Karte verwenden. Der Ratende SHALL nur Nummern auswählen und den Zielbegriff bis zur Auflösung nicht über seine Spielverbindung erhalten. Mitspieler SHALL Hinweise senden; doppelte Hinweise SHALL ausgeblendet werden. Der Host SHALL bewerten und ungültige Versuche auch nach Spielende idempotent zurücknehmen können; dafür vergebene Punkte SHALL genau einmal vom Team und allen Mitgliedern abgezogen werden.
+Clue Jam (technisch Just One) SHALL synchronisierte Räume mit mindestens zwei Personen pro Team verwenden. Kartenauswahl, parallele Teamzüge und Bewertung SHALL den Anforderungen von `parallel-clue-jam` entsprechen. Mitspieler SHALL Hinweise senden und doppelte Hinweise SHALL für den Ratenden ausgeblendet bleiben. Der Host SHALL ungültige Versuche auch nach Spielende idempotent zurücknehmen können; dafür vergebene Punkte SHALL genau einmal vom Team und allen Mitgliedern abgezogen werden.
 
 #### Scenario: Ratender wählt eine Nummer
 - **WHEN** der Ratende eine Nummer auswählt
-- **THEN** erhalten nur die anderen Verbindungen den Zielbegriff; der Ratende wartet auf die Hinweise
+- **THEN** erhalten nach Abschluss der Kartenauswahl nur die Hinweisgeber seines Teams den Zielbegriff und der Ratende wartet auf die Hinweise
 
 #### Scenario: Allgemeine Spielabrufe verraten keine Zielwörter
 - **WHEN** ein Just-One-Spiel über normale HTTP-Listen, gruppierte Listen, Typfilter oder Details sowie über die entsprechenden WebSocket-Katalogbefehle geladen wird

@@ -77,9 +77,9 @@ public class Game extends PanacheEntityBase {
                 catch (IllegalArgumentException invalid) {
                     return "Jede Brain-12-Frage benötigt zwölf vollständige Karten mit passenden Lösungen.";
                 }
-            } else if (question.answerOptions == null || question.answerOptions.size() != 5
+            } else if (question.answerOptions == null || (question.answerOptions.size() != 5 && question.answerOptions.size() != 6)
                     || question.answerOptions.stream().anyMatch(option -> option == null || option.text == null || option.text.isBlank()))
-                return "Jede Clue-Jam-Karte benötigt fünf vollständige Begriffe.";
+                return "Jede Clue-Jam-Karte benötigt fünf oder sechs vollständige Begriffe.";
         }
         return null;
     }
