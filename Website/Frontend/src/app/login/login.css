@@ -1,10 +1,3 @@
-@font-face {
-  font-family: 'superior';
-  src: url('../../assets/fonts/lt_superior/LTSuperior-Light.ttf');
-  font-weight: bold;
-  font-style: normal;
-}
-
 .login-page {
   min-height: 100vh;
   display: flex;
@@ -12,7 +5,7 @@
   justify-content: center;
   background: #ffffff;
   color: #004b8a;
-  font-family: superior, Arial, sans-serif;
+  font-family: var(--app-body);
 }
 
 .login-panel {
@@ -103,4 +96,22 @@ button:hover,
 .profile-box span,
 .message {
   font-size: 14px;
+}
+.app-content .login-page {
+  min-height: 100dvh;
+}
+.login-page .login-panel {
+  width: min(100%, 45rem);
+  padding: clamp(1.25rem, 4vw, 2.75rem);
+  text-align: left;
+  background: var(--app-paper);
+}
+.login-panel .action-row {
+  justify-content: start;
+}
+.login-panel .profile-box {
+  background: #fff;
+}
+.login-panel button {
+  margin-top: 0.75rem;
 }

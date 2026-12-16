@@ -1,6 +1,5 @@
-<main class="just-one-page">
+<main class="design-page just-one-page">
   <div class="game-shell">
-
     <header class="game-title-bar">
       <div>
         <h1>{{ gameTitle }}</h1>
@@ -20,17 +19,13 @@
 
       <section class="info-card">
         <div class="info-card-title">Aktuelles Team</div>
-        <div
-          class="current-team-name"
-          [style.border-left-color]="currentTeam().color"
-        >
+        <div class="current-team-name" [style.border-left-color]="currentTeam().color">
           {{ currentTeam().name }}
         </div>
       </section>
     </aside>
 
     <section class="play-column">
-
       <div class="turn-header">
         <div>
           <div class="turn-label">Am Zug</div>
@@ -97,9 +92,7 @@
                   </div>
 
                   @if (hasSubmittedClue(member.name)) {
-                    <div class="clue-submitted">
-                      Hinweis abgegeben
-                    </div>
+                    <div class="clue-submitted">Hinweis abgegeben</div>
                   } @else {
                     <input
                       type="text"
@@ -108,10 +101,7 @@
                       (keyup.enter)="submitClue(member.name)"
                     />
 
-                    <button
-                      class="primary-button"
-                      (click)="submitClue(member.name)"
-                    >
+                    <button class="primary-button" (click)="submitClue(member.name)">
                       Abgeben
                     </button>
                   }
@@ -132,10 +122,7 @@
 
           <div class="clue-grid">
             @for (clue of clues(); track clue.memberName) {
-              <div
-                class="clue-card"
-                [class.duplicate]="clue.duplicate"
-              >
+              <div class="clue-card" [class.duplicate]="clue.duplicate">
                 <span class="clue-card-member">
                   {{ clue.memberName }}
                 </span>
@@ -145,21 +132,14 @@
                 </strong>
 
                 @if (clue.duplicate) {
-                  <span class="duplicate-label">
-                    Doppelt
-                  </span>
+                  <span class="duplicate-label"> Doppelt </span>
                 }
               </div>
             }
           </div>
 
           <div class="panel-actions">
-            <button
-              class="primary-button large"
-              (click)="startGuess()"
-            >
-              Zum Raten
-            </button>
+            <button class="primary-button large" (click)="startGuess()">Zum Raten</button>
           </div>
         </section>
       }
@@ -192,11 +172,7 @@
               (keyup.enter)="submitGuess()"
             />
 
-            <button
-              class="primary-button large"
-              [disabled]="!guess.trim()"
-              (click)="submitGuess()"
-            >
+            <button class="primary-button large" [disabled]="!guess.trim()" (click)="submitGuess()">
               Antwort abgeben
             </button>
           </div>
@@ -225,16 +201,11 @@
           </div>
 
           <div class="decision-clues">
-            <div class="decision-title">
-              Hinweise
-            </div>
+            <div class="decision-title">Hinweise</div>
 
             <div class="clue-grid">
               @for (clue of clues(); track clue.memberName) {
-                <div
-                  class="clue-card"
-                  [class.duplicate]="clue.duplicate"
-                >
+                <div class="clue-card" [class.duplicate]="clue.duplicate">
                   <span class="clue-card-member">
                     {{ clue.memberName }}
                   </span>
@@ -244,9 +215,7 @@
                   </strong>
 
                   @if (clue.duplicate) {
-                    <span class="duplicate-label">
-                      Doppelt
-                    </span>
+                    <span class="duplicate-label"> Doppelt </span>
                   }
                 </div>
               }
@@ -254,19 +223,9 @@
           </div>
 
           <div class="decision-actions">
-            <button
-              class="incorrect-button"
-              (click)="markIncorrect()"
-            >
-              Ungültig
-            </button>
+            <button class="incorrect-button" (click)="markIncorrect()">Ungültig</button>
 
-            <button
-              class="correct-button"
-              (click)="markCorrect()"
-            >
-              Gültig
-            </button>
+            <button class="correct-button" (click)="markCorrect()">Gültig</button>
           </div>
         </section>
       }
@@ -283,7 +242,6 @@
           <div class="round-results">
             @for (result of roundResults(); track result.teamName) {
               <article class="round-result-card">
-
                 <div class="result-header">
                   <div>
                     <strong>{{ result.teamName }}</strong>
@@ -305,16 +263,11 @@
                 </div>
 
                 <div class="result-clues">
-                  <span class="result-section-title">
-                    Hinweise
-                  </span>
+                  <span class="result-section-title"> Hinweise </span>
 
                   <div class="result-clue-list">
                     @for (clue of result.clues; track clue.memberName) {
-                      <div
-                        class="result-clue"
-                        [class.duplicate]="clue.duplicate"
-                      >
+                      <div class="result-clue" [class.duplicate]="clue.duplicate">
                         <span>{{ clue.memberName }}</span>
                         <strong>{{ clue.word }}</strong>
 
@@ -330,22 +283,15 @@
                   <span>Antwort</span>
                   <strong>{{ result.guess }}</strong>
                 </div>
-
               </article>
             }
           </div>
 
           <div class="panel-actions">
-            <button
-              class="primary-button large"
-              (click)="nextRound()"
-            >
-              Nächste Runde
-            </button>
+            <button class="primary-button large" (click)="nextRound()">Nächste Runde</button>
           </div>
         </section>
       }
-
     </section>
 
     <aside class="teams-column">
@@ -376,9 +322,7 @@
                   </span>
 
                   @if (member.isGuesser) {
-                    <span class="guesser-badge">
-                      Rater
-                    </span>
+                    <span class="guesser-badge"> Rater </span>
                   }
                 </div>
               }
@@ -387,6 +331,5 @@
         }
       </div>
     </aside>
-
   </div>
 </main>

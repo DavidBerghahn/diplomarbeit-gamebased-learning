@@ -1,128 +1,78 @@
-<main class="my-games-page">
+<main class="design-page my-games-page">
   <header class="my-games-header">
-    <a routerLink="/home" class="back-link">← Startseite</a>
-    <div>
-      <span class="eyebrow">Meine Bibliothek</span>
-      <h1>Meine Spiele</h1>
-      <p>Verwalte deine Entwürfe, privaten und veröffentlichten Smart10-/Quizbattle-Spiele.</p>
-    </div>
-    <a routerLink="/createGame" class="create-link">＋ Spiel erstellen</a>
+    <h1>Meine Spiele</h1>
+    <a routerLink="/createGame" class="design-button"><app-icon name="plus" /> Spiel erstellen</a>
   </header>
 
   @if (showCreatedNotice()) {
     <div class="success-notice" role="status">
       <span>Spiel erstellt!</span>
-      <button type="button" aria-label="Erfolgsmeldung schließen" (click)="showCreatedNotice.set(false)">×</button>
+      <button
+        type="button"
+        aria-label="Erfolgsmeldung schließen"
+        (click)="showCreatedNotice.set(false)"
+      >
+        ×
+      </button>
     </div>
   }
 
   @if (loading()) {
-    <section class="state-card">Meine Spiele werden geladen…</section>
+    <p role="status">Meine Spiele werden geladen …</p>
   } @else if (error()) {
-    <section class="state-card error">
-      <strong>Spiele konnten nicht geladen werden.</strong><span>{{ error() }}</span
-      ><button type="button" (click)="loadGames()">Erneut versuchen</button>
+    <section class="state-card">
+      <p role="alert">{{ error() }}</p>
+      <button class="design-button design-button--secondary" type="button" (click)="loadGames()">
+        Erneut versuchen
+      </button>
     </section>
   } @else {
-    <section class="game-section">
-      <div class="section-title">
-        <div>
-          <span class="eyebrow">Noch nicht fertig</span>
-          <h2>Entwürfe</h2>
-        </div>
-        <span>{{ drafts().length }}</span>
-      </div>
-      <div class="game-grid">
-        @for (game of drafts(); track game.id) {
-          <article class="game-card draft">
-            <div class="card-top">
-              <span class="status-badge">Entwurf</span
-              ><span>{{ game.aenderungsdatum || game.erstellungsdatum | date: 'dd.MM.yyyy' }}</span>
-            </div>
-            <h3>{{ game.name }}</h3>
-            <p>{{ game.beschreibung || 'Noch keine Beschreibung vorhanden.' }}</p>
-            <div class="card-meta">
-              <span>{{ game.fragen.length }} zentrale Frage</span
-              ><span>{{ game.fach || 'Kein Fach' }}</span>
-            </div>
-            <div class="card-actions">
-              <button type="button" class="primary-action" (click)="changeStatus(game, 'PUBLIC')">
-                Veröffentlichen
-              </button>
-            </div>
-          </article>
-        } @empty {
-          <p class="empty">Keine Entwürfe vorhanden.</p>
-        }
-      </div>
-    </section>
-    <section class="game-section">
-      <div class="section-title">
-        <div>
-          <span class="eyebrow">Nur für dich</span>
-          <h2>Private Spiele</h2>
-        </div>
-        <span>{{ privateGames().length }}</span>
-      </div>
-      <div class="game-grid">
-        @for (game of privateGames(); track game.id) {
-          <article class="game-card private">
-            <div class="card-top">
-              <span class="status-badge">Privat</span
-              ><span>{{ game.aenderungsdatum || game.erstellungsdatum | date: 'dd.MM.yyyy' }}</span>
-            </div>
-            <h3>{{ game.name }}</h3>
-            <p>{{ game.beschreibung || 'Keine Beschreibung vorhanden.' }}</p>
-            <div class="card-meta">
-              <span>{{ game.fragen.length }} zentrale Frage</span
-              ><span>{{ game.fach || 'Kein Fach' }}</span>
-            </div>
-            <div class="card-actions">
-              <button type="button" class="secondary-action" (click)="changeStatus(game, 'PUBLIC')">
-                Veröffentlichen
-              </button>
-            </div>
-          </article>
-        } @empty {
-          <p class="empty">Keine privaten Spiele vorhanden.</p>
-        }
-      </div>
-    </section>
-    <section class="game-section">
-      <div class="section-title">
-        <div>
-          <span class="eyebrow">Im Katalog</span>
-          <h2>Veröffentlichte Spiele</h2>
-        </div>
-        <span>{{ publicGames().length }}</span>
-      </div>
-      <div class="game-grid">
-        @for (game of publicGames(); track game.id) {
-          <article class="game-card public">
-            <div class="card-top">
-              <span class="status-badge">Öffentlich</span
-              ><span>{{ game.aenderungsdatum || game.erstellungsdatum | date: 'dd.MM.yyyy' }}</span>
-            </div>
-            <h3>{{ game.name }}</h3>
-            <p>{{ game.beschreibung || 'Keine Beschreibung vorhanden.' }}</p>
-            <div class="card-meta">
-              <span>{{ game.fragen.length }} zentrale Frage</span
-              ><span>{{ game.fach || 'Kein Fach' }}</span>
-            </div>
-            <div class="card-actions">
+    @for (section of sections(); track section.status) {
+      <section class="game-section" [attr.aria-label]="section.title">
+        <h2>
+          {{ section.title }} <span>{{ section.games.length }}</span>
+        </h2>
+        <div class="game-grid">
+          @for (game of section.games; track game.id) {
+            <article
+              class="design-tile"
+              [class.design-tile--coral]="section.status === 'PRIVATE'"
+              [class.design-tile--gold]="section.status === 'DRAFT'"
+            >
+              <div class="card-top">
+                <span class="status-badge">{{ section.label }}</span>
+                <span>{{
+                  game.aenderungsdatum || game.erstellungsdatum | date: 'dd.MM.yyyy'
+                }}</span>
+              </div>
+              <div>
+                <span class="game-format"
+                  ><app-icon [name]="game.spiel_typ === 'JustOne' ? 'clue' : 'cards'" />
+                  {{ gameTypeLabel(game.spiel_typ) }}</span
+                >
+                <h3 class="tile-title">{{ gameTitleLabel(game.name) }}</h3>
+                @if (game.beschreibung) {
+                  <p>{{ game.beschreibung }}</p>
+                }
+              </div>
+              <div class="card-meta">
+                {{ game.fach || 'Kein Fach' }} · {{ game.fragen.length }}
+                {{ game.fragen.length === 1 ? 'Frage' : 'Fragen' }}
+              </div>
               <button
                 type="button"
-                class="secondary-action"
-                (click)="changeStatus(game, 'PRIVATE')"
+                class="design-button"
+                [class.design-button--secondary]="section.status === 'PUBLIC'"
+                (click)="changeStatus(game, section.status === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC')"
               >
-                Privat stellen
+                {{ section.status === 'PUBLIC' ? 'Privat stellen' : 'Veröffentlichen' }}
               </button>
-            </div>
-          </article>
-        } @empty {
-          <p class="empty">Keine veröffentlichten Spiele vorhanden.</p>
-        }
-      </div>
-    </section>
+            </article>
+          } @empty {
+            <p class="empty">Keine Spiele in dieser Kategorie.</p>
+          }
+        </div>
+      </section>
+    }
   }
 </main>

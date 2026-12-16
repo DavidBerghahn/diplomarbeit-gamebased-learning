@@ -1,10 +1,9 @@
-<main class="lobby-page multiplayer-page">
-  <nav class="page-nav">
-    <a routerLink="/home">← Startseite</a
-    ><button type="button" class="secondary-button" (click)="leave()">
-      Zurück zu den Spielen / Raum verlassen
+<main class="design-page lobby-page multiplayer-page">
+  <div class="page-nav">
+    <button type="button" class="secondary-button" (click)="leave()">
+      {{ room() ? 'Raum verlassen' : 'Lobby abbrechen' }}
     </button>
-  </nav>
+  </div>
   @if (loading()) {
     <p>Spielraum wird vorbereitet …</p>
   }
@@ -15,7 +14,7 @@
     @if (game(); as selectedGame) {
       <section class="setup-view">
         <span class="eyebrow">Gemeinsam spielen</span>
-        <h1>{{ selectedGame.name }}</h1>
+        <h1>{{ gameTitleLabel(selectedGame.name) }}</h1>
         @if (selectedGame.spielbar === false) {
           <p role="status">{{ selectedGame.startHinweis }}</p>
         }
@@ -65,7 +64,7 @@
             </button>
           </div>
         </div>
-        <p>Spielcodes gelten 24 Stunden. Just One benötigt mindestens zwei Spieler pro Team.</p>
+        <p>Spielcodes gelten 24 Stunden. Clue Jam benötigt mindestens zwei Spieler pro Team.</p>
         <button
           type="button"
           class="primary-action"
@@ -78,29 +77,47 @@
     }
   }
   @if (room(); as r) {
-    <header class="room-header">
-      <div>
-        <span class="eyebrow"
-          >{{ r.gameType }} ·
-          {{
-            r.phase === 'LOBBY'
-              ? 'Lobby'
-              : r.phase === 'FINISHED'
-                ? 'Zusammenfassung'
-                : 'Spiel läuft'
-          }}</span
-        >
-        <h1>{{ r.gameName }}</h1>
-        <p>
-          Spielcode <strong class="room-code">{{ r.code }}</strong>
-        </p>
-      </div>
-      <span class="phase-badge">{{ r.players.length }} Spieler</span>
-    </header>
+    @if (r.phase === 'PLAYING' && r.gameType === 'Smart10') {
+      <header class="brain-round-bar">
+        <div class="brain-round-name">
+          <h1 class="brain-brand">Brain 12</h1>
+          <span>{{ gameTitleLabel(r.gameName) }}</span>
+        </div>
+        <div class="brain-round-meta">
+          <strong>Frage {{ r.questionIndex + 1 }} / {{ r.questionsTotal }}</strong>
+          <span>Spielcode {{ r.code }} · Host {{ r.hostName }} {{ isHost() ? '(du)' : '' }}</span>
+        </div>
+        <div class="brain-round-counter" role="timer" aria-label="Restzeit">
+          <span>Restzeit</span><strong>{{ turnClock(turnSeconds()) }}</strong>
+        </div>
+      </header>
+    } @else {
+      <header class="room-header">
+        <div>
+          <span class="eyebrow"
+            >{{ gameTypeLabel(r.gameType) }} ·
+            {{
+              r.phase === 'LOBBY'
+                ? 'Lobby'
+                : r.phase === 'FINISHED'
+                  ? 'Zusammenfassung'
+                  : 'Spiel läuft'
+            }}</span
+          >
+          <h1>{{ gameTitleLabel(r.gameName) }}</h1>
+          <p>
+            Spielcode <strong class="room-code">{{ r.code }}</strong>
+          </p>
+        </div>
+        <span class="phase-badge">{{ r.players.length }} Spieler</span>
+      </header>
+    }
     @if (r.demo) {
       <p class="temporary-note">Demo: Dieses Ergebnis wird nicht gespeichert.</p>
     }
-    <p>Host: {{ r.hostName }} {{ isHost() ? '(du)' : '' }}</p>
+    @if (r.phase !== 'PLAYING' || r.gameType !== 'Smart10') {
+      <p>Host: {{ r.hostName }} {{ isHost() ? '(du)' : '' }}</p>
+    }
     @if (r.phase === 'LOBBY') {
       <section class="room-card">
         <h2>Verbundene Spieler</h2>
@@ -144,13 +161,15 @@
         }
       </section>
     }
-    <section class="game-grid">
+    <section
+      class="game-grid"
+      [class.brain-play-grid]="r.phase === 'PLAYING' && r.gameType === 'Smart10'"
+    >
       <div>
         @if (r.phase === 'PLAYING' && r.gameType === 'Smart10') {
-          <section class="board-card">
-            <div class="turn-banner">
-              <span>Frage {{ r.questionIndex + 1 }} / {{ r.questionsTotal }}</span
-              ><strong>Team {{ r.currentTeam + 1 }} ist dran</strong><b>{{ turnSeconds() }} s</b>
+          <section class="board-card brain-board">
+            <div class="brain-turn" [style.--team-color]="teamColor(r.currentTeam)">
+              Team {{ r.currentTeam + 1 }} ist am Zug
             </div>
             <h2>{{ r.currentQuestion.prompt }}</h2>
             @if (r.lastAnswer; as feedback) {
@@ -164,11 +183,11 @@
                 ><span>{{ feedback.answeredBy }} · Lösung: {{ feedback.solution }}</span>
               </div>
             }
-            <div class="cards-grid">
+            <div class="cards-grid brain-cards">
               @for (card of r.currentQuestion.cards; track card.id; let position = $index) {
                 <button
                   type="button"
-                  class="answer-card"
+                  class="answer-card brain-card"
                   [class.resolved]="card.state === 'resolved'"
                   [class.selected]="r.selectedCard === card.id"
                   [disabled]="
@@ -176,8 +195,8 @@
                   "
                   (click)="selectCard(card.id)"
                 >
-                  <span>{{ position + 1 }}</span
-                  ><strong>{{ card.text }}</strong>
+                  <span class="brain-card-number">{{ position + 1 }}</span>
+                  <strong class="brain-card-text">{{ card.text }}</strong>
                   @if (card.solution !== undefined) {
                     <small>Lösung: {{ card.solution }}</small>
                   }
@@ -185,7 +204,7 @@
               }
             </div>
           </section>
-          <section class="control-card">
+          <section class="control-card brain-controls">
             @if (!isCurrentLeader()) {
               <h2>
                 {{
@@ -198,20 +217,36 @@
             } @else if (r.selectedCard === null) {
               <h2>Dein Zug</h2>
               <p>Wähle eine offene Karte.</p>
-              <button type="button" [disabled]="busy()" class="pass-button" (click)="passTurn()">
+              <button
+                type="button"
+                [disabled]="busy()"
+                class="design-button design-button--secondary pass-button"
+                (click)="passTurn()"
+              >
                 Für diese Runde aussteigen · Punkte behalten
               </button>
             } @else if (r.currentQuestion.mode === 'TRUE_FALSE') {
               <div class="answer-actions">
-                <button type="button" [disabled]="busy()" (click)="answerTrueFalse(true)">
+                <button
+                  type="button"
+                  class="design-button"
+                  [disabled]="busy()"
+                  (click)="answerTrueFalse(true)"
+                >
                   Wahr</button
-                ><button type="button" [disabled]="busy()" (click)="answerTrueFalse(false)">
+                ><button
+                  type="button"
+                  class="design-button design-button--secondary"
+                  [disabled]="busy()"
+                  (click)="answerTrueFalse(false)"
+                >
                   Falsch
                 </button>
               </div>
             } @else {
               <label
                 >Deine Antwort<input
+                  class="filter-field"
                   [type]="r.currentQuestion.mode === 'ORDERING' ? 'number' : 'text'"
                   min="1"
                   max="12"
@@ -221,6 +256,7 @@
                   " /></label
               ><button
                 type="button"
+                class="design-button"
                 [disabled]="busy()"
                 (click)="r.currentQuestion.mode === 'ORDERING' ? answerOrdering() : answerText()"
               >
@@ -355,12 +391,16 @@
           </section>
         }
       </div>
-      <aside class="score-card">
-        <h2>{{ r.phase === 'LOBBY' ? 'Teams' : 'Live-Score' }}</h2>
+      <aside
+        class="score-card"
+        [class.brain-scoreboard]="r.gameType === 'Smart10' && r.phase === 'PLAYING'"
+      >
+        <h2 class="brain-score-title">{{ r.phase === 'LOBBY' ? 'Teams' : 'Punktestand' }}</h2>
         <div class="score-list">
           @for (team of r.teams; track team.number) {
             <article
               class="score-row"
+              [style.--team-color]="teamColor(team.number)"
               [class.current]="
                 r.phase === 'PLAYING' &&
                 team.number === r.currentTeam &&
@@ -370,7 +410,7 @@
               [class.out]="team.passed || team.eliminated"
             >
               <div>
-                <strong>Team {{ team.number + 1 }} · {{ team.points }} Punkte</strong
+                <strong>Team {{ team.number + 1 }}</strong
                 ><small>Teamleiter: {{ playerName(team.leader) }}</small>
                 @if (r.phase !== 'LOBBY') {
                   <em>{{
@@ -409,6 +449,7 @@
                   </button>
                 }
               </div>
+              <b class="score-points">{{ team.points }} <small>Pkt.</small></b>
             </article>
           }
         </div>

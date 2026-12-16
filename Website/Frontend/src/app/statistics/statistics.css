@@ -154,3 +154,47 @@ th {
   text-align: left;
   border-bottom: 1px solid #cfe3f1;
 }
+
+.statistics-page {
+  color: var(--app-ink);
+  padding: 1.5rem clamp(1rem, 4vw, 3rem) 3rem;
+}
+.overview {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+.overview > div {
+  border-color: var(--app-border);
+  border-radius: 0.4rem;
+  background: #e6f1fa;
+}
+.overview > div:first-child {
+  background: #fff0cd;
+}
+.class-section {
+  border-radius: 0.4rem;
+  border-color: var(--app-border);
+}
+.class-heading {
+  background: #eef4fa;
+}
+.table-wrap table {
+  font-variant-numeric: tabular-nums;
+}
+.table-wrap thead {
+  background: #dcebf7;
+}
+.table-wrap .student-points {
+  background: #fff0cd;
+  color: var(--app-ink);
+}
+.statistics-page .class-section {
+  overflow: clip;
+}
+.statistics-page .table-wrap {
+  overflow-x: auto;
+}
+.statistics-page .details {
+  border-color: var(--app-border);
+  border-radius: var(--app-radius);
+  padding: var(--panel-padding);
+}

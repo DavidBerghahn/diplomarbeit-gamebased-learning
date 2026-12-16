@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { CanActivateFn, RedirectFunction, Router, Routes } from '@angular/router';
 import { Start } from './start/start';
 import { Home } from './home/home';
 import { Games } from './games/games';
@@ -11,14 +12,24 @@ import { Solo } from './solo/solo';
 import { authenticatedGuard, teacherGuard } from './auth.guard';
 import { Statistics } from './statistics/statistics';
 import { HostedSessions } from './statistics/hosted';
+import { MultiplayerWebSocketService } from './multiplayer-websocket.service';
+
+const clueJamLibrary: RedirectFunction = () =>
+  inject(Router).createUrlTree(['/games'], { queryParams: { type: 'clue-jam' } });
+
+const joinedLobbyOnly: CanActivateFn = () =>
+  !!inject(MultiplayerWebSocketService).room() ||
+  inject(Router).createUrlTree(['/home'], { fragment: 'beitreten' });
 
 export const routes: Routes = [
   { path: '', component: Start },
   { path: 'login', component: Login },
   { path: 'lobby/:id', component: Lobby, canActivate: [authenticatedGuard] },
-  { path: 'lobby', component: Lobby, canActivate: [authenticatedGuard] },
-  { path: 'justOne', redirectTo: 'games', pathMatch: 'full' },
-  { path: 'kwizbattle', component: Quizbattle, canActivate: [authenticatedGuard] },
+  { path: 'lobby', component: Lobby, canActivate: [authenticatedGuard, joinedLobbyOnly] },
+  { path: 'justOne', redirectTo: clueJamLibrary, pathMatch: 'full' },
+  { path: 'kwizbattle', redirectTo: 'brain-12', pathMatch: 'full' },
+  { path: 'brain-12', component: Quizbattle, canActivate: [authenticatedGuard] },
+  { path: 'clue-jam', redirectTo: clueJamLibrary, pathMatch: 'full' },
   { path: 'solo/:id', component: Solo, canActivate: [authenticatedGuard] },
   { path: 'home', component: Home, canActivate: [authenticatedGuard] },
   { path: 'statistics', component: Statistics, canActivate: [authenticatedGuard] },

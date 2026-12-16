@@ -183,7 +183,7 @@ public class GameResource {
             if ("Smart10".equals(game.gameType)) Smart10Cards.validate(question);
             else if (question.answerOptions == null || question.answerOptions.size() != 5
                     || question.answerOptions.stream().anyMatch(option -> option.text == null || option.text.isBlank()))
-                throw new jakarta.ws.rs.BadRequestException("Just One benötigt fünf Begriffe pro Karte.");
+                throw new jakarta.ws.rs.BadRequestException("Clue Jam benötigt fünf Begriffe pro Karte.");
         }
     }
 

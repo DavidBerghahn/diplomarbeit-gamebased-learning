@@ -1,1 +1,35 @@
-<router-outlet></router-outlet>
+<div class="app-layout" [class.with-sidebar]="hasSidebar()">
+  @if (hasSidebar()) {
+    <aside class="app-sidebar">
+      <a routerLink="/home" class="app-brand">Play2Learn</a>
+      <nav aria-label="Hauptnavigation">
+        <a routerLink="/home" routerLinkActive="active" ariaCurrentWhenActive="page"
+          ><app-icon name="home" /> Startseite</a
+        >
+        <a routerLink="/games" routerLinkActive="active" ariaCurrentWhenActive="page"
+          ><app-icon name="games" /> Spiele</a
+        >
+        @if (canManageGames()) {
+          <a
+            class="subnav-link"
+            routerLink="/myGames"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            ><app-icon name="cards" /> Meine Spiele</a
+          >
+        }
+        <a routerLink="/statistics" routerLinkActive="active" ariaCurrentWhenActive="page"
+          ><app-icon name="statistics" /> Klassenstatistik</a
+        >
+        <a
+          class="subnav-link"
+          routerLink="/hosted"
+          routerLinkActive="active"
+          ariaCurrentWhenActive="page"
+          ><app-icon name="clue" /> Clue Jam · Verlauf</a
+        >
+      </nav>
+    </aside>
+  }
+  <div class="app-content"><router-outlet></router-outlet></div>
+</div>

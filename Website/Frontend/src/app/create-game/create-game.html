@@ -1,6 +1,5 @@
-<main class="create-page">
+<main class="design-page create-page">
   <header class="page-header">
-    <a routerLink="/home">← Startseite</a><a routerLink="/myGames">Meine Spiele</a>
     <div class="header-copy">
       <span class="eyebrow">Spielstudio</span>
       <h1>Spiel erstellen</h1>
@@ -17,19 +16,19 @@
             [class.selected]="!justOne"
             (click)="selectGameType('smart10')"
           >
-            Smart10 / Quizbattle</button
+            Brain 12</button
           ><button
             type="button"
             [disabled]="aiBusy()"
             [class.selected]="justOne"
             (click)="selectGameType('just-one')"
           >
-            Just One
+            Clue Jam
           </button>
         </div>
         @if (!justOne) {
           <label
-            >Smart10-Modus<select
+            >Brain 12 · Modus<select
               name="mode"
               [disabled]="aiBusy()"
               [(ngModel)]="smart10Mode"
@@ -83,7 +82,9 @@
               <option value="">Bitte auswählen</option>
               @for (game of catalog; track game.id) {
                 @if (game.spiel_typ === (justOne ? 'JustOne' : 'Smart10')) {
-                  <option [value]="game.id">{{ game.name }} · {{ game.lehrer }}</option>
+                  <option [value]="game.id">
+                    {{ gameTitleLabel(game.name) }} · {{ game.lehrer }}
+                  </option>
                 }
               }
             </select></label
@@ -105,7 +106,7 @@
       @if (creationMode === 'new-questions') {
         @if (!justOne && smart10Mode === 'TRUE_FALSE') {
           <section class="panel ai-panel" aria-labelledby="ai-title">
-            <h2 id="ai-title">Fragen aus PDF mit KI erstellen</h2>
+            <h2 id="ai-title">Brain 12 · Fragen aus PDF erstellen</h2>
             <p>
               Lade dein Unterrichts-PDF hoch und wähle die Seiten. Die KI schlägt eine zentrale
               Frage mit zwölf Wahr/Falsch-Karten vor.
@@ -444,7 +445,7 @@
       <section class="tip-card">
         <h2>Gemeinsam lernen</h2>
         <p>
-          Smart10: zwölf Karten je zentraler Frage. Just One: fünf Begriffe je Karte, die Ratenden
+          Brain 12: zwölf Karten je zentraler Frage. Clue Jam: fünf Begriffe je Karte, die Ratenden
           wählen nur eine Zahl.
         </p>
       </section>

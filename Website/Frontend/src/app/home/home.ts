@@ -1,14 +1,15 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
-import {Router, RouterLink} from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Footer } from '../footer/footer';
 import { AuthService, UserProfile } from '../auth.service';
 import { AdminView, AdminViewService } from '../admin-view.service';
 import { MultiplayerWebSocketService } from '../multiplayer-websocket.service';
+import { AppIcon } from '../app-icon';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, FormsModule, Footer],
+  imports: [RouterLink, FormsModule, Footer, AppIcon],
   templateUrl: './home.html',
   styleUrl: './home.css',
 })
@@ -23,6 +24,7 @@ export class Home implements OnInit {
   accessNotice = '';
   joinCode = '';
   joinError = '';
+  readonly joining = signal(false);
   private readonly router = inject(Router);
   private readonly multiplayer = inject(MultiplayerWebSocketService);
 
@@ -61,7 +63,15 @@ export class Home implements OnInit {
     this.debugVisible = !this.debugVisible;
   }
 
+  updateJoinCode(input: HTMLInputElement): void {
+    const digits = input.value.replace(/\D/g, '').slice(0, 4);
+    if (input.value !== digits) input.value = digits;
+    this.joinCode = digits;
+    this.joinError = '';
+  }
+
   async joinGame(): Promise<void> {
+    if (this.joining()) return;
     this.joinError = '';
     const code = this.joinCode.trim();
     const name = this.profile()?.displayName || this.profile()?.username;
@@ -69,11 +79,15 @@ export class Home implements OnInit {
       this.joinError = 'Bitte gib einen vierstelligen Spielcode ein.';
       return;
     }
+    this.joining.set(true);
     try {
       await this.multiplayer.joinRoom(code, name || 'Spieler');
       await this.router.navigate(['/lobby']);
     } catch (error) {
-      this.joinError = error instanceof Error ? error.message : 'Der Beitritt zum Spiel ist fehlgeschlagen.';
+      this.joinError =
+        error instanceof Error ? error.message : 'Der Beitritt zum Spiel ist fehlgeschlagen.';
+    } finally {
+      this.joining.set(false);
     }
   }
 }

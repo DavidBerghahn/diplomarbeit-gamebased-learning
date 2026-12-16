@@ -1,11 +1,12 @@
-<main class="start-container">
-  <h1>Play 2 Learn</h1>
-  <div class="title-line"></div>
-  <p>A better way to learn.</p>
-  <button type="button" (click)="login()">Mit Schulaccount anmelden</button>
-  @if (message) {
-    <p class="message">{{ message }}</p>
-  }
+<main class="design-page start-container">
+  <section class="start-panel">
+    <h1>Play2Learn</h1>
+    <p>Brain 12 und Clue Jam für den Unterricht.</p>
+    <button type="button" (click)="login()">Mit Schulaccount anmelden</button>
+    @if (message) {
+      <p class="message">{{ message }}</p>
+    }
+  </section>
 </main>
 
 <app-footer></app-footer>

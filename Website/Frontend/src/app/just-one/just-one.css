@@ -734,3 +734,28 @@
     width: 100%;
   }
 }
+.just-one-page .game-title-bar {
+  background: var(--app-navy);
+  color: white;
+  box-shadow: none;
+  border-radius: var(--app-radius);
+}
+.just-one-page .game-title-bar h1,
+.just-one-page .game-title-bar span {
+  color: white;
+}
+.just-one-page .game-title-bar h1 {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+}
+.just-one-page :is(.info-card, .game-panel, .team-card, .round-result-card) {
+  border-radius: var(--app-radius);
+  border-color: var(--app-border);
+  box-shadow: none;
+  min-width: 0;
+}
+.just-one-page .game-shell {
+  gap: 1rem;
+}
+.just-one-page .primary-button {
+  background: var(--app-blue);
+}

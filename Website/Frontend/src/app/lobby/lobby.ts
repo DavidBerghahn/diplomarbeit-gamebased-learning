@@ -1,5 +1,6 @@
+import { gameTitleLabel, gameTypeLabel, turnClock } from '../model/game-branding';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { AuthService } from '../auth.service';
 import { GameRestService } from '../game-rest.service';
@@ -13,11 +14,26 @@ import {
 
 @Component({
   selector: 'app-lobby',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule],
   templateUrl: './lobby.html',
   styleUrl: './lobby.css',
 })
 export class Lobby implements OnInit, OnDestroy {
+  readonly gameTitleLabel = gameTitleLabel;
+  readonly gameTypeLabel = gameTypeLabel;
+  readonly turnClock = turnClock;
+  private readonly teamColors = [
+    'var(--team-sse)',
+    'var(--team-medt)',
+    'var(--team-medz)',
+    'var(--team-elt)',
+    '#586b31',
+    '#685586',
+  ];
+  teamColor(number: number): string {
+    return this.teamColors[number] ?? 'var(--app-border)';
+  }
+
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly authService = inject(AuthService);
@@ -73,13 +89,13 @@ export class Lobby implements OnInit, OnDestroy {
         this.game.set(localGame ?? (await this.gameRestService.getGame(id)));
       } catch {
         this.game.set(localGame ?? null);
+        this.error.set('Dieses Spiel konnte nicht geladen werden.');
       }
       this.loading.set(false);
     } else if (this.room()) {
       this.loading.set(false);
     } else {
       this.loading.set(false);
-      this.error.set('Kein Spielraum ausgewählt.');
     }
 
     this.timer = setInterval(() => this.updateTurnTimer(), 250);

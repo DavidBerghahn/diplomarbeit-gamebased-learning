@@ -39,7 +39,9 @@ describe('Quizbattle', () => {
     component.answerSelectedField(true);
     fixture.detectChanges();
 
-    const answeredField: HTMLButtonElement = fixture.nativeElement.querySelector('.quizbattle-field.answered');
+    const answeredField: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '.quizbattle-field.answered',
+    );
     expect(answeredField.textContent).toContain('Wahr');
     expect(answeredField.classList).toContain('correct');
     expect(component.teams()[0].points).toBe(1);
@@ -51,7 +53,9 @@ describe('Quizbattle', () => {
     component.answerSelectedField(false);
     fixture.detectChanges();
 
-    const answeredField: HTMLButtonElement = fixture.nativeElement.querySelector('.quizbattle-field.answered');
+    const answeredField: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '.quizbattle-field.answered',
+    );
     expect(answeredField.textContent).toContain('Falsch');
     expect(answeredField.classList).toContain('correct');
     expect(component.teams()[0].points).toBe(1);
@@ -63,7 +67,9 @@ describe('Quizbattle', () => {
     component.answerSelectedField(false);
     fixture.detectChanges();
 
-    const answeredField: HTMLButtonElement = fixture.nativeElement.querySelector('.quizbattle-field.answered');
+    const answeredField: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '.quizbattle-field.answered',
+    );
     expect(answeredField.textContent).toContain('Wahr');
     expect(answeredField.classList).toContain('incorrect');
     expect(component.teams()[0].points).toBe(0);
@@ -74,7 +80,9 @@ describe('Quizbattle', () => {
     component.selectField(1);
     fixture.detectChanges();
 
-    const activeField: HTMLButtonElement = fixture.nativeElement.querySelector('.quizbattle-field.active');
+    const activeField: HTMLButtonElement = fixture.nativeElement.querySelector(
+      '.quizbattle-field.active',
+    );
     expect(activeField.textContent).not.toContain('Wahr');
     expect(activeField.textContent).not.toContain('Falsch');
   });
@@ -84,13 +92,17 @@ describe('Quizbattle', () => {
 
     expect(component.currentTeamIndex()).toBe(0);
     expect(component.selectedField()).toBeNull();
-    expect(fixture.nativeElement.querySelector('.turn-banner .answer-timer').textContent).toContain('20 s');
+    expect(fixture.nativeElement.querySelector('.turn-banner .answer-timer').textContent).toContain(
+      '00:20',
+    );
     expect(fixture.nativeElement.querySelector('.answer-panel .answer-timer')).toBeNull();
 
     vi.advanceTimersByTime(5000);
     fixture.detectChanges();
     expect(component.answerSecondsRemaining()).toBe(15);
-    expect(fixture.nativeElement.querySelector('.turn-banner .answer-timer').textContent).toContain('15 s');
+    expect(fixture.nativeElement.querySelector('.turn-banner .answer-timer').textContent).toContain(
+      '00:15',
+    );
   });
 
   it('keeps counting through field selection, field changes, and cancellation', () => {
@@ -206,7 +218,9 @@ describe('Quizbattle', () => {
 
     const banner: HTMLElement = fixture.nativeElement.querySelector('.turn-banner');
     expect(banner.textContent).toContain('Spiel beendet');
-    const fields: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('.quizbattle-field'));
+    const fields: HTMLButtonElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('.quizbattle-field'),
+    );
     const wrongAnsweredField = fields.find((field) => field.textContent?.includes('Merkur'));
     const correctAnsweredField = fields.find((field) => field.textContent?.includes('Pluto'));
     const unansweredTrueField = fields.find((field) => field.textContent?.includes('Venus'));
@@ -223,9 +237,13 @@ describe('Quizbattle', () => {
     expect(unansweredFalseField?.classList).toContain('game-over-unanswered');
     expect(unansweredFalseField?.disabled).toBe(true);
 
-    const answerButtons: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('.answer-panel .answer-button'));
+    const answerButtons: HTMLButtonElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('.answer-panel .answer-button'),
+    );
     expect(answerButtons.every((button) => button.disabled)).toBe(true);
-    expect((fixture.nativeElement.querySelector('.pass-button') as HTMLButtonElement).disabled).toBe(true);
+    expect(
+      (fixture.nativeElement.querySelector('.pass-button') as HTMLButtonElement).disabled,
+    ).toBe(true);
 
     const fieldsAtGameOver = component.fields();
     const teamsAtGameOver = component.teams();

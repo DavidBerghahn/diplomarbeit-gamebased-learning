@@ -1,4 +1,4 @@
-# diplomarbeit-gamebased-learning
+# Play2Learn
 
 KI-gestützte Spieleplattform für Game-based Learning.
 
@@ -7,17 +7,17 @@ KI-gestützte Spieleplattform für Game-based Learning.
 Die Umsetzung der Classroom-Todos, der lokale Start mit dauerhafter H2-Datenbank,
 das optionale PostgreSQL-Profil und die Schritte für den **späteren manuellen**
 LeoCloud-Rollout stehen in [docs/classroom-todos-implementation.md](docs/classroom-todos-implementation.md).
-Smart10 und Just One werden aus der Spieleübersicht gestartet; CSV-Vorlagen und
-Import befinden sich in „Spiel erstellen“, Klassenstatistik und gehostete Ergebnisse
-sind über die Startseite erreichbar. In Produktion bleiben Migration und
+Brain 12 und Clue Jam werden aus der Spieleübersicht gestartet; CSV-Vorlagen und
+Import befinden sich in „Spiel erstellen“. Lehrkräfte erreichen die Klassenstatistik
+und den Clue-Jam-Verlauf über die Navigation. In Produktion bleiben Migration und
 persistierende Spielabläufe bis zur ausdrücklichen Freischaltung deaktiviert.
 
 ## Lokaler Ollama-Prototyp
 
-Der Ablauf **PDF → ausgewählte Seiten → Ollama → Smart10-Vorschau** ist unter
+Der Ablauf **PDF → ausgewählte Seiten → Ollama → Brain-12-Vorschau** ist unter
 `http://localhost:4200/createGame` in die Spielerstellung integriert. Nach Anmeldung
-als Lehrkraft/Admin Smart10 und „Wahr oder falsch“ auswählen. Unter „Fragen aus PDF
-mit KI erstellen“ eine Text-PDF bis 5 MiB und maximal sechs physische Seiten wählen.
+als Lehrkraft/Admin Brain 12 und „Wahr oder falsch“ auswählen. Unter „Brain 12 · Fragen aus PDF
+erstellen“ eine Text-PDF bis 5 MiB und maximal sechs physische Seiten wählen.
 Vorschau und Quellen prüfen, die Bestätigung setzen und in den Editor übernehmen.
 Erst „Spiel speichern“ legt ein Spiel an. Quellen sind zusätzlich als JSON downloadbar;
 das bestehende Spielschema speichert diese Quellen noch nicht.
@@ -31,7 +31,7 @@ wenn der Text direkt im Eingabefeld gelöscht wurde. „Leere Karten wiederherst
 füllt nur leere Karten und erhält ausgefüllte, selbst bearbeitete Karten. Ein geänderter
 zentraler KI-Fragetext kann separat wiederhergestellt werden.
 
-Beim Wechsel von Spieltyp oder Smart10-Modus bleiben die jeweiligen Fragenlisten im
+Beim Wechsel von Spieltyp oder Brain-12-Modus bleiben die jeweiligen Fragenlisten im
 offenen Editor erhalten und erscheinen bei der Rückkehr wieder. CSV-Import ergänzt
 vorhandene Fragen. Diese Wiederherstellungsdaten gelten nur bis zum Verlassen oder
 Neuladen der Seite und werden nicht als Spielinhalte gespeichert.
@@ -181,7 +181,7 @@ Dieses Projekt ist für ein LeoCloud-Deployment vorbereitet.
 - Datenbank-Service: `gamebased-learning-postgres`
 
 Beim nächsten Start legt das Backend die zwei freigegebenen gespeicherten
-Programmier-Beispiele für Smart10 und Just One an, falls ihre IDs noch fehlen.
+Programmier-Beispiele für Brain 12 und Clue Jam an, falls ihre IDs noch fehlen.
 Details und die notwendige Spielfreischaltung `SMART10_PERSISTENCE_ENABLED=true`
 stehen in [der Rollout-Anleitung](docs/classroom-todos-implementation.md#freigegebene-beispielspiele-für-den-nächsten-rollout-5-november-2026).
 

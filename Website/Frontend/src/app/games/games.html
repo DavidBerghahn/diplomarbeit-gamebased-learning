@@ -1,87 +1,75 @@
-<main class="games-page">
-  <button type="button" class="back-button" (click)="goHome()">← Startseite</button>
-  @if (selectedGameType === '') {
-    <section class="type-selection">
-      <span class="eyebrow">Alle Spiele</span>
-      <h1>Spielart auswählen</h1>
-      <p>
-        Wähle zuerst eine Spielart aus. Danach siehst du die passenden Spiele.
-        @if (canHost()) {
-          Als Lehrkraft kannst du dafür eine Lobby hosten.
-        }
-      </p>
-
-      <div class="type-options">
-        <button type="button" class="type-option" (click)="setSelectedGameType('Quizbattle')">
-          <span>Smart10 / Quizbattle</span>
-          <strong>{{ quizbattleGames().length }} Spiele</strong>
-        </button>
-
-        <button type="button" class="type-option" (click)="setSelectedGameType('DuellUmDieWelt')">
-          <span>Just One</span>
-          <strong>{{ justOneGames().length }} Spiele</strong>
-        </button>
-      </div>
-
-      <button type="button" class="refresh-button" (click)="loadGames()">Aktualisieren</button>
-    </section>
-  } @else {
-    <section class="game-selection">
-      <button type="button" class="back-button" (click)="clearSelectedGameType()">Zurück</button>
-
-      <span class="eyebrow">Alle Spiele</span>
-      <h1>{{ selectedGameTypeTitle() }}</h1>
-      <p>
-        Klicke auf ein Spiel, um es alleine zu spielen{{
-          canHost() ? ' oder eine Lobby dafür vorzubereiten' : ''
-        }}.
-      </p>
-
-      <div class="games-list">
-        @for (game of selectedGames(); track game.id) {
-          <article
-            class="game-card hostable"
-            (click)="openHostDialog($event, game)"
-            (keydown.enter)="openHostDialog($event, game)"
-            tabindex="0"
-            role="button"
+<main class="design-page games-page">
+  <header class="library-header">
+    <h1>Spiele entdecken</h1>
+    @if (canHost()) {
+      <a routerLink="/createGame" class="design-button"><app-icon name="plus" /> Spiel erstellen</a>
+    }
+  </header>
+  <div class="library-filters filter-bar" role="group" aria-label="Spiele filtern">
+    <div class="library-search">
+      <app-icon name="search" />
+      <input
+        class="filter-field"
+        type="search"
+        aria-label="Spiele suchen"
+        placeholder="Spiele suchen …"
+        [(ngModel)]="search"
+      />
+    </div>
+    <select class="filter-field" aria-label="Spielart filtern" [(ngModel)]="selectedGameType">
+      <option value="">Alle Spielarten</option>
+      <option value="Quizbattle">Brain 12</option>
+      <option value="DuellUmDieWelt">Clue Jam</option>
+    </select>
+    <button type="button" class="design-button design-button--secondary" (click)="loadGames()">
+      <app-icon name="refresh" /> Aktualisieren
+    </button>
+  </div>
+  <div class="games-list">
+    @for (game of selectedGames(); track game.id) {
+      <article
+        class="game-card hostable design-tile"
+        (click)="openHostDialog($event, game)"
+        (keydown.enter)="openHostDialog($event, game)"
+        (keydown.space)="$event.preventDefault(); openHostDialog($event, game)"
+        tabindex="0"
+        role="button"
+      >
+        <div class="card-header">
+          <span class="game-format"
+            ><app-icon [name]="game.spiel_typ === 'JustOne' ? 'clue' : 'cards'" />
+            {{ gameTypeLabel(game.spiel_typ) }}</span
           >
-            <div class="card-header">
-              <h2>{{ game.name }}</h2>
-              <span>{{
-                game.spielbar === false
-                  ? 'Noch nicht spielbereit'
-                  : game.gespielte_runden + ' Runden'
-              }}</span>
-            </div>
+          <h2 class="tile-title">{{ gameTitleLabel(game.name) }}</h2>
+          <span>{{
+            game.spielbar === false ? 'Noch nicht spielbereit' : game.gespielte_runden + ' Runden'
+          }}</span>
+        </div>
 
-            <p>{{ game.beschreibung || 'Keine Beschreibung vorhanden.' }}</p>
+        <p>{{ game.beschreibung || 'Keine Beschreibung vorhanden.' }}</p>
 
-            <div class="details">
-              <span>{{ game.fach || 'Kein Fach' }}</span>
-              <span>{{ game.lehrer }}</span>
-              <span>{{ game.erstellungsdatum | date: 'dd.MM.yyyy' }}</span>
-            </div>
+        <div class="details">
+          <span>{{ game.fach || 'Kein Fach' }}</span>
+          <span>{{ game.lehrer }}</span>
+          <span>{{ game.erstellungsdatum | date: 'dd.MM.yyyy' }}</span>
+        </div>
 
-            <div class="branches">
-              @for (branch of game.zweige; track branch) {
-                <small>{{ branch }}</small>
-              }
-            </div>
-          </article>
-        } @empty {
-          <p class="empty-message">Für diese Spielart sind noch keine Spiele vorhanden.</p>
-        }
-      </div>
-    </section>
-  }
-
+        <div class="branches">
+          @for (branch of game.zweige; track branch) {
+            <small>{{ branch }}</small>
+          }
+        </div>
+      </article>
+    } @empty {
+      <p class="empty-message">Für diese Spielart sind noch keine Spiele vorhanden.</p>
+    }
+  </div>
   @if (selectedGameForHosting) {
     <div class="modal-backdrop" (click)="closeHostDialog()">
       <section class="host-dialog" (click)="$event.stopPropagation()" aria-label="Spiel hosten">
-        <span class="dialog-label">{{ selectedGameForHosting.spiel_typ }}</span>
+        <span class="dialog-label">{{ gameTypeLabel(selectedGameForHosting.spiel_typ) }}</span>
         <h2>Spiel starten</h2>
-        <p>{{ selectedGameForHosting.name }}</p>
+        <p>{{ gameTitleLabel(selectedGameForHosting.name) }}</p>
         @if (selectedGameForHosting.spielbar === false) {
           <p role="status">{{ selectedGameForHosting.startHinweis }}</p>
         }

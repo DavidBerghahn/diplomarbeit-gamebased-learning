@@ -114,7 +114,7 @@ describe('CreateGame', () => {
 
     await harness.navigateByUrl('/createGame');
     await harness.navigateByUrl('/myGames');
-    expect(harness.routeNativeElement?.querySelector('[role="status"]')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('.success-notice')).toBeNull();
   });
 
   it('keeps the editor open with its content and error when saving fails', async () => {

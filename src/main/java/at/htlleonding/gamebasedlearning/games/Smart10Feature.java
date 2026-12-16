@@ -9,6 +9,6 @@ public class Smart10Feature {
     boolean enabled;
 
     public void requireEnabled() {
-        if (!enabled) throw new IllegalStateException("Persistent Smart10 play is disabled");
+        if (!enabled) throw new IllegalStateException("Ergebnisspeicherung für Brain 12 ist deaktiviert");
     }
 }

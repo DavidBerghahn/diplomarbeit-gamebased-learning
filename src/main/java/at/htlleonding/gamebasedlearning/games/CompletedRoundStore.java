@@ -264,9 +264,9 @@ public class CompletedRoundStore {
                             "select count(*) from smart10_cards where question_version_id = ?1 and id = ?2")
                             .setParameter(1, answer.questionVersionId()).setParameter(2, answer.smart10CardId())
                             .getSingleResult()).intValue() != 1)
-                        throw new IllegalArgumentException("Smart10 answer must reference a card in the snapshot");
+                        throw new IllegalArgumentException("Eine Brain-12-Antwort muss sich auf eine Karte der Runde beziehen");
                 } else if (answer.smart10CardId() != null) {
-                    throw new IllegalArgumentException("Non-Smart10 answer cannot reference a card");
+                    throw new IllegalArgumentException("Eine Antwort außerhalb von Brain 12 darf keine Karte referenzieren");
                 }
             }
         }

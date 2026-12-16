@@ -1,13 +1,4 @@
-<nav class="game-navigation">
-  <div class="nav-main">
-    <a routerLink="/games" class="nav-link">Alle Spiele</a>
-    <a routerLink="/hosted" class="nav-link">Just-One-Spielverlauf</a>
-    <a routerLink="/statistics" class="nav-link">Klassenstatistik</a>
-    @if (canManageGames) {
-      <a routerLink="/myGames" class="nav-link">Meine Spiele</a>
-    }
-  </div>
-
+<div class="game-navigation">
   <div class="nav-actions">
     @if (isAdmin) {
       <div class="view-switch" role="group" aria-label="Ansicht wählen">
@@ -40,10 +31,10 @@
       {{ debugVisible ? 'Login-Details schließen' : 'Login-Details' }}
     </button>
     @if (canManageGames) {
-      <a routerLink="/createGame" class="create-button">Spiel erstellen</a>
+      <a routerLink="/createGame" class="create-button"><app-icon name="plus" /> Spiel erstellen</a>
     }
   </div>
-</nav>
+</div>
 
 @if (accessNotice) {
   <p class="access-notice" role="alert">{{ accessNotice }}</p>
@@ -66,32 +57,71 @@
   </section>
 }
 
-<main class="join-section">
-  <div class="join-content">
-    <span class="join-label">MIT CODE BEITRETEN</span>
-
-    <h1>Bereit für ein Spiel?</h1>
-
-    <p>Gib den vierstelligen Spiel-PIN ein und leg direkt los.</p>
-
-    <div class="pin-container">
-      <input
-        class="pin-input"
-        type="text"
-        inputmode="numeric"
-        maxlength="4"
-        placeholder="0000"
-        name="joinCode"
-        [(ngModel)]="joinCode"
-        (keyup.enter)="joinGame()"
-      />
-    </div>
-
-    <button class="join-button" type="button" (click)="joinGame()">Beitreten</button>
-    @if (joinError) {
-      <p class="join-error" role="alert">{{ joinError }}</p>
-    }
+<main class="design-page home-page">
+  <h1>Was spielen wir heute?</h1>
+  <div class="home-tiles">
+    <a class="design-tile" routerLink="/games" [queryParams]="{ type: 'brain-12' }">
+      <app-icon class="tile-icon" name="cards" />
+      <span class="tile-title">Brain 12</span>
+      <span class="tile-caption">Eine Frage, zwölf Karten</span>
+    </a>
+    <a
+      class="design-tile design-tile--gold"
+      routerLink="/games"
+      [queryParams]="{ type: 'clue-jam' }"
+    >
+      <app-icon class="tile-icon" name="clue" />
+      <span class="tile-title">Clue Jam</span>
+      <span class="tile-caption">Begriffe gemeinsam erraten</span>
+    </a>
   </div>
+  <section class="join-section" id="beitreten" aria-labelledby="join-heading">
+    <header class="join-intro">
+      <span class="join-symbol"><app-icon name="code" /></span>
+      <div>
+        <h2 id="join-heading">Mit Spielcode beitreten</h2>
+        <p id="join-hint">Gib den vierstelligen Code aus der Lobby ein.</p>
+      </div>
+    </header>
+    <form class="join-form" (ngSubmit)="joinGame()" [attr.aria-busy]="joining()">
+      <div class="join-controls">
+        <div class="pin-container">
+          <div class="pin-slots" aria-hidden="true">
+            @for (position of [0, 1, 2, 3]; track position) {
+              <span
+                class="pin-slot"
+                [class.filled]="joinCode[position]"
+                [class.next]="position === joinCode.length"
+                >{{ joinCode[position] || '–' }}</span
+              >
+            }
+          </div>
+          <input
+            #pin
+            class="pin-input"
+            type="text"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            spellcheck="false"
+            name="joinCode"
+            aria-label="Vierstelliger Spielcode"
+            [attr.aria-describedby]="joinError ? 'join-hint join-error' : 'join-hint'"
+            [attr.aria-invalid]="joinError ? 'true' : null"
+            [value]="joinCode"
+            [readOnly]="joining()"
+            (input)="updateJoinCode(pin)"
+          />
+        </div>
+
+        <button class="join-button" type="submit" [disabled]="joining()">
+          {{ joining() ? 'Verbinden …' : 'Beitreten' }} <app-icon name="arrow" />
+        </button>
+      </div>
+      @if (joinError) {
+        <p class="join-error" id="join-error" role="alert">{{ joinError }}</p>
+      }
+    </form>
+  </section>
 </main>
 
 <app-footer></app-footer>

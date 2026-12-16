@@ -1,3 +1,4 @@
+import { gameTitleLabel } from '../model/game-branding';
 import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -60,6 +61,7 @@ interface EditorDraft {
   styleUrl: './create-game.css',
 })
 export class CreateGame implements OnInit {
+  readonly gameTitleLabel = gameTitleLabel;
   private readonly games = inject(GameRestService);
   private readonly api = inject(ApiService);
   private readonly router = inject(Router);
@@ -276,7 +278,7 @@ export class CreateGame implements OnInit {
     );
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'smart10-ki-vorschlag.json';
+    link.download = 'brain-12-ki-vorschlag.json';
     link.click();
     URL.revokeObjectURL(url);
   }

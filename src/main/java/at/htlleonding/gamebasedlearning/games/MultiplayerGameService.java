@@ -114,7 +114,7 @@ public class MultiplayerGameService {
         int max = room.teams.values().stream().mapToInt(team -> team.members.size()).max().orElse(0);
         if (max-min > 1 && !request.path("allowUneven").asBoolean())
             throw new IllegalArgumentException("Teams sind ungleich verteilt. Bitte umverteilen oder ausdrücklich bestätigen.");
-        if (room.justOne && min < 2) throw new IllegalArgumentException("Just One benötigt mindestens zwei Spieler pro Team.");
+        if (room.justOne && min < 2) throw new IllegalArgumentException("Clue Jam benötigt mindestens zwei Spieler pro Team.");
         room.teams.values().forEach(team -> team.leader = team.members.get(ThreadLocalRandom.current().nextInt(team.members.size())));
         if (room.versionId != null) {
             for (Player player : room.players.values()) {
@@ -310,7 +310,7 @@ public class MultiplayerGameService {
     }
 
     private void requireLeader(Room room, Team team, WebSocketConnection connection) {
-        if (room.phase != Phase.PLAYING || room.justOne) throw new IllegalStateException("Kein Smart10-Zug aktiv");
+        if (room.phase != Phase.PLAYING || room.justOne) throw new IllegalStateException("Kein Brain-12-Zug aktiv");
         if (!team.leader.equals(connection.id())) throw new IllegalStateException("Nur der Teamleader darf auswählen und antworten.");
         if (room.pinned != null) {
             Smart10Tickets.Actor actor = tickets.actor(connection.id());
@@ -356,7 +356,7 @@ public class MultiplayerGameService {
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("code", room.code);
         snapshot.put("gameId", room.gameId);
-        snapshot.put("gameName", room.game.path("name").asText("Smart10"));
+        snapshot.put("gameName", room.game.path("name").asText(room.justOne ? "Clue Jam" : "Brain 12"));
         snapshot.put("phase", room.phase.name());
         snapshot.put("hostId", room.hostId);
         snapshot.put("hostName", room.hostName);
@@ -394,7 +394,7 @@ public class MultiplayerGameService {
     }
 
     private Map<String, Object> questionSnapshot(Room room) {
-        if (room.justOne) return Map.of("prompt", "Just One", "mode", "FREE_TEXT", "cards", List.of());
+        if (room.justOne) return Map.of("prompt", "Clue Jam", "mode", "FREE_TEXT", "cards", List.of());
         JsonNode question = question(room);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("prompt", question.path("frage").asText());
@@ -560,7 +560,7 @@ public class MultiplayerGameService {
         String action = request.path("action").asText();
         boolean host = room.hostId.equals(connection.id());
         if (!room.justOne || (!host && !room.players.containsKey(connection.id())))
-            throw new IllegalArgumentException("Keine Just-One-Teilnahme");
+            throw new IllegalArgumentException("Keine Clue-Jam-Teilnahme");
         if ("invalidate".equals(action)) {
             if (!host) throw new IllegalArgumentException("Nur der Host darf Versuche löschen.");
             Attempt attempt = room.attempts.get(UUID.fromString(request.path("attemptId").asText()));
@@ -620,7 +620,7 @@ public class MultiplayerGameService {
                 room.currentTeam = (room.currentTeam+1)%room.teamCount;
                 prepareJustOne(room);
             }
-            default -> throw new IllegalArgumentException("Unbekannte Just-One-Aktion");
+            default -> throw new IllegalArgumentException("Unbekannte Clue-Jam-Aktion");
         }
         return snapshotAndBroadcast(room);
     }
@@ -650,7 +650,7 @@ public class MultiplayerGameService {
                     case "TRUE_FALSE" -> entry.put("loesung", (Boolean) card.solution());
                     case "FREE_TEXT" -> entry.put("loesung", (String) card.solution());
                     case "ORDERING" -> entry.put("loesung", (Integer) card.solution());
-                    default -> throw new IllegalArgumentException("Unsupported Smart10 mode");
+                    default -> throw new IllegalArgumentException("Nicht unterstützter Brain-12-Modus");
                 }
             }
         }

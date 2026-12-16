@@ -1,10 +1,24 @@
 import { TestBed } from '@angular/core/testing';
 import { App } from './app';
+import { Component } from '@angular/core';
+import { Router, provideRouter } from '@angular/router';
+import { AdminViewService } from './admin-view.service';
+import { AuthService, UserProfile } from './auth.service';
+
+@Component({ template: '' })
+class Page {}
 
 describe('App', () => {
+  const loadProfile = vi.fn<() => Promise<UserProfile | null>>();
+
   beforeEach(async () => {
+    loadProfile.mockReset().mockResolvedValue(null);
     await TestBed.configureTestingModule({
       imports: [App],
+      providers: [
+        provideRouter([{ path: 'home', component: Page }]),
+        { provide: AuthService, useValue: { loadProfile } },
+      ],
     }).compileComponents();
   });
 
@@ -20,4 +34,49 @@ describe('App', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('router-outlet')).not.toBeNull();
   });
+
+  it('shows the shared class statistics link on application pages', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    await TestBed.inject(Router).navigateByUrl('/home');
+    fixture.detectChanges();
+    const navigation = fixture.nativeElement.querySelector('nav[aria-label="Hauptnavigation"]');
+    expect(navigation.querySelector('a[href="/statistics"]').textContent).toContain(
+      'Klassenstatistik',
+    );
+  });
+
+  it.each(['STUDENT', 'TEACHER', 'ADMIN'] as const)(
+    'shows the nested personal games link for the allowed %s view',
+    async (role) => {
+      loadProfile.mockResolvedValue({
+        id: 'preview',
+        externalSubject: 'preview',
+        username: 'preview',
+        displayName: 'Test',
+        role,
+        active: true,
+      });
+      const fixture = TestBed.createComponent(App);
+      fixture.detectChanges();
+      await TestBed.inject(Router).navigateByUrl('/home');
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const navigation = fixture.nativeElement.querySelector('nav[aria-label="Hauptnavigation"]');
+      const games = navigation.querySelector('a[href="/games"]');
+      const myGames = navigation.querySelector('a[href="/myGames"]');
+      expect(navigation.querySelector('a[href="/lobby"]')).toBeNull();
+      if (role === 'STUDENT') {
+        expect(myGames).toBeNull();
+      } else {
+        expect(games.nextElementSibling).toBe(myGames);
+        expect(myGames.classList.contains('subnav-link')).toBe(true);
+      }
+      if (role === 'ADMIN') {
+        TestBed.inject(AdminViewService).select('STUDENT');
+        fixture.detectChanges();
+        expect(navigation.querySelector('a[href="/myGames"]')).toBeNull();
+      }
+    },
+  );
 });

@@ -1,7 +1,8 @@
+import { gameTitleLabel } from '../model/game-branding';
 import { Component, OnInit, OnDestroy, computed, inject, signal } from '@angular/core';
 import { ApiService } from '../api.service';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
 import { AnswerOption, Game, Question, Smart10Mode } from '../model/game.model';
 import { DEMO_SMART10_GAMES } from '../model/demo-games';
@@ -24,11 +25,12 @@ interface SoloQuestion {
 
 @Component({
   selector: 'app-solo',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule],
   templateUrl: './solo.html',
   styleUrl: './solo.css',
 })
 export class Solo implements OnInit, OnDestroy {
+  readonly gameTitleLabel = gameTitleLabel;
   private readonly api = inject(ApiService);
   readonly roundId = signal<string | null>(null);
   readonly sessionId = signal<string | null>(null);

@@ -1,16 +1,8 @@
-@font-face {
-  font-family: carter;
-  src: url('../../assets/fonts/Carter_One/CarterOne-Regular.ttf');
-}
-@font-face {
-  font-family: superior;
-  src: url('../../assets/fonts/lt_superior/LTSuperior-Light.ttf');
-}
 :host {
   display: block;
   background: #f7fbff;
   color: #004b8a;
-  font-family: superior, Arial, sans-serif;
+  font-family: var(--app-body);
 }
 .ai-panel {
   border-color: #9dcce8;
@@ -73,7 +65,7 @@
   flex: 1 0 100%;
 }
 h1 {
-  font-family: carter, Arial, sans-serif;
+  font-family: var(--app-display);
   font-size: clamp(2rem, 5vw, 3.6rem);
   margin: 0.5rem 0;
 }
@@ -373,5 +365,54 @@ button:disabled {
   }
   .panel {
     padding: 1rem;
+  }
+}
+:host {
+  background: white;
+}
+.page-header {
+  row-gap: 0.6rem;
+}
+.header-copy {
+  display: grid;
+  gap: 0.35rem;
+}
+.panel,
+.tip-card {
+  padding: var(--panel-padding);
+  box-shadow: none;
+  border-radius: var(--app-radius);
+  border-color: var(--app-border);
+}
+.tip-card {
+  background: var(--app-paper);
+}
+.tip-card p {
+  margin-bottom: 0;
+}
+.game-type-grid button {
+  min-height: 3.25rem;
+  font-size: 1.05rem;
+}
+.game-type-grid button:not(.selected):first-child {
+  background: #d7eaf6;
+}
+.game-type-grid button:not(.selected):last-child {
+  background: #fff0cd;
+}
+.bottom-actions {
+  flex-wrap: wrap;
+}
+.form-grid > *,
+.answer-grid > *,
+.creation-layout > * {
+  min-width: 0;
+}
+@media (max-width: 1120px) {
+  .creation-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side-column {
+    position: static;
   }
 }

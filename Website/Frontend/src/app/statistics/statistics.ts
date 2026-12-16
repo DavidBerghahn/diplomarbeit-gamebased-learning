@@ -1,6 +1,7 @@
+import { gameTitleLabel } from '../model/game-branding';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { AppIcon } from '../app-icon';
 import { FormsModule } from '@angular/forms';
 import { ApiService } from '../api.service';
 import { AuthService } from '../auth.service';
@@ -29,11 +30,12 @@ interface ClassSummary {
 }
 @Component({
   selector: 'app-statistics',
-  imports: [RouterLink, FormsModule, DatePipe, DecimalPipe],
+  imports: [AppIcon, FormsModule, DatePipe, DecimalPipe],
   styleUrl: './statistics.css',
   templateUrl: './statistics.html',
 })
 export class Statistics implements OnInit {
+  readonly gameTitleLabel = gameTitleLabel;
   private readonly api = inject(ApiService);
   private readonly auth = inject(AuthService);
   readonly canAssignClasses = signal(false);
@@ -86,9 +88,14 @@ export class Statistics implements OnInit {
   );
   ngOnInit(): void {
     void this.load();
-    void this.auth.loadProfile().then((profile) => {
-      this.canAssignClasses.set(!!profile?.active && (profile.role === 'TEACHER' || profile.role === 'ADMIN'));
-    }).catch(() => this.canAssignClasses.set(false));
+    void this.auth
+      .loadProfile()
+      .then((profile) => {
+        this.canAssignClasses.set(
+          !!profile?.active && (profile.role === 'TEACHER' || profile.role === 'ADMIN'),
+        );
+      })
+      .catch(() => this.canAssignClasses.set(false));
   }
   selectClass(name: string): void {
     this.schoolClass.set(name);

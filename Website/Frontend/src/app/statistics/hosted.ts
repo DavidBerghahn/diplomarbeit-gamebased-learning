@@ -1,5 +1,5 @@
+import { gameTitleLabel } from '../model/game-branding';
 import { Component, OnInit, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { ApiService } from '../api.service';
 interface Hosted {
   id: string;
@@ -9,11 +9,9 @@ interface Hosted {
 }
 @Component({
   selector: 'app-hosted',
-  imports: [RouterLink],
   styleUrl: './statistics.css',
-  template: ` <main class="statistics-page">
-    <nav><a routerLink="/home">← Startseite</a><a routerLink="/games">Alle Spiele</a></nav>
-    <h1>Just-One-Spielverlauf</h1>
+  template: ` <main class="design-page statistics-page">
+    <h1>Clue Jam · Spielverlauf</h1>
     <p>
       Ungültige Versuche können nachträglich gelöscht werden. Der dafür erhaltene Punkt wird dem
       Team und seinen Mitgliedern abgezogen.
@@ -23,7 +21,7 @@ interface Hosted {
     }
     @for (session of sessions(); track session.id) {
       <section class="details">
-        <h2>{{ session.title }}</h2>
+        <h2>{{ gameTitleLabel(session.title) }}</h2>
         <p>{{ session.finishedAt }}</p>
         @for (attempt of session.attempts; track attempt.id; let index = $index) {
           <p>
@@ -32,6 +30,7 @@ interface Hosted {
             @if (!attempt.invalidated) {
               <button
                 type="button"
+                class="design-button design-button--secondary"
                 [disabled]="busy()"
                 (click)="invalidate(session.id, attempt.id)"
               >
@@ -42,11 +41,12 @@ interface Hosted {
         }
       </section>
     } @empty {
-      <p>Noch keine gespeicherten Just-One-Spiele gehostet.</p>
+      <p>Noch keine gespeicherten Clue-Jam-Spiele gehostet.</p>
     }
   </main>`,
 })
 export class HostedSessions implements OnInit {
+  readonly gameTitleLabel = gameTitleLabel;
   private readonly api = inject(ApiService);
   readonly sessions = signal<Hosted[]>([]);
   readonly error = signal('');

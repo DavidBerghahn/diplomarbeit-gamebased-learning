@@ -1,5 +1,4 @@
-<main class="solo-page">
-  <nav><a routerLink="/home">← Startseite</a> · <a routerLink="/games">Alle Spiele</a></nav>
+<main class="design-page solo-page">
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
@@ -8,7 +7,7 @@
   } @else if (finished()) {
     <section class="result-panel">
       <span class="eyebrow">Solo-Ergebnis</span>
-      <h1>{{ game().name }}</h1>
+      <h1>{{ gameTitleLabel(game().name) }}</h1>
       <p>
         {{
           !roundId()
@@ -42,20 +41,21 @@
         </div>
       </div>
       <div class="result-actions">
-        <button type="button" (click)="restart()">Nochmal spielen</button
-        ><a routerLink="/games">Zurück zu allen Spielen</a>
+        <button type="button" (click)="restart()">Nochmal spielen</button>
       </div>
     </section>
   } @else if (currentQuestion(); as question) {
-    <header class="solo-header">
-      <div>
-        <a routerLink="/games" class="back-link">← Alle Spiele</a
-        ><span class="eyebrow">Solo spielen</span>
-        <h1>{{ game().name }}</h1>
-        <p>{{ question.prompt }}</p>
+    <header class="brain-round-bar">
+      <div class="brain-round-name">
+        <h1 class="brain-brand">Brain 12</h1>
+        <span>{{ gameTitleLabel(game().name) }}</span>
       </div>
-      <div class="header-score">
-        <span>Score</span><strong>{{ score() }}</strong>
+      <div class="brain-round-meta">
+        <strong>Frage {{ currentQuestionIndex() + 1 }} / {{ questions().length }}</strong>
+        <span>Solo</span>
+      </div>
+      <div class="brain-round-counter">
+        <span>Punkte</span><strong>{{ score() }}</strong>
       </div>
     </header>
 
@@ -78,30 +78,31 @@
       </div>
     </section>
 
-    <main class="play-layout">
-      <section class="cards-panel" aria-label="Antwortkarten">
+    <div class="play-layout brain-play-grid">
+      <section class="cards-panel brain-board" aria-label="Antwortkarten">
         <div class="panel-heading">
-          <div>
-            <span class="eyebrow"
-              >Frage {{ currentQuestionIndex() + 1 }} von {{ questions().length }}</span
-            >
-            <h2>Wähle eine Antwortkarte</h2>
-          </div>
-          <span class="mode-label">{{ question.mode }}</span>
+          <h2>{{ question.prompt }}</h2>
+          <span class="mode-label">{{
+            question.mode === 'TRUE_FALSE'
+              ? 'Wahr oder falsch'
+              : question.mode === 'ORDERING'
+                ? 'Reihenfolge'
+                : 'Freitext'
+          }}</span>
         </div>
-        <div class="cards-grid">
+        <div class="cards-grid brain-cards">
           @for (card of question.cards; track card.id) {
             <button
               type="button"
-              class="answer-card"
+              class="answer-card brain-card"
               [class.selected]="selectedCardId() === card.id"
               [class.correct]="card.state === 'correct'"
               [class.incorrect]="card.state === 'incorrect'"
               [disabled]="card.state !== 'open'"
               (click)="selectCard(card)"
             >
-              <span class="card-number">{{ card.position || card.id }}</span
-              ><strong>{{ card.text }}</strong>
+              <span class="brain-card-number">{{ card.position || card.id }}</span>
+              <strong class="brain-card-text">{{ card.text }}</strong>
               @if (card.state === 'correct') {
                 <small>Richtig</small>
               } @else if (card.state === 'incorrect') {
@@ -112,15 +113,20 @@
         </div>
       </section>
 
-      <aside class="answer-panel" aria-label="Antwort abgeben">
+      <aside class="answer-panel brain-controls" aria-label="Antwort abgeben">
         @if (selectedCard(); as card) {
           <span class="eyebrow">Karte {{ card.id }}</span>
           <h2>{{ card.text }}</h2>
           @if (isTrueFalseMode()) {
             <p>Ist die Aussage wahr oder falsch?</p>
             <div class="answer-actions">
-              <button type="button" (click)="answerTrueFalse(true)">Wahr</button
-              ><button type="button" class="secondary" (click)="answerTrueFalse(false)">
+              <button type="button" class="design-button" (click)="answerTrueFalse(true)">
+                Wahr</button
+              ><button
+                type="button"
+                class="design-button design-button--secondary"
+                (click)="answerTrueFalse(false)"
+              >
                 Falsch
               </button>
             </div>
@@ -130,7 +136,9 @@
                 [(ngModel)]="answerDraft"
                 placeholder="Antwort eingeben"
                 (keyup.enter)="submitTextAnswer()" /></label
-            ><button type="button" (click)="submitTextAnswer()">Antwort prüfen</button>
+            ><button type="button" class="design-button" (click)="submitTextAnswer()">
+              Antwort prüfen
+            </button>
           } @else {
             <label
               >Position in der Reihenfolge (1–12)<input
@@ -139,7 +147,9 @@
                 max="12"
                 [(ngModel)]="answerDraft"
                 (keyup.enter)="submitOrderingAnswer()" /></label
-            ><button type="button" (click)="submitOrderingAnswer()">Position prüfen</button>
+            ><button type="button" class="design-button" (click)="submitOrderingAnswer()">
+              Position prüfen
+            </button>
           }
         } @else {
           <span class="eyebrow">Dein Zug</span>
@@ -156,7 +166,7 @@
           </p>
         }
         @if (questionComplete()) {
-          <button type="button" class="next-button" (click)="nextQuestion()">
+          <button type="button" class="design-button next-button" (click)="nextQuestion()">
             {{
               currentQuestionIndex() === questions().length - 1
                 ? 'Ergebnis anzeigen'
@@ -166,6 +176,6 @@
           </button>
         }
       </aside>
-    </main>
+    </div>
   }
 </main>

@@ -1,1 +1,483 @@
-/* You can add global styles to this file, and also import other style files */
+@font-face {
+  font-family: 'Barlow Condensed';
+  src: url('./assets/fonts/Barlow_Condensed/BarlowCondensed-ExtraBold.ttf') format('truetype');
+  font-weight: 800;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'LT Superior';
+  src: url('./assets/fonts/lt_superior/LTSuperior-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'LT Superior';
+  src: url('./assets/fonts/lt_superior/LTSuperior-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+:root {
+  --app-navy: #092e52;
+  --app-ink: #102539;
+  --app-blue: #0c4d8d;
+  --app-gold: #ffba26;
+  --app-border: #cbd6e0;
+  --app-paper: #f3f6f9;
+  --app-muted: #405973;
+  --page-gutter: clamp(1rem, 3.2vw, 2.75rem);
+  --page-top: clamp(1.25rem, 3vw, 2.25rem);
+  --page-width: 82rem;
+  --panel-padding: clamp(0.9rem, 2vw, 1.4rem);
+  --app-radius: 0.45rem;
+  --app-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --app-body: 'LT Superior', system-ui, sans-serif;
+  --team-sse: #1a4772;
+  --team-medt: #5b99bd;
+  --team-medz: #cc7000;
+  --team-elt: #cc1625;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--app-ink);
+  font-family: var(--app-body);
+}
+:focus-visible {
+  outline: 3px solid #006bc7;
+  outline-offset: 3px;
+}
+.app-sidebar :focus-visible {
+  outline-color: var(--app-gold);
+}
+.app-layout .app-content main.design-page {
+  width: 100%;
+  max-width: var(--page-width);
+  margin: 0 auto;
+  padding: var(--page-top) var(--page-gutter) 3rem;
+  background: #fff;
+  color: var(--app-ink);
+  font-family: var(--app-body);
+}
+.app-content .design-page h1 {
+  font-family: var(--app-display);
+  font-weight: 800;
+  font-size: clamp(2.35rem, 5vw, 4.4rem);
+  line-height: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+  letter-spacing: 0.005em;
+  color: var(--app-navy);
+  text-transform: uppercase;
+}
+.app-content .design-page h1::after {
+  content: '';
+  display: block;
+  width: 5.25rem;
+  height: 0.42rem;
+  margin: 0.65rem 0 1rem;
+  background: var(--app-gold);
+  transform: skewY(-5deg);
+}
+.app-content main :is(button, input, select, textarea) {
+  font-family: var(--app-body);
+  max-width: 100%;
+}
+.design-page :is(a, button, label, .members) {
+  overflow-wrap: anywhere;
+}
+.design-page a {
+  color: var(--app-blue);
+}
+.design-page :is(p, li) {
+  line-height: 1.45;
+}
+.design-page :is(h2, h3) {
+  color: var(--app-navy);
+}
+.app-content
+  .design-page
+  :is(
+    .panel,
+    .room-card,
+    .board-card,
+    .control-card,
+    .finished-card,
+    .score-card,
+    .cards-panel,
+    .answer-panel,
+    .result-panel,
+    .class-section,
+    .state-card,
+    .login-panel
+  ) {
+  border-radius: var(--app-radius);
+  border-color: var(--app-border);
+  box-shadow: none;
+  min-width: 0;
+}
+.app-content
+  .design-page
+  :is(
+    .panel,
+    .room-card,
+    .board-card,
+    .control-card,
+    .finished-card,
+    .score-card,
+    .cards-panel,
+    .answer-panel,
+    .result-panel,
+    .login-panel
+  ) {
+  padding: var(--panel-padding);
+}
+.design-page :is(.page-nav, .page-header, nav) {
+  margin-block: 0 1.25rem;
+}
+.design-page .eyebrow {
+  color: var(--app-muted);
+  letter-spacing: 0.06em;
+}
+.design-page :is(button, select, input:not([type='checkbox'], [type='range']), textarea) {
+  border-radius: 0.35rem;
+}
+.design-page :is(.create-link, .library-create) {
+  background: var(--app-blue);
+  color: #fff;
+}
+.design-page :is(.answer-card, .game-card, .score-row, .table-wrap) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.design-page button:focus-visible {
+  outline: 3px solid #006bc7;
+  outline-offset: 3px;
+}
+.design-page .design-button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.65rem;
+  padding: 0.55rem 0.85rem;
+  border: 1px solid var(--app-blue);
+  border-radius: 0.35rem;
+  background: var(--app-blue);
+  color: #fff;
+  font: 700 0.9rem/1.3 var(--app-body);
+  text-decoration: none;
+  cursor: pointer;
+  transform: none;
+}
+.design-page .design-button:hover:not(:disabled) {
+  background: var(--app-navy);
+  color: #fff;
+}
+.design-page .design-button--secondary {
+  background: #fff;
+  color: var(--app-blue);
+}
+.design-page .design-button--secondary:hover:not(:disabled),
+.design-page .design-button--secondary[aria-pressed='true'] {
+  background: #e3eff9;
+  color: var(--app-navy);
+}
+.design-page .design-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+.design-page .filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: end;
+  margin: 0 0 1.25rem;
+  padding: var(--panel-padding);
+  border: 1px solid var(--app-border);
+  border-inline-start: 0.25rem solid var(--app-gold);
+  border-radius: var(--app-radius);
+  background: var(--app-paper);
+}
+.design-page .filter-bar label {
+  min-width: 0;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+.design-page .filter-field {
+  min-height: 2.65rem;
+  border: 1px solid #9db4ca;
+  border-radius: 0.35rem;
+  background: white;
+  color: var(--app-ink);
+  font-size: 0.95rem;
+}
+.design-page select.filter-field {
+  padding-inline: 0.65rem;
+}
+.design-tile {
+  --tile-accent: #1a639c;
+  --tile-paper: #d7eaf6;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem;
+  min-height: 10rem;
+  min-width: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: var(--tile-paper);
+  color: var(--app-ink);
+  padding: 1.25rem;
+  position: relative;
+  text-decoration: none;
+  text-align: left;
+}
+.design-tile::after {
+  content: '';
+  width: 1.65rem;
+  height: 1.65rem;
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background: var(--tile-accent);
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  border-bottom-right-radius: 0.5rem;
+  pointer-events: none;
+}
+.design-tile--coral {
+  --tile-accent: #a52e24;
+  --tile-paper: #f9ded8;
+}
+.design-tile--gold {
+  --tile-accent: #8d5000;
+  --tile-paper: #fff0cd;
+}
+.tile-title {
+  font: 800 clamp(1.7rem, 4vw, 3.6rem)/0.98 var(--app-display);
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.tile-caption {
+  background: var(--tile-accent);
+  color: white;
+  padding: 0.4rem 0.65rem;
+  font-weight: 700;
+}
+
+/* Brain 12 uses the same round header and card states in every play mode. */
+.design-page .brain-round-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: stretch;
+  margin-bottom: 1rem;
+  border-radius: var(--app-radius);
+  background: linear-gradient(110deg, var(--app-navy), #293f53);
+  color: #fff;
+}
+.brain-round-name,
+.brain-round-meta,
+.brain-round-counter {
+  display: grid;
+  align-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: clamp(0.65rem, 2vw, 1.15rem);
+  overflow-wrap: anywhere;
+}
+.app-content .design-page .brain-round-bar .brain-brand {
+  color: #fff;
+  font-size: clamp(1.7rem, 3.9vw, 3.25rem);
+}
+.app-content .design-page .brain-brand::after {
+  width: 3rem;
+  height: 0.27rem;
+  margin: 0.3rem 0 0.2rem;
+}
+.brain-round-bar span {
+  font-size: 0.85rem;
+  line-height: 1.25;
+}
+.brain-round-meta strong {
+  font: 800 clamp(1.05rem, 2.4vw, 1.65rem)/1 var(--app-display);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.brain-round-counter {
+  padding-inline-start: clamp(1.3rem, 3vw, 2.4rem);
+  min-width: clamp(5rem, 13vw, 10.5rem);
+  border-radius: 0 var(--app-radius) var(--app-radius) 0;
+  background: var(--app-gold);
+  color: var(--app-ink);
+  text-align: center;
+  clip-path: polygon(13% 0, 100% 0, 100% 100%, 0 100%);
+}
+.brain-round-counter span {
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.brain-round-counter strong {
+  font: 800 clamp(1.7rem, 3.7vw, 3.05rem)/0.9 var(--app-display);
+  font-variant-numeric: tabular-nums;
+}
+.app-content .design-page .brain-play-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 30%);
+  align-items: start;
+  gap: 1rem;
+}
+.app-content .design-page .brain-board {
+  min-width: 0;
+  padding: var(--panel-padding);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: #fff;
+}
+.app-content .design-page .brain-play-grid .brain-board h2 {
+  margin: 0 0 1rem;
+  color: var(--app-ink);
+  font-size: clamp(1.45rem, 3vw, 2.45rem);
+  letter-spacing: -0.02em;
+  text-align: start;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.brain-turn {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 0.65rem;
+  border-inline-start: 0.3rem solid var(--team-color);
+  padding: 0.3rem 0.55rem;
+  background: #e8f3fe;
+  color: var(--app-navy);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.app-content .design-page .brain-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(0.45rem, 1.2vw, 0.8rem);
+}
+.app-content .design-page .brain-cards .brain-card {
+  position: relative;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 0.28rem;
+  min-width: 0;
+  min-height: 5.2rem;
+  padding: 0.6rem 0.5rem;
+  border: 1px solid #aebdcb;
+  border-radius: var(--app-radius);
+  background: var(--app-paper);
+  color: var(--app-ink);
+  font-family: var(--app-body);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.app-content .design-page .brain-card .brain-card-number {
+  color: inherit;
+  font: 800 clamp(1.65rem, 3vw, 2.5rem)/0.9 var(--app-display);
+  opacity: 1;
+}
+.brain-card-text {
+  font-size: 0.88rem;
+  line-height: 1.25;
+}
+.app-content .design-page .brain-card:disabled {
+  cursor: default;
+  opacity: 1;
+}
+.app-content .design-page .brain-cards .brain-card:hover:not(:disabled) {
+  border-color: var(--app-blue);
+  background: #e8f3fe;
+}
+.app-content .design-page .brain-cards .brain-card:is(.resolved, .game-over-unanswered) {
+  border-color: var(--app-border);
+  background: #e8edf2;
+  color: var(--app-muted);
+}
+.app-content .design-page .brain-cards .brain-card:is(.selected, .active) {
+  border-color: #9e590a;
+  background: #ffba42;
+  color: var(--app-ink);
+}
+.brain-card:is(.selected, .active):not(.correct, .incorrect)::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 auto;
+  width: 0.9rem;
+  height: 0.9rem;
+  background: #a75a08;
+  border-radius: 0 0 0.3rem 0;
+  clip-path: polygon(100% 0, 100% 100%, 0 100%);
+  pointer-events: none;
+}
+.app-content .design-page .brain-cards .brain-card.correct {
+  border-color: #4a8f69;
+  background: #e1f3e8;
+  color: #185936;
+}
+.app-content .design-page .brain-cards .brain-card.incorrect {
+  border-color: #b8655f;
+  background: #f9e6e3;
+  color: #832720;
+}
+.brain-controls {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-content .design-page .brain-scoreboard {
+  min-width: 0;
+  padding: var(--panel-padding);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-paper);
+}
+.app-content .design-page .brain-scoreboard .brain-score-title {
+  margin: 0 0 0.75rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 0.25rem;
+  background: #dfe7ef;
+  color: var(--app-navy);
+  font: 800 1.45rem/1 var(--app-display);
+  text-transform: uppercase;
+}
+.app-content .design-page .brain-scoreboard .score-row.current em {
+  width: fit-content;
+  padding: 0.1rem 0.35rem;
+  border-radius: 0.2rem;
+  background: var(--app-blue);
+  color: #fff;
+  font-weight: 700;
+  opacity: 1;
+}
+.app-content .design-page .brain-scoreboard .score-row.out {
+  background: #e8edf2;
+  color: var(--app-muted);
+  opacity: 1;
+}
+.app-content .design-page .brain-scoreboard .score-row :is(small, em):not(.current em) {
+  color: var(--app-muted);
+  opacity: 1;
+}
+.app-content .design-page .brain-scoreboard .score-points {
+  font: 800 1.65rem/1 var(--app-display);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 950px) {
+  .app-content .design-page .brain-play-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 560px) {
+  .app-content .design-page .brain-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

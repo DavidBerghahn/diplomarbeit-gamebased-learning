@@ -36,36 +36,31 @@ interface JustOneRoundResult {
 }
 
 type GamePhase =
-  | 'word-selection'
-  | 'clue-input'
-  | 'reveal-clues'
-  | 'guess'
-  | 'decision'
-  | 'round-over';
+  'word-selection' | 'clue-input' | 'reveal-clues' | 'guess' | 'decision' | 'round-over';
 
 @Component({
   selector: 'app-just-one',
   standalone: true,
   imports: [FormsModule],
   templateUrl: './just-one.html',
-  styleUrl: './just-one.css'
+  styleUrl: './just-one.css',
 })
 export class JustOneComponent {
-  gameTitle = 'Just One';
+  gameTitle = 'Clue Jam';
 
   cards: JustOneCard[] = [
     {
       category: 'Tiere',
-      words: ['Elefant', 'Pinguin', 'Giraffe', 'Krokodil', 'Delfin']
+      words: ['Elefant', 'Pinguin', 'Giraffe', 'Krokodil', 'Delfin'],
     },
     {
       category: 'Technik',
-      words: ['Roboter', 'Computer', 'Smartphone', 'Drucker', 'Kamera']
+      words: ['Roboter', 'Computer', 'Smartphone', 'Drucker', 'Kamera'],
     },
     {
       category: 'Essen',
-      words: ['Pizza', 'Apfel', 'Schokolade', 'Hamburger', 'Nudeln']
-    }
+      words: ['Pizza', 'Apfel', 'Schokolade', 'Hamburger', 'Nudeln'],
+    },
   ];
 
   currentRound = signal(1);
@@ -101,8 +96,8 @@ export class JustOneComponent {
         { name: 'Anna', leader: true, isGuesser: false },
         { name: 'Max', leader: false, isGuesser: false },
         { name: 'Lisa', leader: false, isGuesser: false },
-        { name: 'Tom', leader: false, isGuesser: false }
-      ]
+        { name: 'Tom', leader: false, isGuesser: false },
+      ],
     },
     {
       name: 'Team Grün',
@@ -113,8 +108,8 @@ export class JustOneComponent {
         { name: 'Jonas', leader: true, isGuesser: false },
         { name: 'Sophie', leader: false, isGuesser: false },
         { name: 'Paul', leader: false, isGuesser: false },
-        { name: 'Emma', leader: false, isGuesser: false }
-      ]
+        { name: 'Emma', leader: false, isGuesser: false },
+      ],
     },
     {
       name: 'Team Rot',
@@ -125,9 +120,9 @@ export class JustOneComponent {
         { name: 'David', leader: true, isGuesser: false },
         { name: 'Lena', leader: false, isGuesser: false },
         { name: 'Felix', leader: false, isGuesser: false },
-        { name: 'Mia', leader: false, isGuesser: false }
-      ]
-    }
+        { name: 'Mia', leader: false, isGuesser: false },
+      ],
+    },
   ]);
 
   currentTeam = computed(() => this.teams()[this.currentTeamIndex()]);
@@ -153,21 +148,19 @@ export class JustOneComponent {
   }
 
   private initializeGuessers(): void {
-    this.teams.update(teams =>
-      teams.map(team => {
-        const randomIndex = Math.floor(
-          Math.random() * team.members.length
-        );
+    this.teams.update((teams) =>
+      teams.map((team) => {
+        const randomIndex = Math.floor(Math.random() * team.members.length);
 
         return {
           ...team,
           guesserIndex: randomIndex,
           members: team.members.map((member, memberIndex) => ({
             ...member,
-            isGuesser: memberIndex === randomIndex
-          }))
+            isGuesser: memberIndex === randomIndex,
+          })),
         };
-      })
+      }),
     );
   }
 
@@ -186,10 +179,7 @@ export class JustOneComponent {
 
     this.selectedWordIndex.set(index);
 
-    this.usedWordIndices.update(indices => [
-      ...indices,
-      index
-    ]);
+    this.usedWordIndices.update((indices) => [...indices, index]);
 
     this.clues.set([]);
     this.currentClue = '';
@@ -200,9 +190,7 @@ export class JustOneComponent {
   }
 
   hasSubmittedClue(memberName: string): boolean {
-    return this.clues().some(
-      clue => clue.memberName === memberName
-    );
+    return this.clues().some((clue) => clue.memberName === memberName);
   }
 
   submitClue(memberName: string): void {
@@ -212,9 +200,7 @@ export class JustOneComponent {
 
     const team = this.currentTeam();
 
-    const member = team.members.find(
-      member => member.name === memberName
-    );
+    const member = team.members.find((member) => member.name === memberName);
 
     if (!member || member.isGuesser) {
       return;
@@ -230,13 +216,13 @@ export class JustOneComponent {
       return;
     }
 
-    this.clues.update(clues => [
+    this.clues.update((clues) => [
       ...clues,
       {
         memberName,
         word: clue,
-        duplicate: false
-      }
+        duplicate: false,
+      },
     ]);
 
     this.currentClue = '';
@@ -247,9 +233,7 @@ export class JustOneComponent {
   private checkAllCluesSubmitted(): void {
     const team = this.currentTeam();
 
-    const clueGivers = team.members.filter(
-      member => !member.isGuesser
-    );
+    const clueGivers = team.members.filter((member) => !member.isGuesser);
 
     if (this.clues().length >= clueGivers.length) {
       this.removeDuplicateClues();
@@ -265,29 +249,23 @@ export class JustOneComponent {
     for (const clue of currentClues) {
       const normalized = clue.word.trim().toLowerCase();
 
-      counts.set(
-        normalized,
-        (counts.get(normalized) ?? 0) + 1
-      );
+      counts.set(normalized, (counts.get(normalized) ?? 0) + 1);
     }
 
     this.clues.set(
-      currentClues.map(clue => {
+      currentClues.map((clue) => {
         const normalized = clue.word.trim().toLowerCase();
 
         return {
           ...clue,
-          duplicate:
-            (counts.get(normalized) ?? 0) > 1
+          duplicate: (counts.get(normalized) ?? 0) > 1,
         };
-      })
+      }),
     );
   }
 
   visibleCluesForGuesser(): JustOneClue[] {
-    return this.clues().filter(
-      clue => !clue.duplicate
-    );
+    return this.clues().filter((clue) => !clue.duplicate);
   }
 
   startGuess(): void {
@@ -321,15 +299,15 @@ export class JustOneComponent {
 
     const teamIndex = this.currentTeamIndex();
 
-    this.teams.update(teams =>
+    this.teams.update((teams) =>
       teams.map((team, index) =>
         index !== teamIndex
           ? team
           : {
               ...team,
-              points: team.points + 1
-            }
-      )
+              points: team.points + 1,
+            },
+      ),
     );
 
     this.saveRoundResult(true);
@@ -360,25 +338,18 @@ export class JustOneComponent {
       selectedWord: word,
       clues: [...this.clues()],
       guess: this.guess.trim(),
-      correct
+      correct,
     };
 
-    this.roundResults.update(results => [
-      ...results,
-      result
-    ]);
+    this.roundResults.update((results) => [...results, result]);
   }
 
   private finishCurrentTeam(): void {
     const teamName = this.currentTeam().name;
 
-    this.completedTeams.update(teams => [
-      ...teams,
-      teamName
-    ]);
+    this.completedTeams.update((teams) => [...teams, teamName]);
 
-    const allTeamsCompleted =
-      this.completedTeams().length >= this.teams().length;
+    const allTeamsCompleted = this.completedTeams().length >= this.teams().length;
 
     if (allTeamsCompleted) {
       this.phase.set('round-over');
@@ -389,9 +360,7 @@ export class JustOneComponent {
   }
 
   private moveToNextTeam(): void {
-    const nextIndex =
-      (this.currentTeamIndex() + 1) %
-      this.teams().length;
+    const nextIndex = (this.currentTeamIndex() + 1) % this.teams().length;
 
     this.currentTeamIndex.set(nextIndex);
 
@@ -405,11 +374,9 @@ export class JustOneComponent {
   }
 
   nextRound(): void {
-    this.currentRound.update(round => round + 1);
+    this.currentRound.update((round) => round + 1);
 
-    this.currentCardIndex.update(
-      index => (index + 1) % this.cards.length
-    );
+    this.currentCardIndex.update((index) => (index + 1) % this.cards.length);
 
     this.currentTeamIndex.set(0);
     this.selectedWordIndex.set(null);

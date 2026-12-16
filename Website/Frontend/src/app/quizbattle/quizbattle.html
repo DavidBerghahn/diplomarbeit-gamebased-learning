@@ -1,18 +1,140 @@
-<main class="quizbattle-page">
-  <section class="game-shell" aria-label="Quizbattle Spielansicht">
+<main class="design-page quizbattle-page">
+  <header class="brain-round-bar turn-banner">
+    <div class="brain-round-name">
+      <h1 class="brain-brand">Brain 12</h1>
+      <span>Demo</span>
+    </div>
+    <div class="brain-round-meta">
+      <strong>Runde {{ currentRound() }}</strong>
+      <span>{{ gameOver() ? 'Spiel beendet' : currentTeam().name + ' ist am Zug' }}</span>
+    </div>
+    <div class="brain-round-counter answer-timer" role="timer" aria-label="Restzeit">
+      <span>Restzeit</span><strong>{{ turnClock(answerSecondsRemaining()) }}</strong>
+    </div>
+  </header>
+  <section class="game-shell brain-play-grid" aria-label="Brain 12 Spielansicht">
+    <section class="play-area brain-board" aria-label="Spielfläche">
+      <h2>{{ sampleQuestion }}</h2>
+      <div class="brain-cards">
+        @for (field of fields(); track field.id) {
+          <button
+            type="button"
+            class="quizbattle-field brain-card"
+            [class.active]="field.state === 'active'"
+            [class.answered]="field.state === 'answered'"
+            [class.correct]="field.answeredCorrectly === true"
+            [class.incorrect]="field.answeredCorrectly === false"
+            [class.game-over-unanswered]="gameOver() && field.state !== 'answered'"
+            (click)="selectField(field.id)"
+            [disabled]="field.state === 'answered' || gameOver()"
+          >
+            <span class="brain-card-number">{{ field.id }}</span
+            ><strong class="brain-card-text">{{ field.label }}</strong>
+            @if (field.state === 'answered' || gameOver()) {
+              <span class="answer-reveal">{{ field.isTrue ? 'Wahr' : 'Falsch' }}</span>
+            }
+          </button>
+        }
+      </div>
+      <section
+        class="answer-panel brain-controls"
+        [class.inactive]="!selectedField() || gameOver()"
+        aria-label="Antwort abgeben"
+      >
+        <h3>{{ selectedField()?.label || 'Antwort abgeben' }}</h3>
+
+        <p>
+          @if (gameOver()) {
+            Das Spiel ist beendet.
+          } @else if (selectedField()) {
+            Gilt die Behauptung für {{ selectedField()?.label }}?
+          } @else {
+            Wählt ein Feld auf der Spielfläche, um wahr oder falsch zu antworten.
+          }
+        </p>
+
+        <div class="answer-actions">
+          <button
+            type="button"
+            class="design-button answer-button"
+            (click)="answerSelectedField(true)"
+            [disabled]="!selectedField() || gameOver()"
+          >
+            Wahr
+          </button>
+          <button
+            type="button"
+            class="design-button design-button--secondary answer-button"
+            (click)="answerSelectedField(false)"
+            [disabled]="!selectedField() || gameOver()"
+          >
+            Falsch
+          </button>
+          <button
+            type="button"
+            class="design-button design-button--secondary answer-button"
+            (click)="cancelAnswer()"
+            [disabled]="!selectedField() || gameOver()"
+          >
+            Abbrechen
+          </button>
+        </div>
+      </section>
+
+      <button
+        type="button"
+        class="design-button design-button--secondary pass-button"
+        (click)="passTurn()"
+        [disabled]="gameOver()"
+      >
+        Aussetzen
+      </button>
+    </section>
+
+    <aside class="team-overview brain-scoreboard" aria-label="Teamübersicht">
+      <h2 class="brain-score-title">Punktestand</h2>
+
+      <div class="teams-list">
+        @for (team of teams(); track team.name; let teamIndex = $index) {
+          <article
+            class="score-row"
+            [class.current]="teamIndex === currentTeamIndex() && !team.eliminated"
+            [class.out]="team.eliminated"
+            [style.--team-color]="team.color"
+          >
+            <div>
+              <strong>{{ team.name }}</strong>
+              @if (team.eliminated) {
+                <em>Ausgeschieden</em>
+              } @else if (teamIndex === currentTeamIndex()) {
+                <em>Am Zug</em>
+              }
+              <div class="members">
+                @for (member of team.members; track member.name) {
+                  <span [class.leader]="member.leader">
+                    @if (member.leader) {
+                      <span aria-label="Teamleiter">★</span>
+                    }
+                    {{ member.name }}
+                  </span>
+                }
+              </div>
+            </div>
+            <b class="score-points">{{ team.points }} <small>Pkt.</small></b>
+          </article>
+        }
+      </div>
+    </aside>
     <aside class="information-area" aria-label="Spielinformationen">
       <div class="info-header">
-        <span class="eyebrow">Quizbattle</span>
-        <h1>Wissensduell</h1>
-        <p>Wählt reihum eine Antwort. Wenn ihr nicht sicher seid, könnt ihr aussetzen und seid für diese Runde raus.</p>
+        <h2>Spielinformationen</h2>
+        <p>
+          Wählt reihum eine Antwort. Wenn ihr nicht sicher seid, könnt ihr aussetzen und seid für
+          diese Runde raus.
+        </p>
       </div>
 
       <section class="info-panel">
-        <div class="section-title">
-          <span>Spieldetails</span>
-          <strong>Runde {{ currentRound() }}</strong>
-        </div>
-
         <dl class="details-list">
           <div>
             <dt>Aktuelles Team</dt>
@@ -32,116 +154,6 @@
           </div>
         </dl>
       </section>
-    </aside>
-
-    <section class="play-area" aria-label="Spielfläche">
-      <div class="turn-banner" [class.game-over]="gameOver()" [style.borderColor]="currentTeam().color">
-        <div class="turn-banner-team">
-          @if (gameOver()) {
-            <strong>Spiel beendet</strong>
-          } @else {
-            <span class="team-dot" [style.background]="currentTeam().color"></span>
-            <strong>{{ currentTeam().name }}</strong>
-            <span>ist an der Reihe</span>
-          }
-        </div>
-        <div class="answer-timer" role="timer" aria-label="Verbleibende Antwortzeit">
-          <span>Antwortzeit</span>
-          <strong>{{ answerSecondsRemaining() }} s</strong>
-        </div>
-      </div>
-
-      <div class="quizbattle-grid">
-        @for (field of fields(); track field.id) {
-          <button
-            type="button"
-            class="quizbattle-field"
-            [style.gridColumn]="field.column"
-            [style.gridRow]="field.row"
-            [class.active]="field.state === 'active'"
-            [class.answered]="field.state === 'answered'"
-            [class.correct]="field.answeredCorrectly === true"
-            [class.incorrect]="field.answeredCorrectly === false"
-            [class.game-over-unanswered]="gameOver() && field.state !== 'answered'"
-            (click)="selectField(field.id)"
-            [disabled]="field.state === 'answered' || gameOver()"
-          >
-            <span>{{ field.label }}</span>
-            @if (field.state === 'answered' || gameOver()) {
-              <span class="answer-reveal">{{ field.isTrue ? 'Wahr' : 'Falsch' }}</span>
-            }
-          </button>
-        }
-
-        <div class="quizbattle-center">
-          <span>Behauptung</span>
-          <strong>{{ sampleQuestion }}</strong>
-          <p>{{ selectedPrompt() }}</p>
-        </div>
-      </div>
-    </section>
-
-    <aside class="team-overview" aria-label="Teamübersicht">
-      <div class="section-title">
-        <span>Teams</span>
-        <strong>Punktestand</strong>
-      </div>
-
-      <div class="teams-list">
-        @for (team of teams(); track team.name; let teamIndex = $index) {
-          <article
-            class="team-card"
-            [class.current]="teamIndex === currentTeamIndex() && !team.eliminated"
-            [class.eliminated]="team.eliminated"
-            [style.borderColor]="team.color"
-            [style.background]="teamIndex === currentTeamIndex() && !team.eliminated ? team.color : null"
-          >
-            <header>
-              <div>
-                <span class="team-dot" [style.background]="team.color"></span>
-                <h2>{{ team.name }}</h2>
-              </div>
-              <strong>{{ team.points }} P</strong>
-            </header>
-
-            <div class="members">
-              @for (member of team.members; track member.name) {
-                <span [class.leader]="member.leader">
-                  @if (member.leader) {
-                    <i aria-label="Teamleader">*</i>
-                  }
-                  {{ member.name }}
-                </span>
-              }
-            </div>
-          </article>
-        }
-      </div>
-
-      <section class="answer-panel" [class.inactive]="!selectedField() || gameOver()" aria-label="Antwort abgeben">
-        <div class="section-title">
-          <span>Antwort</span>
-          <strong>{{ selectedField()?.label || 'Kein Feld' }}</strong>
-        </div>
-
-        <p>
-          @if (gameOver()) {
-            Das Spiel ist beendet.
-          } @else if (selectedField()) {
-            Gilt die Behauptung für {{ selectedField()?.label }}?
-          } @else {
-            Wählt ein Feld auf der Spielfläche, um wahr oder falsch zu antworten.
-          }
-        </p>
-
-        <div class="answer-actions">
-          <button type="button" class="answer-button true" (click)="answerSelectedField(true)" [disabled]="!selectedField() || gameOver()">Wahr</button>
-          <button type="button" class="answer-button false" (click)="answerSelectedField(false)" [disabled]="!selectedField() || gameOver()">Falsch</button>
-          <button type="button" class="answer-button cancel" (click)="cancelAnswer()" [disabled]="!selectedField() || gameOver()">Abbrechen</button>
-        </div>
-      </section>
-
-      <button type="button" class="pass-button" (click)="passTurn()" [disabled]="gameOver()">Aussetzen</button>
     </aside>
   </section>
 </main>

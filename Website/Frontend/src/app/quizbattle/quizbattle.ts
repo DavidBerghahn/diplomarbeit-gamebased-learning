@@ -1,3 +1,4 @@
+import { turnClock } from '../model/game-branding';
 import { Component, computed, OnDestroy, OnInit, signal } from '@angular/core';
 
 interface QuizTeamMember {
@@ -20,8 +21,6 @@ interface QuizField {
   points: number;
   state: 'open' | 'answered' | 'active';
   answeredCorrectly: boolean | null;
-  column: number;
-  row: number;
 }
 
 @Component({
@@ -31,53 +30,127 @@ interface QuizField {
   styleUrl: './quizbattle.css',
 })
 export class Quizbattle implements OnDestroy, OnInit {
+  readonly turnClock = turnClock;
   readonly fields = signal<QuizField[]>([
-    { id: 1, label: 'Merkur', isTrue: true, points: 1, state: 'open', answeredCorrectly: null, column: 1, row: 1 },
-    { id: 2, label: 'Venus', isTrue: true, points: 1, state: 'open', answeredCorrectly: null, column: 2, row: 1 },
-    { id: 3, label: 'Erde', isTrue: true, points: 1, state: 'open', answeredCorrectly: null, column: 3, row: 1 },
-    { id: 4, label: 'Mars', isTrue: true, points: 1, state: 'open', answeredCorrectly: null, column: 4, row: 1 },
-    { id: 5, label: 'Jupiter', isTrue: true, points: 1, state: 'open', answeredCorrectly: null, column: 1, row: 2 },
-    { id: 6, label: 'Saturn', isTrue: true, points: 1, state: 'open', answeredCorrectly: null, column: 4, row: 2 },
-    { id: 7, label: 'Uranus', isTrue: true, points: 1, state: 'open', answeredCorrectly: null, column: 1, row: 3 },
-    { id: 8, label: 'Neptun', isTrue: true, points: 1, state: 'open', answeredCorrectly: null, column: 4, row: 3 },
-    { id: 9, label: 'Pluto', isTrue: false, points: 1, state: 'open', answeredCorrectly: null, column: 1, row: 4 },
-    { id: 10, label: 'Sonne', isTrue: false, points: 1, state: 'open', answeredCorrectly: null, column: 2, row: 4 },
-    { id: 11, label: 'Mond', isTrue: false, points: 1, state: 'open', answeredCorrectly: null, column: 3, row: 4 },
-    { id: 12, label: 'Europa', isTrue: false, points: 1, state: 'open', answeredCorrectly: null, column: 4, row: 4 },
+    {
+      id: 1,
+      label: 'Merkur',
+      isTrue: true,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 2,
+      label: 'Venus',
+      isTrue: true,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 3,
+      label: 'Erde',
+      isTrue: true,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 4,
+      label: 'Mars',
+      isTrue: true,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 5,
+      label: 'Jupiter',
+      isTrue: true,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 6,
+      label: 'Saturn',
+      isTrue: true,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 7,
+      label: 'Uranus',
+      isTrue: true,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 8,
+      label: 'Neptun',
+      isTrue: true,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 9,
+      label: 'Pluto',
+      isTrue: false,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 10,
+      label: 'Sonne',
+      isTrue: false,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 11,
+      label: 'Mond',
+      isTrue: false,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
+    {
+      id: 12,
+      label: 'Europa',
+      isTrue: false,
+      points: 1,
+      state: 'open',
+      answeredCorrectly: null,
+    },
   ]);
 
   readonly teams = signal<QuizTeam[]>([
     {
-      name: 'Team Blau',
-      color: '#09509d',
+      name: 'Team 1',
+      color: 'var(--team-sse)',
       points: 0,
       eliminated: false,
-      members: [
-        { name: 'Mia', leader: true },
-        { name: 'Jonas' },
-        { name: 'Lea' },
-      ],
+      members: [{ name: 'Mia', leader: true }, { name: 'Jonas' }, { name: 'Lea' }],
     },
     {
-      name: 'Team Orange',
-      color: '#f18806',
+      name: 'Team 2',
+      color: 'var(--team-medt)',
       points: 0,
       eliminated: false,
-      members: [
-        { name: 'Noah', leader: true },
-        { name: 'Emma' },
-      ],
+      members: [{ name: 'Noah', leader: true }, { name: 'Emma' }],
     },
     {
-      name: 'Team Grün',
-      color: '#137a3f',
+      name: 'Team 3',
+      color: 'var(--team-medz)',
       points: 0,
       eliminated: false,
-      members: [
-        { name: 'Luca', leader: true },
-        { name: 'Sofia' },
-        { name: 'Ben' },
-      ],
+      members: [{ name: 'Luca', leader: true }, { name: 'Sofia' }, { name: 'Ben' }],
     },
   ]);
 
@@ -86,15 +159,14 @@ export class Quizbattle implements OnDestroy, OnInit {
   readonly answerTimeLimitSeconds = 20;
   readonly answerSecondsRemaining = signal(this.answerTimeLimitSeconds);
   readonly currentRound = signal(1);
-  readonly sampleQuestion = 'Dieser Himmelskörper gehört zu den acht Planeten unseres Sonnensystems.';
-  readonly remainingQuestions = computed(() => this.fields().filter((field) => field.state !== 'answered').length);
+  readonly sampleQuestion =
+    'Dieser Himmelskörper gehört zu den acht Planeten unseres Sonnensystems.';
+  readonly remainingQuestions = computed(
+    () => this.fields().filter((field) => field.state !== 'answered').length,
+  );
   readonly currentTeam = computed(() => this.teams()[this.currentTeamIndex()]);
   readonly activeTeams = computed(() => this.teams().filter((team) => !team.eliminated).length);
   readonly gameOver = computed(() => this.activeTeams() === 0);
-  readonly selectedPrompt = computed(() => {
-    const field = this.selectedField();
-    return field ? `${field.label}: wahr oder falsch?` : 'Wählt zuerst ein Antwortfeld.';
-  });
 
   private answerTimer: ReturnType<typeof setInterval> | null = null;
   private answerTimerGeneration = 0;
@@ -132,14 +204,23 @@ export class Quizbattle implements OnDestroy, OnInit {
       this.teams.update((teams) =>
         teams.map((team, index) => ({
           ...team,
-          points: index === this.currentTeamIndex() ? team.points + selectedField.points : team.points,
+          points:
+            index === this.currentTeamIndex() ? team.points + selectedField.points : team.points,
         })),
       );
       this.fields.update((fields) =>
         fields.map((field) => ({
           ...field,
-          state: field.id === selectedField.id ? 'answered' : field.state === 'active' ? 'open' : field.state,
-          answeredCorrectly: field.id === selectedField.id ? selectedField.isTrue === answer : field.answeredCorrectly,
+          state:
+            field.id === selectedField.id
+              ? 'answered'
+              : field.state === 'active'
+                ? 'open'
+                : field.state,
+          answeredCorrectly:
+            field.id === selectedField.id
+              ? selectedField.isTrue === answer
+              : field.answeredCorrectly,
         })),
       );
       this.selectedField.set(null);
@@ -158,8 +239,14 @@ export class Quizbattle implements OnDestroy, OnInit {
     this.fields.update((fields) =>
       fields.map((field) => ({
         ...field,
-        state: field.id === selectedField.id ? 'answered' : field.state === 'active' ? 'open' : field.state,
-        answeredCorrectly: field.id === selectedField.id ? selectedField.isTrue === answer : field.answeredCorrectly,
+        state:
+          field.id === selectedField.id
+            ? 'answered'
+            : field.state === 'active'
+              ? 'open'
+              : field.state,
+        answeredCorrectly:
+          field.id === selectedField.id ? selectedField.isTrue === answer : field.answeredCorrectly,
       })),
     );
     this.selectedField.set(null);
@@ -199,7 +286,9 @@ export class Quizbattle implements OnDestroy, OnInit {
 
   private moveToNextTeam(previousIndex = this.currentTeamIndex()): void {
     const teams = this.teams();
-    const nextTeamIndex = teams.findIndex((team, index) => index > previousIndex && !team.eliminated);
+    const nextTeamIndex = teams.findIndex(
+      (team, index) => index > previousIndex && !team.eliminated,
+    );
     if (nextTeamIndex !== -1) {
       this.currentTeamIndex.set(nextTeamIndex);
       this.startAnswerTimer();

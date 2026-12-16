@@ -1,10 +1,7 @@
-<main class="login-page">
+<main class="design-page login-page">
   <section class="login-panel">
     <p class="eyebrow">HTL Leonding</p>
     <h1>Mit Schulaccount anmelden</h1>
-    <p>
-      Nach dem Login wird dein Schulaccount im Backend als App-User verwendet.
-    </p>
 
     @if (profile) {
       <div class="profile-box">
@@ -12,7 +9,9 @@
         <span>{{ profile.username }} · {{ profile.role }}</span>
       </div>
       <div class="action-row">
-        <button type="button" class="primary-link" (click)="continueToPlatform()">Weiter zur Plattform</button>
+        <button type="button" class="primary-link" (click)="continueToPlatform()">
+          Weiter zur Plattform
+        </button>
         <button type="button" class="secondary-link" (click)="toggleDebug()">
           {{ debugVisible ? 'Login-Details ausblenden' : 'Login-Details anzeigen' }}
         </button>

@@ -1,5 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 
 import { AuthService, UserProfile } from '../auth.service';
 import { AdminViewService } from '../admin-view.service';
@@ -27,9 +27,9 @@ describe('Games', () => {
     await TestBed.configureTestingModule({
       imports: [Games],
       providers: [
+        provideRouter([]),
         { provide: GameRestService, useValue: gameRestService },
         { provide: AuthService, useValue: authService },
-        { provide: Router, useValue: router },
       ],
     }).compileComponents();
   });
@@ -98,6 +98,7 @@ describe('Games', () => {
   });
 
   async function createGames(role: UserProfile['role']): Promise<void> {
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(router.navigate);
     authService.loadProfile.mockResolvedValue(profile(role));
     fixture = TestBed.createComponent(Games);
     component = fixture.componentInstance;

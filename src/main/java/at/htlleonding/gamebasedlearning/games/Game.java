@@ -67,7 +67,7 @@ public class Game extends PanacheEntityBase {
     @JsonProperty(value = "startHinweis", access = JsonProperty.Access.READ_ONLY)
     public String unavailableReason() {
         if (!"Smart10".equals(gameType) && !"JustOne".equals(gameType))
-            return "Dieses Spiel hat noch kein vollständiges Smart10-Fragenset. Bitte wähle ein anderes Spiel.";
+            return "Dieses Spiel hat noch kein vollständiges Brain-12-Fragenset. Bitte wähle ein anderes Spiel.";
         if (questions == null || questions.isEmpty()) return "Dieses Spiel enthält noch keine Fragen.";
         for (Question question : questions) {
             if (question == null || question.text == null || question.text.isBlank())
@@ -75,11 +75,11 @@ public class Game extends PanacheEntityBase {
             if ("Smart10".equals(gameType)) {
                 try { Smart10Cards.validate(question); }
                 catch (IllegalArgumentException invalid) {
-                    return "Jede Smart10-Frage benötigt zwölf vollständige Karten mit passenden Lösungen.";
+                    return "Jede Brain-12-Frage benötigt zwölf vollständige Karten mit passenden Lösungen.";
                 }
             } else if (question.answerOptions == null || question.answerOptions.size() != 5
                     || question.answerOptions.stream().anyMatch(option -> option == null || option.text == null || option.text.isBlank()))
-                return "Jede Just-One-Karte benötigt fünf vollständige Begriffe.";
+                return "Jede Clue-Jam-Karte benötigt fünf vollständige Begriffe.";
         }
         return null;
     }

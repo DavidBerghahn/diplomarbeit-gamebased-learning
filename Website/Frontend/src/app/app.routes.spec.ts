@@ -5,6 +5,6 @@ describe('application routes', () => {
   it.each(['lobby', 'lobby/:id', 'statistics'])('protects %s as an authenticated route', (path) => {
     const route = routes.find((candidate) => candidate.path === path);
 
-    expect(route?.canActivate).toEqual([authenticatedGuard]);
+    expect(route?.canActivate?.[0]).toBe(authenticatedGuard);
   });
 });

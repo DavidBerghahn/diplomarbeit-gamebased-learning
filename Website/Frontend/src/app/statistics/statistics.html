@@ -1,6 +1,4 @@
-<main class="statistics-page">
-  <nav><a routerLink="/home">← Startseite</a><a routerLink="/games">Alle Spiele</a></nav>
-  <span class="eyebrow">Spielübersicht</span>
+<main class="design-page statistics-page">
   <h1>Klassenstatistik</h1>
   <p>Schülerpunkte und Klassensummen aus abgeschlossenen Solo- und Multiplayer-Spielen.</p>
   <p class="hint">
@@ -10,11 +8,15 @@
   @if (error()) {
     <p class="error" role="alert">{{ error() }}</p>
   }
-  <div class="filters">
+  <div class="filters filter-bar" role="group" aria-label="Statistik filtern">
     @if (canAssignClasses()) {
       <label
         >Klasse
-        <select [ngModel]="schoolClass()" (ngModelChange)="selectClass($event)">
+        <select
+          class="filter-field"
+          [ngModel]="schoolClass()"
+          (ngModelChange)="selectClass($event)"
+        >
           <option value="">Alle Klassen</option>
           @for (name of classes(); track name) {
             <option [value]="name">{{ name }}</option>
@@ -23,9 +25,15 @@
       </label>
     }
     <label
-      >Ab Datum<input type="date" [ngModel]="since()" (ngModelChange)="since.set($event)"
+      >Ab Datum<input
+        class="filter-field"
+        type="date"
+        [ngModel]="since()"
+        (ngModelChange)="since.set($event)"
     /></label>
-    <button type="button" (click)="load()" [disabled]="loading()">Aktualisieren</button>
+    <button type="button" class="design-button" (click)="load()" [disabled]="loading()">
+      <app-icon name="refresh" /> Aktualisieren
+    </button>
   </div>
   @if (canAssignClasses() && unassignedCount()) {
     <aside class="notice">
@@ -34,7 +42,13 @@
         Die Klasse wird beim Login aus dem Schulkonto übernommen. Fehlt sie dort, kannst du sie
         unter „Ohne Klasse“ ergänzen.
       </p>
-      <button type="button" (click)="selectClass(unassignedClass)">Klassen zuordnen</button>
+      <button
+        type="button"
+        class="design-button design-button--secondary"
+        (click)="selectClass(unassignedClass)"
+      >
+        Klassen zuordnen
+      </button>
     </aside>
   }
   @if (canAssignClasses()) {
@@ -89,7 +103,11 @@
                 <th scope="col">Spiele</th>
                 <th scope="col">Punkte</th>
                 <th scope="col">
-                  {{ group.name === unassignedClass && canAssignClasses() ? 'Klassenzuordnung' : 'Verlauf' }}
+                  {{
+                    group.name === unassignedClass && canAssignClasses()
+                      ? 'Klassenzuordnung'
+                      : 'Verlauf'
+                  }}
                 </th>
               </tr>
             </thead>
@@ -115,13 +133,14 @@
                           [(ngModel)]="classInputs[student.id]"
                           [disabled]="!!assigning()"
                         />
-                        <button type="submit" [disabled]="!!assigning()">
+                        <button type="submit" class="design-button" [disabled]="!!assigning()">
                           {{ assigning() === student.id ? 'Speichert …' : 'Zuordnen' }}
                         </button>
                       </form>
                     } @else {
                       <button
                         type="button"
+                        class="design-button design-button--secondary"
                         [attr.aria-pressed]="studentId() === student.id"
                         (click)="studentId.set(studentId() === student.id ? '' : student.id)"
                       >
@@ -155,7 +174,7 @@
       </p>
       <h3>Welche Spiele wurden wie oft gespielt?</h3>
       @for (entry of frequencies(student); track entry.id) {
-        <p>{{ entry.name }} · {{ entry.count }} Mal</p>
+        <p>{{ gameTitleLabel(entry.name) }} · {{ entry.count }} Mal</p>
       }
       <div class="table-wrap">
         <table>
@@ -171,7 +190,7 @@
           <tbody>
             @for (play of plays(student); track play.sessionId) {
               <tr>
-                <td>{{ play.game }}</td>
+                <td>{{ gameTitleLabel(play.game) }}</td>
                 <td>{{ play.mode === 'SINGLEPLAYER' ? 'Solo' : 'Multiplayer' }}</td>
                 <td>{{ play.finishedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
                 <td>{{ play.score }}</td>

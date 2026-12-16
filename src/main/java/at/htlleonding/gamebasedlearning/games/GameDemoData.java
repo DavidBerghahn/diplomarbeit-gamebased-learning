@@ -73,7 +73,7 @@ public class GameDemoData {
 
     private void seedPlayableSamples() {
         if (Game.count("id", "sample-smart10-programming") == 0) {
-            Game smart10 = sample("sample-smart10-programming", "Smart10", "Programmieren: Smart10 zum Ausprobieren");
+            Game smart10 = sample("sample-smart10-programming", "Smart10", "Programmieren: Brain 12 zum Ausprobieren");
             Question question = new Question();
             question.type = "TRUE_FALSE";
             question.text = "Welche Aussagen über das Programmieren sind richtig?";
@@ -92,7 +92,7 @@ public class GameDemoData {
             gameRepository.create(smart10, null);
         }
         if (Game.count("id", "sample-just-one-programming") == 0) {
-            Game justOne = sample("sample-just-one-programming", "JustOne", "Programmieren: Just One zum Ausprobieren");
+            Game justOne = sample("sample-just-one-programming", "JustOne", "Programmieren: Clue Jam zum Ausprobieren");
             Question question = new Question();
             question.type = "JUST_ONE";
             question.text = "Begriffe aus der Programmierung";

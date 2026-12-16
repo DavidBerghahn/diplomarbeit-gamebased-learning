@@ -2,6 +2,14 @@
 
 Stand: 16. Dezember 2026
 
+## Design#1 und neue Spielnamen (16. Dezember)
+
+- Pull auf `main` war auf `abcf3f7` bereits aktuell. Design#1 aus der freigegebenen Vorlage umgesetzt. Die gemeinsame dunkelblaue Sidebar wird mobil zur Kopfnavigation. Farbige Spielkacheln, schmale Barlow-Condensed-Überschriften sowie Timer und Punktestand folgen der Vorlage. Teams 1 bis 4 verwenden die HTL-Abteilungsfarben Dunkelblau, Hellblau, Orange und Rot.
+- Brain 12 und Clue Jam sind die sichtbaren Spielnamen. Technische Kennungen, Spiel-IDs und gespeicherte Daten bleiben kompatibel. Alte Demo-Links leiten auf die neuen Ziele weiter. Bekannte alte Beispieltitel erscheinen mit den neuen Namen.
+- 100 Frontendtests bestanden. Backend: 76 bestanden, neun übersprungen. Produktionsbuild erfolgreich mit Größenwarnung bei 503,31 kB. In Edge mit lokalen Testdaten wurden Desktop, Mobilansicht, Filter, alte Links, zwölf Spielkarten und die vier Teamfarben geprüft. Echter Schullogin und Rollout waren nicht Teil der Prüfung.
+- Nacharbeit auf Nutzerwunsch für konsistente Abstände und Design#1 auf allen Seiten. Gemeinsame Seitenränder und Panelabstände, kompakter Beitritt, Fußbereich im Seitenfluss, abgestimmte Formulare, Tabellen, Dialoge und Solo-/Demo-Ansichten. In Edge mit Testdaten sechs Breiten von 320 bis 1440 Pixeln auf gleiche Seitenränder und horizontalen Überlauf geprüft. Der Startdialog wurde zusätzlich bei 320 Pixeln geöffnet. Alle 100 Frontendtests und der Build bestanden. Die Größenwarnung liegt jetzt bei 506,96 kB.
+- Die Oberfläche heißt Play2Learn. Die Sidebar führt Lehrkräfte über „Meine Spiele“ unterhalb von „Spiele“ zur eigenen Bibliothek. Der Beitritt erfolgt per Spielcode auf der Startseite. Brain 12 verwendet in Multiplayer, Solo und Demo denselben Rundenkopf und dasselbe Kartenraster. Die Multiplayer-Teamwertung zeigt Farben, Punkte und den aktuellen Zug. Die fertigen Ansichten wurden in Edge mit lokalen Testdaten auf Desktop und Mobil geprüft.
+
 ## KI-Inhalte im Editor bearbeiten und wiederherstellen (16. Dezember)
 
 - Nutzer beauftragt sauberen Pull und Umsetzung des nächsten Editor-Schritts. Checkout war auf 37b34d6 sauber; `git pull --ff-only origin main` aktualisierte konfliktfrei auf b3584fe, einschließlich Team-Hotfix 17c5456 und Cloud-/Diagrammdokumentation. Keine lokalen Dateien verworfen. Umsetzung weiterhin in diesem Chat gemäß bestehender Entscheidung.
