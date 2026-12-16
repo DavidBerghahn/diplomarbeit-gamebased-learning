@@ -374,10 +374,15 @@ describe('CreateGame', () => {
     expect(component.aiError()).toBe('Ollama nicht erreichbar');
     expect(component.questions).toHaveLength(1);
     expect(component.aiBusy()).toBe(false);
+    const limit = 10 * 1024 * 1024;
+    const largestPdf = new File([new Uint8Array(limit)], 'large.pdf');
+    component.chooseAiPdf({ target: { files: [largestPdf] } } as unknown as Event);
+    expect(component.aiFile).toBe(largestPdf);
     component.chooseAiPdf({
-      target: { files: [new File([new Uint8Array(6 * 1024 * 1024)], 'large.pdf')] },
+      target: { files: [new File([new Uint8Array(limit + 1)], 'too-large.pdf')] },
     } as unknown as Event);
     expect(component.aiFile).toBeNull();
+    expect(component.aiError()).toContain('10 MiB');
   });
   it('uploads the selected PDF and pages and shows source evidence before import', async () => {
     component.chooseAiPdf({

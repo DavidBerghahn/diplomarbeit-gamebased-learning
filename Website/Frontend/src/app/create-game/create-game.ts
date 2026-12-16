@@ -94,6 +94,7 @@ export class CreateGame implements OnInit {
   csvMessage = '';
   library: Question[] = [];
   selectedQuestions = new Set<number>();
+  readonly aiMaxPdfMiB = 10;
   aiFile: File | null = null;
   aiPages = '1-2';
   readonly aiBusy = signal(false);
@@ -158,10 +159,10 @@ export class CreateGame implements OnInit {
     this.aiElapsed.set(0);
     if (
       this.aiFile &&
-      (!this.aiFile.name.toLowerCase().endsWith('.pdf') || this.aiFile.size > 5 * 1024 * 1024)
+      (!this.aiFile.name.toLowerCase().endsWith('.pdf') || this.aiFile.size > this.aiMaxPdfMiB * 1024 * 1024)
     ) {
       this.aiFile = null;
-      this.aiError.set('Bitte eine PDF-Datei mit höchstens 5 MiB auswählen.');
+      this.aiError.set(`Bitte eine PDF-Datei mit höchstens ${this.aiMaxPdfMiB} MiB auswählen.`);
     }
   }
   async generateAi(): Promise<void> {

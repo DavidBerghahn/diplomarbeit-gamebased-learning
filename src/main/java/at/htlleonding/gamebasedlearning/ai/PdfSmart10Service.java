@@ -31,6 +31,9 @@ import java.util.regex.Pattern;
 public class PdfSmart10Service {
     private static final int CARDS = 12;
     private static final int MAX_BATCHES = 6;
+    private static final int MAX_PDF_BYTES = 10 * 1024 * 1024;
+    private static final int MAX_BASE64_CHARS = 4 * ((MAX_PDF_BYTES + 2) / 3);
+    private static final int MAX_PDF_PAGES = 200;
     private static final int CONTEXT = 16_384;
     private static final int OUTPUT = 4_096;
     private static final int TARGET_EXCERPT_BYTES = 4_096;
@@ -38,7 +41,7 @@ public class PdfSmart10Service {
     private static final int MIN_SOURCE_CHARS = 12;
     private static final String BATCH_TITLE = "Smart10 zum PDF-Lernstoff";
     private static final String BATCH_QUESTION = "Welche Aussagen zum ausgewählten PDF-Lernstoff treffen zu?";
-    private static final int MAX_TEXT_BYTES = 30_000;
+    private static final int MAX_TEXT_BYTES = 36_000;
 
     @Inject ObjectMapper mapper;
     @ConfigProperty(name="gamebased.ollama.enabled", defaultValue="false") boolean enabled;
@@ -65,6 +68,8 @@ public class PdfSmart10Service {
 
     private record SourcePassage(int id, int page, String quote) { }
 
+    private record Extraction(Map<Integer,String> pages, List<Integer> skipped) { }
+
     record Batch(Map<Integer,String> pages, int first, int size) { }
 
     private static final class InvalidProposal extends WebApplicationException {
@@ -90,8 +95,8 @@ public class PdfSmart10Service {
     Result generate(Input input, Consumer<Progress> progress, BenchmarkMode mode) {
         if (!enabled) throw fail(503,"Die PDF-KI ist auf diesem Server noch nicht eingerichtet.");
         if (input==null || input.filename()==null || !input.filename().toLowerCase(Locale.ROOT).endsWith(".pdf")
-                || input.filename().length()>200 || input.pdfBase64()==null || input.pdfBase64().length()>7_000_000)
-            throw fail(400,"Bitte eine PDF-Datei mit höchstens 5 MiB auswählen.");
+                || input.filename().length()>200 || input.pdfBase64()==null || input.pdfBase64().length()>MAX_BASE64_CHARS)
+            throw fail(400,"Bitte eine PDF-Datei mit höchstens 10 MiB auswählen.");
         if (!slot.tryAcquire()) throw fail(429,"Die KI bearbeitet bereits einen Auftrag. Bitte später erneut versuchen.");
         long start=System.nanoTime();
         try {
@@ -99,8 +104,9 @@ public class PdfSmart10Service {
             byte[] data;
             try { data=Base64.getDecoder().decode(input.pdfBase64()); }
             catch (IllegalArgumentException invalid) { throw fail(400,"Ungültiger PDF-Upload."); }
-            if(data.length==0 || data.length>5*1024*1024) throw fail(400,"Die PDF-Datei darf höchstens 5 MiB groß sein.");
-            var pages=extract(data,input.pages());
+            if(data.length==0 || data.length>MAX_PDF_BYTES) throw fail(400,"Die PDF-Datei darf höchstens 10 MiB groß sein.");
+            var extraction = extractSelection(data, input.pages());
+            var pages = extraction.pages();
             JsonNode schema=mapper.readTree(resource("smart10.schema.json"));
             String systemTemplate = resource("smart10-system.txt");
             String system = systemTemplate.replace("{{SOURCE_RULES}}", """
@@ -185,6 +191,9 @@ public class PdfSmart10Service {
             remaining(start);
             report(progress, "VALIDATING", CARDS);
             var warnings = validate(proposal, pages);
+            if (!extraction.skipped().isEmpty())
+                warnings.addFirst("PDF-Seiten ohne ausreichend auslesbaren Text übersprungen: "
+                        + String.join(", ", extraction.skipped().stream().map(String::valueOf).toList()) + ".");
             remaining(start);
             return new Result(proposal,input.filename(),HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data)),
                     model,(System.nanoTime()-start)/1e9,warnings);
@@ -270,7 +279,7 @@ public class PdfSmart10Service {
         int excerptBytes = bytes(excerpt(pages));
         int target = Math.max(TARGET_EXCERPT_BYTES, (excerptBytes + MAX_BATCHES - 1) / MAX_BATCHES + 750);
         var chunks = splitPages(pages, target, 512);
-        if (chunks.size() > MAX_BATCHES) chunks = splitPages(pages, MAX_EXCERPT_BYTES, 512);
+        if (chunks.size() > MAX_BATCHES) chunks = splitPages(pages, MAX_EXCERPT_BYTES, 32);
         if (chunks.size() > MAX_BATCHES)
             throw fail(400, "Der Text passt nicht in höchstens sechs KI-Abschnitte. Bitte weniger Seiten auswählen.");
         return allocateCards(chunks);
@@ -524,33 +533,45 @@ public class PdfSmart10Service {
                 .replaceAll("(?<=\\w)-[ \\t]*\\R[ \\t]*(?=\\w)","").replaceAll("(?U)\\s+"," ").trim();
     }
     static SortedSet<Integer> selection(String selection,int count) {
-        if(selection==null || selection.length()>100) throw fail(400,"Bitte PDF-Seiten angeben, z. B. 1-2.");
+        if(selection==null || selection.length()>4096) throw fail(400,"Bitte PDF-Seiten angeben, z. B. 1-2.");
         SortedSet<Integer> result=new TreeSet<>();
         for(String token:selection.split(",",-1)) {
             var match=Pattern.compile("\\s*(\\d{1,5})\\s*(?:-\\s*(\\d{1,5})\\s*)?").matcher(token);
             if(!match.matches()) throw fail(400,"Ungültige Seitenauswahl. Beispiel: 1-2,4.");
             int first=Integer.parseInt(match.group(1)),last=match.group(2)==null?first:Integer.parseInt(match.group(2));
-            if(first<1 || first>last || last>count || last-first>=30) throw fail(400,"Seitenbereich ungültig. Das PDF hat "+count+" Seiten; maximal 30 Seiten auswählen.");
+            if(first<1 || first>last || last>count) throw fail(400,"Seitenbereich ungültig. Das PDF hat "+count+" Seiten.");
             for(int i=first;i<=last;i++) result.add(i);
-            if(result.size()>30) throw fail(400,"Bitte höchstens 30 Seiten auswählen.");
         }
         return result;
     }
     static Map<Integer,String> extract(byte[] data,String selection) {
+        return extractSelection(data, selection).pages();
+    }
+
+    private static Extraction extractSelection(byte[] data, String selection) {
         try(var pdf=Loader.loadPDF(data)) {
             if(pdf.isEncrypted()) throw fail(400,"Bitte ein unverschlüsseltes PDF verwenden.");
+            if (pdf.getNumberOfPages() > MAX_PDF_PAGES)
+                throw fail(400, "Das PDF darf höchstens 200 physische Seiten haben.");
             Map<Integer,String> pages=new LinkedHashMap<>();
+            List<Integer> skipped = new ArrayList<>();
             int totalBytes = 0;
             for(int page:selection(selection,pdf.getNumberOfPages())) {
                 interrupted();
                 var stripper=new PDFTextStripper(); stripper.setStartPage(page); stripper.setEndPage(page);
                 String text=normalize(stripper.getText(pdf));
-                if(text.length()<30) throw fail(400,"Seite "+page+" hat keinen ausreichenden auswählbaren Text. Scans werden noch nicht unterstützt.");
+                if (text.length() < 30) {
+                    skipped.add(page);
+                    continue;
+                }
                 pages.put(page,text);
                 if ((totalBytes += bytes(text)) > MAX_TEXT_BYTES)
-                    throw fail(400,"Zu viel Text (maximal 30.000 UTF-8-Bytes). Bitte weniger Seiten auswählen.");
+                    throw fail(400, String.format(Locale.GERMANY,
+                            "Zu viel Text (maximal %,d UTF-8-Bytes). Bitte weniger Seiten auswählen.", MAX_TEXT_BYTES));
             }
-            return pages;
+            if (pages.isEmpty())
+                throw fail(400, "Die ausgewählten PDF-Seiten enthalten keinen ausreichend auslesbaren Text. Scans werden nicht per OCR ausgewertet.");
+            return new Extraction(pages, skipped);
         } catch(WebApplicationException | CancellationException error) { throw error; }
         catch(IOException|RuntimeException error) { throw fail(400,"Das PDF ist beschädigt, verschlüsselt oder nicht lesbar."); }
     }

@@ -76,6 +76,55 @@ class PdfSmart10StreamHttpTest {
         } finally {release.countDown();}
     }
 
+    @Test void jsonBodyLimitAllowsTenMiBPdfEncodingAndRejectsOversizeTransport() throws Exception {
+        var user = new AppUser();
+        user.active = true;
+        user.role = UserRole.TEACHER;
+        QuarkusMock.installMockForType(new AuthProvider() {
+            @Override public AuthenticatedUser currentUser(HttpHeaders headers) {
+                return new AuthenticatedUser("upload-test", "test", "Test", null, UserRole.TEACHER);
+            }
+        }, AuthProvider.class);
+        QuarkusMock.installMockForType(new UserService() {
+            @Override public AppUser getOrCreateFromIdentity(AuthenticatedUser identity) { return user; }
+        }, UserService.class);
+        int limit = 10 * 1024 * 1024;
+        String encodedAtLimit = Base64.getEncoder().encodeToString(new byte[limit]);
+        String encodedOverLimit = Base64.getEncoder().encodeToString(new byte[limit + 1]);
+        assertEquals(encodedAtLimit.length(), encodedOverLimit.length());
+        var client = HttpClient.newHttpClient();
+        var atLimit = upload(client, encodedAtLimit);
+        assertEquals(400, atLimit.statusCode());
+        assertTrue(atLimit.body().contains("nicht lesbar"), atLimit.body());
+        for (String oversized : new String[]{encodedOverLimit, encodedAtLimit + "AAAA"}) {
+            var response = upload(client, oversized);
+            assertEquals(400, response.statusCode());
+            assertTrue(response.body().contains("10 MiB"), response.body());
+        }
+        // A declared oversized body is rejected before upload. Read the status on HTTP/1.1,
+        // where the server can send 413 before closing the connection.
+        try (var socket = new Socket(root.getHost(), root.getPort())) {
+            socket.setSoTimeout(5000);
+            String headers = "POST /api/ai/smart10 HTTP/1.1\r\nHost: " + root.getAuthority()
+                    + "\r\nContent-Type: application/json\r\nContent-Length: " + (16 * 1024 * 1024 + 1)
+                    + "\r\nConnection: close\r\n\r\n";
+            socket.getOutputStream().write(headers.getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            var reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+            String status = reader.readLine();
+            assertTrue(status != null && status.startsWith("HTTP/1.1 413"), status);
+        }
+    }
+
+    private HttpResponse<String> upload(HttpClient client, String data) throws Exception {
+        var input = new PdfSmart10Service.Input("test.pdf", data, "1");
+        var request = HttpRequest.newBuilder(root.resolve("/api/ai/smart10"))
+                .header("Content-Type", "application/json")
+                .timeout(Duration.ofSeconds(15))
+                .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(input))).build();
+        return client.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
     @Test void streamsBeforeCompletionAndProtectsTheEndpoint() throws Exception {
         var fixtures=new PdfSmart10Test();
         var input=new PdfSmart10Service.Input("test.pdf",Base64.getEncoder().encodeToString(fixtures.pdf()),"1-2");

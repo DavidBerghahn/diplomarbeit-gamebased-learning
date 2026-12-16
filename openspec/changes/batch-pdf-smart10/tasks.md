@@ -6,6 +6,8 @@
 
 - [x] 1.4 Quellen-IDs im Mehrabschnittspfad serverseitig in Originalzitate auflösen.
 
+- [x] 1.5 Upload bis 10 MiB und 200 Dokumentseiten mit Auszug und Hinweisen für übersprungene Seiten unterstützen.
+
 ## 2. Prüfung
 
 - [x] 2.1 Mehrabschnittsregression sowie bestehende KI- und Editorpfade prüfen.

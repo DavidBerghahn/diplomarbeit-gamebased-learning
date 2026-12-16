@@ -17,8 +17,10 @@ persistierende Spielabläufe bis zur ausdrücklichen Freischaltung deaktiviert.
 Der Ablauf **PDF → ausgewählte Seiten → Ollama → Brain-12-Vorschau** ist unter
 `http://localhost:4200/createGame` in die Spielerstellung integriert. Nach Anmeldung
 als Lehrkraft/Admin Brain 12 und „Wahr oder falsch“ auswählen. Unter „Brain 12 · Fragen aus PDF
-erstellen“ eine Text-PDF bis 5 MiB und maximal 30 physische Seiten wählen.
-Pro Auftrag sind bis zu 30.000 UTF-8-Bytes extrahierter Text möglich.
+erstellen“ eine PDF-Datei bis 10 MiB mit höchstens 200 physischen Seiten hochladen
+und die Seiten für das Quiz wählen. Seiten ohne ausreichend auslesbaren Text
+werden bei gemischten Auszügen übersprungen und in der Vorschau genannt.
+Pro Auftrag sind bis zu 36.000 UTF-8-Bytes extrahierter Text möglich.
 Bei längeren Auszügen verarbeitet Ollama mehrere Abschnitte nacheinander.
 Der Editor zeigt Abschnitt und Kartenfortschritt für den gesamten Vorschlag.
 Vorschau und Quellen prüfen, die Bestätigung setzen und in den Editor übernehmen.

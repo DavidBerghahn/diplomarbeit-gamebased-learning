@@ -127,17 +127,40 @@ class PdfSmart10BatchTest {
     }
 
     @Test
-    void rejectsExcessTextAndSelectedPagesBeforeOllama() throws Exception {
+    void rejectsExcessTextAndDocumentPagesBeforeOllama() throws Exception {
         var service = fixtures.service();
         var server = server(false);
         service.baseUrl = PdfSmart10ProgressTest.url(server);
         try {
-            for (var input : List.of(input(31, 1), input(10, 83))) {
+            for (var input : List.of(input(201, 1, 200, "201"), input(8, 64))) {
                 assertEquals(400, assertThrows(WebApplicationException.class,
                         () -> service.generate(input)).getResponse().getStatus());
             }
             assertTrue(requests.isEmpty());
-            assertEquals(30, PdfSmart10Service.selection("1-30", 31).size());
+
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
+    @Test
+    void accepts200PhysicalPagesAndReportsSkippedPagesWithoutRenumberingSources() throws Exception {
+        var service = fixtures.service();
+        var server = server(false, false);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        try {
+            String selection = java.util.stream.IntStream.rangeClosed(1, 200)
+                    .mapToObj(Integer::toString).collect(java.util.stream.Collectors.joining(","));
+            var result = service.generate(input(200, 12, 199, selection));
+            assertEquals(1, requests.size());
+            assertTrue(result.warnings().getFirst().contains("1, 2, 3,"));
+            assertTrue(result.warnings().getFirst().endsWith("198, 199."));
+            for (var card : result.proposal().path("cards"))
+                assertEquals(200, card.path("source").path("page").asInt());
+            assertEquals(400, assertThrows(WebApplicationException.class,
+                    () -> service.generate(input(200, 12, 199, "1-199"))).getResponse().getStatus());
+            assertEquals(1, requests.size());
         } finally {
             server.stop(0);
             service.close();
@@ -164,7 +187,7 @@ class PdfSmart10BatchTest {
         var server = server(false, false);
         service.baseUrl = PdfSmart10ProgressTest.url(server);
         try {
-            var result = service.generate(input(6, 70));
+            var result = service.generate(input(8, 63));
             assertEquals(12, result.proposal().path("cards").size());
             assertEquals(6, requests.size());
             assertTrue(requests.stream().allMatch(r -> positions(r).size() == 2));
@@ -246,11 +269,16 @@ class PdfSmart10BatchTest {
     }
 
     private static PdfSmart10Service.Input input(int pages, int lines) throws Exception {
+        return input(pages, lines, 0, "1-" + pages);
+    }
+
+    private static PdfSmart10Service.Input input(int pages, int lines, int blankPages, String selection) throws Exception {
         try (var document = new PDDocument(); var bytes = new ByteArrayOutputStream()) {
             var font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
             for (int page = 0; page < pages; page++) {
                 var physical = new PDPage();
                 document.addPage(physical);
+                if (page < blankPages) continue;
                 try (var content = new PDPageContentStream(document, physical)) {
                     content.beginText();
                     content.setFont(font, 8);
@@ -268,7 +296,7 @@ class PdfSmart10BatchTest {
             }
             document.save(bytes);
             return new PdfSmart10Service.Input("mehrseitig.pdf", Base64.getEncoder().encodeToString(bytes.toByteArray()),
-                    "1-" + pages);
+                    selection);
         }
     }
 }

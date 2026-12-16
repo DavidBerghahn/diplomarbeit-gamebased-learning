@@ -27,6 +27,18 @@ Das System SHALL textreiche Seitenauszüge innerhalb eines begrenzten Eingabebud
 - **WHEN** die Lehrkraft die Generierung im Editor verfolgt
 - **THEN** bleibt der Vorschlag bis zur Abschlussprüfung gesperrt und der Kartenfortschritt berücksichtigt alle bereits bearbeiteten Abschnitte.
 
+#### Scenario: Großes Dokument mit ausgewähltem Auszug
+
+- **WHEN** eine berechtigte Person ein PDF mit bis zu 10 MiB und 200 physischen Seiten hochlädt und einen gültigen Auszug auswählt
+- **THEN** verarbeitet das System den extrahierten Text des Auszugs im Arbeitsspeicher
+- **AND** hinterlegt die PDF-Datei nicht dauerhaft.
+
+#### Scenario: Ausgewählte Seite enthält keinen verwertbaren Text
+
+- **WHEN** die Auswahl sowohl verwertbare Textseiten als auch Seiten ohne ausreichend auslesbaren Text enthält
+- **THEN** nennt der Vorschlag die übersprungenen PDF-Seiten und bewahrt die ursprünglichen Seitennummern der verwendeten Quellen.
+- **AND** wenn keine der ausgewählten Seiten verwertbaren Text enthält, endet der Auftrag vor der Modellanfrage.
+
 #### Scenario: Auszug überschreitet die Auftragsgrenze
 
 - **WHEN** Upload, Seitenzahl oder extrahierter Text die festgelegte Grenze überschreitet

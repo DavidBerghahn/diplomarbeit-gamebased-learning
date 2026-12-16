@@ -2,6 +2,12 @@
 
 Stand: 16. Dezember 2026
 
+## Größere PDF-Uploads ohne Ablage (16. Dezember)
+
+- Lokaler Branch `codex/pdf-intake`. Die App akzeptiert bis zu 10 MiB pro PDF mit höchstens 200 Dokumentseiten. Pro ausgewähltem Auszug gelten 36.000 UTF-8-Bytes und die bisherige Modellanfragegrenze. Gemischte Auszüge können Seiten ohne ausreichend auslesbaren Text überspringen; die Vorschau meldet deren Seitennummern. Keine OCR und keine Speicherung des PDFs.
+- Für den nächsten Rollout das Backend und den zusätzlichen PDF-Ingress aus [k8s/backend-ingress.yaml](k8s/backend-ingress.yaml) bereitstellen. Quarkus und dieser Ingress erlauben 16 MiB für den Base64-JSON-Transport. Ein HTTP-Test bestätigte, dass der Upload mit 10 MiB dekodierter Dateigröße die PDF-Prüfung erreicht.
+- Die lokale Extraktionsprobe mit Seiten 1–40 des NoSQL-PDFs ergab 30 verwertbare Textseiten und zehn übersprungene Seiten. Tooltests: 84 Backendtests und 103 Frontendtests bestanden, neun Backendtests übersprungen. Produktionsbuild, OpenSpec-Validierung und lesender Nachweis durch „Diplomarbeit · Reviewer“ erfolgreich. Der Test über den produktiven Ingress und mit echtem Ollama steht nach dem Rollout aus.
+
 ## Live-PDF-Test mit Play2Learn (16. Dezember)
 
 - `4c05e57` vereinte das Play2Learn-Design und PDF-Batches auf `main`. CI-Lauf [49798267277](https://github.com/DavidBerghahn/diplomarbeit-gamebased-learning/actions/runs/49798267277) war erfolgreich. Rollout geprüft mit bereitem API-Pod, Editor HTTP 200 und PostgreSQL `UP`. Ollama auf dem schnellen Knoten nutzt 4 CPU Request, 8 CPU Limit und für neue Anfragen 8 Modellthreads.

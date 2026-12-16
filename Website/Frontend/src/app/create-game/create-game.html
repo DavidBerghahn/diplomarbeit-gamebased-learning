@@ -113,7 +113,7 @@
             </p>
             <div class="form-grid">
               <label class="field"
-                >PDF-Datei (max. 5 MiB)
+                >PDF-Datei (max. {{ aiMaxPdfMiB }} MiB)
                 <input
                   type="file"
                   accept=".pdf,application/pdf"
@@ -132,8 +132,8 @@
               </label>
             </div>
             <p>
-              Wähle bis zu 30 PDF-Seiten mit auswählbarem Text. Längere Auszüge werden abschnittsweise
-              verarbeitet. Bei sehr textreichen PDFs wähle ein Kapitel oder weniger Seiten.
+              Das PDF darf bis zu 200 Seiten haben. Wähle die Seiten für dein Quiz. Bei viel Text
+              wähle ein Kapitel oder einen kleineren Bereich. Die PDF-Datei wird nicht gespeichert.
             </p>
             <button type="button" (click)="generateAi()" [disabled]="aiBusy() || !aiFile">
               {{ aiBusy() ? 'KI erstellt Vorschlag …' : 'KI-Vorschlag erzeugen' }}

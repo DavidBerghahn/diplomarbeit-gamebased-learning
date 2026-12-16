@@ -15,3 +15,25 @@ spec:
                 name: gamebased-learning-api
                 port:
                   number: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: gamebased-learning-pdf-ingress
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "16m"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: it220269.cloud.htl-leonding.ac.at
+      http:
+        paths:
+          - path: /api/ai/smart10
+            pathType: Prefix
+            backend:
+              service:
+                name: gamebased-learning-api
+                port:
+                  number: 8080
