@@ -8,6 +8,7 @@ import jakarta.ws.rs.core.*;
 import io.smallrye.common.annotation.Blocking;
 import io.smallrye.mutiny.Multi;
 import io.smallrye.mutiny.infrastructure.Infrastructure;
+import io.vertx.core.Vertx;
 import io.vertx.core.http.HttpServerResponse;
 import org.jboss.resteasy.reactive.RestStreamElementType;
 import java.util.Map;
@@ -17,6 +18,9 @@ import java.util.concurrent.FutureTask;
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
 public class PdfSmart10Resource {
+    private static final long HEARTBEAT_INTERVAL_MS = 10_000;
+
+    @Inject Vertx vertx;
     @Inject AuthProvider auth;
     @Inject UserService users;
     @Inject PdfSmart10Service generator;
@@ -63,7 +67,12 @@ public class PdfSmart10Resource {
                 }
                 return null;
             });
-            emitter.onTermination(() -> task.cancel(true));
+            long heartbeat = vertx.setPeriodic(HEARTBEAT_INTERVAL_MS,
+                    ignored -> emitter.emit(new Event("heartbeat", null, null, null, null)));
+            emitter.onTermination(() -> {
+                vertx.cancelTimer(heartbeat);
+                task.cancel(true);
+            });
             Infrastructure.getDefaultWorkerPool().execute(task);
         });
     }

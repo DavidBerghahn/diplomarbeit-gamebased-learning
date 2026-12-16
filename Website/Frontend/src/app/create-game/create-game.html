@@ -127,8 +127,8 @@
               </label>
             </div>
             <p>
-              Physische PDF-Seiten ab 1, höchstens sechs Seiten. Der Text muss auswählbar sein.
-              Gesendet werden nur die ausgewählten Texte an den konfigurierten KI-Dienst.
+              Wähle bis zu sechs PDF-Seiten mit auswählbarem Text. Bei textreichen Seiten ist ein
+              kürzerer Bereich nötig. Nur der ausgewählte Text wird an den KI-Dienst gesendet.
             </p>
             <button type="button" (click)="generateAi()" [disabled]="aiBusy() || !aiFile">
               {{ aiBusy() ? 'KI erstellt Vorschlag …' : 'KI-Vorschlag erzeugen' }}

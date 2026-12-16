@@ -29,7 +29,7 @@ class PdfSmart10StreamHttpTest {
     @Inject ObjectMapper mapper;
     @TestHTTPResource URI root;
 
-    @Test void disconnectInterruptsTheGenerationWorker() throws Exception {
+    @Test void idleStreamSendsHeartbeatAndDisconnectInterruptsTheWorker() throws Exception {
         var user=new AppUser();user.active=true;user.role=UserRole.ADMIN;
         QuarkusMock.installMockForType(new AuthProvider() {
             @Override public AuthenticatedUser currentUser(HttpHeaders headers) {
@@ -44,7 +44,7 @@ class PdfSmart10StreamHttpTest {
         QuarkusMock.installMockForType(new PdfSmart10Service() {
             @Override public Result generate(Input input,java.util.function.Consumer<Progress> progress) {
                 progress.accept(new Progress("PREPARING",0));
-                try {release.await(10,TimeUnit.SECONDS);}
+                try {release.await(30,TimeUnit.SECONDS);}
                 catch(InterruptedException error) {interrupted.countDown();Thread.currentThread().interrupt();}
                 return null;
             }
@@ -55,9 +55,22 @@ class PdfSmart10StreamHttpTest {
                     .POST(HttpRequest.BodyPublishers.ofString("{}")).build();
             var response=HttpClient.newHttpClient().send(request,HttpResponse.BodyHandlers.ofInputStream());
             try(var reader=new BufferedReader(new InputStreamReader(response.body(),StandardCharsets.UTF_8))) {
-                String line;
-                do {line=reader.readLine();} while(line!=null && !line.startsWith("data:"));
-                assertNotNull(line);
+                var events = CompletableFuture.supplyAsync(() -> {
+                    try {
+                        var types = new java.util.ArrayList<String>();
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            if (!line.startsWith("data:")) continue;
+                            String type = mapper.readTree(line.substring(5).trim()).path("type").asText();
+                            types.add(type);
+                            if ("heartbeat".equals(type)) break;
+                        }
+                        return types;
+                    } catch (IOException error) {
+                        throw new CompletionException(error);
+                    }
+                });
+                assertEquals(java.util.List.of("progress", "heartbeat"), events.get(20, TimeUnit.SECONDS));
             }
             assertTrue(interrupted.await(5,TimeUnit.SECONDS),"Closing the browser stream must interrupt its worker");
         } finally {release.countDown();}

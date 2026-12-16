@@ -72,7 +72,7 @@ public class PdfSmart10Service {
             pages.forEach((page,text)->excerpt.append("=== PDF-SEITE ").append(page).append(" ===\n").append(text).append("\n\n"));
             String prompt="Erzeuge den vollständigen Vorschlag aus folgendem Auszug:\n"+excerpt+"\nAntwortstruktur:\n"+schema;
             if((system+prompt).getBytes(StandardCharsets.UTF_8).length+4096+512>16384)
-                throw fail(400,"Der Seitenauszug ist zu groß. Bitte weniger Seiten auswählen; es wird nichts abgeschnitten.");
+                throw fail(400,"Der Text der gewählten Seiten ist zu lang für einen KI-Durchlauf. Bitte einen kürzeren Seitenbereich auswählen (z. B. 1–3).");
             ObjectNode format=schema.deepCopy();
             ObjectNode array=(ObjectNode)format.path("properties").path("cards");
             JsonNode item=array.remove("items");

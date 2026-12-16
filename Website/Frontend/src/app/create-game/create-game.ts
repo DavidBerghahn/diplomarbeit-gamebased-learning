@@ -38,6 +38,7 @@ export interface AiProgress {
   cards: number;
 }
 export type AiEvent =
+  | { type: 'heartbeat' }
   | { type: 'progress'; progress: AiProgress }
   | { type: 'complete'; result: AiProposal }
   | { type: 'error'; message: string; status: number };
@@ -203,7 +204,13 @@ export class CreateGame implements OnInit {
       } else {
         this.aiProgress.set({ stage: 'ERROR', cards: this.aiProgress()?.cards ?? 0 });
         const cause = abort.signal.aborted ? abort.signal.reason : error;
-        this.aiError.set(cause instanceof Error ? cause.message : 'KI-Generierung fehlgeschlagen.');
+        this.aiError.set(
+          cause instanceof TypeError
+            ? 'Die Verbindung zur KI wurde unterbrochen. Bitte erneut versuchen.'
+            : cause instanceof Error
+              ? cause.message
+              : 'KI-Generierung fehlgeschlagen.',
+        );
       }
     } finally {
       clearInterval(clock);

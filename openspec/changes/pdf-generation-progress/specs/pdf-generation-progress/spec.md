@@ -16,6 +16,11 @@ Das System SHALL während der Erstellung die PDF-Verarbeitung, Modellvorbereitun
 - **WHEN** nach der PDF-Auswertung noch keine Modellantwort eingetroffen ist
 - **THEN** zeigt der Browser die Vorbereitung mit unbestimmtem Fortschritt und der bisher verstrichenen Zeit.
 
+#### Scenario: Temporär keine Modellantwort
+- **WHEN** Ollama noch keine weitere Antwort liefert und die Anfrage weiterläuft
+- **THEN** sendet der Server alle zehn Sekunden ein Statussignal, damit die Verbindung während der Wartezeit aktiv bleibt
+- **AND** die Zahl der fertigen Karten ändert sich erst mit einer vollständig empfangenen Karte.
+
 ### Requirement: Abschluss erst nach Validierung
 Das System SHALL einen Vorschlag erst nach erfolgreicher Struktur- und Quellenprüfung als fertig anzeigen. Bestehende manuelle Prüfung und Übernahme SHALL erhalten bleiben.
 
