@@ -157,6 +157,83 @@ class PdfJobsTest {
         }
     }
 
+    @Test
+    void reusesQueuedAndRunningSourcesAndRetainsExclusionsAfterResultDeletion() throws Exception {
+        var fixtures = new PdfSmart10Test();
+        var proposal = fixtures.proposal();
+        var jobs = new PdfJobs();
+        var started = new LinkedBlockingQueue<PdfSmart10Service.Prepared>();
+        var permits = new Semaphore(0);
+        jobs.generator = new PdfSmart10Service() {
+            @Override Prepared prepare(Input input, UUID owner) {
+                return new Prepared(new PdfSourceCache.Source(input.filename(), "hash",
+                        Map.of(2, "Text from physical page two"), List.of()), null, PdfNovelty.empty());
+            }
+
+            @Override Result runJob(Prepared prepared, Consumer<Progress> progress, boolean clueJam, UUID owner)
+                    throws InterruptedException {
+                progress.accept(new Progress("GENERATING", 2));
+                started.add(prepared);
+                permits.acquire();
+                return new Result(proposal, prepared.source().filename(), "hash", "stub", 1, List.of());
+            }
+        };
+        var owner = UUID.randomUUID();
+        try {
+            var original = jobs.submit(owner, new PdfJobs.Submission(PdfJobs.Kind.BRAIN_12, "Spiel", "Entwurf",
+                    new PdfSmart10Service.Input("1.pdf", "base64-not-stored", " 2 - 3 , 5 ")));
+            assertEquals("2-3,5", original.pages());
+            assertTrue(original.canReuseSource());
+            var originalPrepared = started.poll(5, TimeUnit.SECONDS);
+            assertNotNull(originalPrepared);
+            assertEquals(PdfJobs.Status.RUNNING, jobs.get(owner, original.id()).status());
+            assertEquals("2-3,5", jobs.get(owner, original.id()).pages());
+
+            var handoff = new PdfJobs.Submission(PdfJobs.Kind.BRAIN_12, "Spiel", "Entwurf", null, original.id());
+            assertEquals(404, status(() -> jobs.submit(UUID.randomUUID(), handoff)));
+            assertEquals(404, status(() -> jobs.submit(owner, new PdfJobs.Submission(
+                    PdfJobs.Kind.BRAIN_12, "Spiel", "Anderer Entwurf", null, original.id()))));
+            assertEquals(404, status(() -> jobs.submit(owner, new PdfJobs.Submission(
+                    PdfJobs.Kind.CLUE_JAM, "Spiel", "Entwurf", null, original.id()))));
+            assertEquals(400, status(() -> jobs.submit(owner, new PdfJobs.Submission(
+                    PdfJobs.Kind.BRAIN_12, "Spiel", "Entwurf", submission(2).input(), original.id()))));
+
+            // Keep the worker busy between the original and the follow-ups.
+            jobs.submit(UUID.randomUUID(), submission(2));
+            var followUp = jobs.submit(owner, handoff);
+            assertEquals(PdfJobs.Status.QUEUED, followUp.status());
+            assertTrue(followUp.canReuseSource());
+            assertEquals("2-3,5", followUp.pages());
+            var exclude = new PdfSmart10Service.Exclude(List.of("Manuelle Zusatzfrage"), List.of());
+            var queuedChild = jobs.submit(owner, new PdfJobs.Submission(PdfJobs.Kind.BRAIN_12, "Spiel", "Entwurf",
+                    new PdfSmart10Service.Input(null, null, null, null, exclude), followUp.id()));
+            assertTrue(queuedChild.canReuseSource());
+            assertEquals("2-3,5", queuedChild.pages());
+
+            permits.release();
+            assertEquals("2.pdf", Objects.requireNonNull(started.poll(5, TimeUnit.SECONDS)).source().filename());
+            assertTrue(jobs.get(owner, original.id()).canReuseSource());
+            jobs.delete(owner, original.id());
+            jobs.delete(owner, followUp.id());
+            assertFalse(jobs.get(owner, followUp.id()).canReuseSource());
+
+            permits.release();
+            var childPrepared = started.poll(5, TimeUnit.SECONDS);
+            assertNotNull(childPrepared);
+            assertSame(originalPrepared.source(), childPrepared.source());
+            assertEquals("2-3,5", jobs.get(owner, queuedChild.id()).pages());
+            assertThrows(PdfSmart10Service.InvalidProposal.class, () -> childPrepared.exclusions().validate(
+                    proposal.path("question").asText(), fixtures.mapper.createArrayNode(), List.of()));
+            assertThrows(PdfSmart10Service.InvalidProposal.class, () -> childPrepared.exclusions().validate(
+                    "Andere Frage", proposal.path("cards"), List.of()));
+            assertThrows(PdfSmart10Service.InvalidProposal.class, () -> childPrepared.exclusions().validate(
+                    "Manuelle Zusatzfrage", fixtures.mapper.createArrayNode(), List.of()));
+        } finally {
+            jobs.close();
+            jobs.generator.close();
+        }
+    }
+
     private static PdfJobs.Submission submission(int number) {
         return new PdfJobs.Submission(PdfJobs.Kind.BRAIN_12, "Spiel", "Entwurf",
                 new PdfSmart10Service.Input(number + ".pdf", "base64-not-stored", "2"));

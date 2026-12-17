@@ -16,10 +16,15 @@ public class PdfJobs {
     enum Kind { BRAIN_12, CLUE_JAM }
     enum Status { QUEUED, RUNNING, COMPLETED, FAILED, CANCELLED }
 
-    public record Submission(Kind kind, String gameTitle, String draftId, PdfSmart10Service.Input input) { }
+    public record Submission(Kind kind, String gameTitle, String draftId, PdfSmart10Service.Input input,
+                             String sourceJobId) {
+        public Submission(Kind kind, String gameTitle, String draftId, PdfSmart10Service.Input input) {
+            this(kind, gameTitle, draftId, input, null);
+        }
+    }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Job(String id, Kind kind, String gameTitle, String draftId, String filename, Status status,
+    public record Job(String id, Kind kind, String gameTitle, String draftId, String filename, String pages, Status status, boolean canReuseSource,
                       Integer queuePosition, PdfSmart10Service.Progress progress,
                       PdfSmart10Service.Result result, String message) { }
 
@@ -34,8 +39,11 @@ public class PdfJobs {
         final String gameTitle;
         final String draftId;
         String filename;
+        String pages;
         Status status = Status.QUEUED;
+        PdfSourceCache.Source source;
         PdfSmart10Service.Prepared prepared;
+        final List<PdfSmart10Service.Exclude> previous = new ArrayList<>();
         PdfSmart10Service.Progress progress;
         PdfSmart10Service.Result result;
         String message;
@@ -46,6 +54,10 @@ public class PdfJobs {
             kind = submission.kind();
             gameTitle = submission.gameTitle();
             draftId = submission.draftId();
+        }
+
+        boolean sameDraft(Entry other) {
+            return owner.equals(other.owner) && kind == other.kind && draftId.equals(other.draftId);
         }
 
         boolean active() { return status == Status.QUEUED || status == Status.RUNNING; }
@@ -78,15 +90,22 @@ public class PdfJobs {
     }
 
     Job submit(UUID owner, Submission submission) {
-        if (submission == null || submission.kind() == null || submission.input() == null
+        if (submission == null || submission.kind() == null || (submission.input() == null && submission.sourceJobId() == null)
                 || !validLabel(submission.gameTitle(), 160) || !validLabel(submission.draftId(), 160))
             throw PdfSmart10Service.fail(400, "Spieltyp, Spieltitel, Entwurf und PDF-Quelle sind erforderlich.");
         var entry = reserve(owner, submission);
         try {
-            var prepared = generator.prepare(submission.input(), submission.kind() == Kind.CLUE_JAM ? null : owner);
+            var input = submission.input();
+            String pages = submission.sourceJobId() == null ? normalizePages(input.pages()) : entry.pages;
+            var prepared = submission.sourceJobId() == null
+                    ? generator.prepare(new PdfSmart10Service.Input(input.filename(), input.pdfBase64(), pages,
+                            input.sourceId(), input.exclude()), submission.kind() == Kind.CLUE_JAM ? null : owner)
+                    : prepareFromJob(entry.source, submission);
             synchronized (this) {
                 entry.prepared = prepared;
+                entry.source = prepared.source();
                 entry.filename = prepared.source().filename();
+                entry.pages = pages;
                 startDrain();
                 return snapshot(entry, false);
             }
@@ -97,6 +116,11 @@ public class PdfJobs {
             }
             throw error;
         }
+    }
+
+    private static String normalizePages(String pages) {
+        if (pages == null || pages.isBlank()) return null;
+        return pages.strip().replaceAll("\\s*([,-])\\s*", "$1");
     }
 
     private static boolean validLabel(String value, int limit) {
@@ -110,8 +134,38 @@ public class PdfJobs {
         if (entries.size() >= CAPACITY)
             throw PdfSmart10Service.fail(429, "Die PDF-Warteschlange ist voll. Bitte abgeschlossene Aufträge entfernen oder später erneut versuchen.");
         var entry = new Entry(owner, submission);
+        if (submission.sourceJobId() != null) {
+            Entry origin = owned(owner, submission.sourceJobId());
+            if (!entry.sameDraft(origin) || origin.source == null)
+                throw PdfSmart10Service.fail(404, "PDF-Auftragsquelle nicht gefunden.");
+            entry.source = origin.source;
+            entry.pages = origin.pages;
+        }
+        if (entry.kind == Kind.BRAIN_12) {
+            for (Entry other : entries.values()) {
+                if (entry.sameDraft(other) && other.status == Status.COMPLETED)
+                    entry.previous.add(excludeResult(other.result));
+            }
+        }
         entries.put(entry.id, entry);
         return entry;
+    }
+
+    private static PdfSmart10Service.Prepared prepareFromJob(PdfSourceCache.Source source, Submission submission) {
+        var input = submission.input();
+        if (input != null && (input.filename() != null || input.pdfBase64() != null
+                || input.pages() != null || input.sourceId() != null))
+            throw PdfSmart10Service.fail(400, "Zu einer PDF-Auftragsquelle bitte keinen Upload oder Seitenbereich angeben.");
+        var exclusions = submission.kind() == Kind.BRAIN_12 && input != null ? input.exclude() : null;
+        return new PdfSmart10Service.Prepared(source, null, PdfNovelty.from(exclusions));
+    }
+
+    private static PdfSmart10Service.Exclude excludeResult(PdfSmart10Service.Result result) {
+        var proposal = result.proposal();
+        if (proposal == null) return new PdfSmart10Service.Exclude(List.of(), List.of());
+        var statements = new ArrayList<String>();
+        proposal.path("cards").forEach(card -> statements.add(card.path("statement").asText()));
+        return new PdfSmart10Service.Exclude(List.of(proposal.path("question").asText()), List.copyOf(statements));
     }
 
     synchronized List<Job> list(UUID owner) {
@@ -152,7 +206,7 @@ public class PdfJobs {
                 if (other.status == Status.QUEUED) position++;
             }
         }
-        return new Job(entry.id, entry.kind, entry.gameTitle, entry.draftId, entry.filename, entry.status, position,
+        return new Job(entry.id, entry.kind, entry.gameTitle, entry.draftId, entry.filename, entry.pages, entry.status, entry.source != null, position,
                 entry.progress, includeResult ? entry.result : null, entry.message);
     }
 
@@ -167,6 +221,7 @@ public class PdfJobs {
         while (true) {
             Entry entry;
             PdfSmart10Service.Prepared prepared;
+            List<PdfSmart10Service.Exclude> previous;
             synchronized (this) {
                 entry = entries.values().stream().filter(item -> item.status == Status.QUEUED).findFirst().orElse(null);
                 if (entry == null || entry.prepared == null || executor.isShutdown()) {
@@ -175,11 +230,15 @@ public class PdfJobs {
                 }
                 prepared = entry.prepared;
                 entry.prepared = null;
+                previous = List.copyOf(entry.previous);
+                entry.previous.clear();
                 running = entry;
                 worker = Thread.currentThread();
             }
 
             try {
+                if (!previous.isEmpty()) prepared = new PdfSmart10Service.Prepared(prepared.source(),
+                        prepared.sourceId(), prepared.exclusions().withPrevious(previous));
                 var result = generator.runJob(prepared, progress -> updateProgress(entry, progress),
                         entry.kind == Kind.CLUE_JAM, entry.owner);
                 finish(entry, Status.COMPLETED, result, null);
@@ -211,6 +270,16 @@ public class PdfJobs {
     private synchronized void finish(Entry entry, Status status, PdfSmart10Service.Result result, String message) {
         if (!entry.active()) return;
         entry.prepared = null;
+        if (status == Status.COMPLETED && entry.kind == Kind.BRAIN_12) {
+            var excluded = excludeResult(result);
+            // Capture the successful block before the result row can be deleted.
+            for (Entry next : entries.values()) {
+                if (next != entry && next.status == Status.QUEUED && entry.sameDraft(next))
+                    next.previous.add(excluded);
+            }
+        }
+        if (status != Status.COMPLETED) entry.source = null;
+        entry.previous.clear();
         entry.result = result;
         entry.message = message;
         entry.status = status;

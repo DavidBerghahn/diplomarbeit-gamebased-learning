@@ -41,9 +41,6 @@ p {
   border-radius: var(--app-radius);
   padding: 1rem;
 }
-.job-status {
-  overflow-wrap: anywhere;
-}
 @media (max-width: 760px) {
   .job-list li {
     grid-template-columns: minmax(0, 1fr);

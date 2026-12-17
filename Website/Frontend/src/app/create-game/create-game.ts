@@ -14,8 +14,9 @@ import { AppIcon } from '../app-icon';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
-import { ApiHttpError, ApiService } from '../api.service';
-import { AiJobsService } from '../ai-jobs.service';
+import { ApiService } from '../api.service';
+import { AiJob, AiJobsService, isActiveJob } from '../ai-jobs.service';
+import { AiJobProgress } from '../ai-jobs/ai-job-progress';
 import { Game, Question, Smart10Mode } from '../model/game.model';
 import { CLUE_JAM_WORD_COUNT, parseGameCsv, csvTemplate } from '../game-csv';
 
@@ -130,7 +131,7 @@ export interface JobDraft {
 
 @Component({
   selector: 'app-create-game',
-  imports: [FormsModule, RouterLink, AppIcon],
+  imports: [FormsModule, RouterLink, AppIcon, AiJobProgress],
   templateUrl: './create-game.html',
   styleUrl: './create-game.css',
 })
@@ -192,7 +193,6 @@ export class CreateGame implements OnInit {
   selectedQuestions = new Set<number>();
   readonly aiMaxPdfMiB = 10;
   aiFile: File | null = null;
-  private readonly brainSource = signal<{ id: string; pages?: string } | null>(null);
   aiPageScope: 'all' | 'range' = 'all';
   aiPages = '';
   readonly aiBusy = signal(false);
@@ -201,6 +201,9 @@ export class CreateGame implements OnInit {
   aiReviewed = false;
   readonly aiImported = signal(false);
   readonly aiNotice = signal('');
+  readonly cancellingAiJob = signal<string | null>(null);
+  readonly aiJobActionError = signal('');
+  readonly isActiveJob = isActiveJob;
   private jobDraftId: string | null = null;
   private reviewedJobId: string | null = null;
   private importedJobs = new Set<string>();
@@ -428,9 +431,23 @@ export class CreateGame implements OnInit {
     return this.justOne ? CLUE_JAM_WORD_COUNT : 12;
   }
 
-  get canReuseBrainSource(): boolean {
-    const source = this.brainSource();
-    return !this.justOne && !!source && source.pages === this.aiPageSelection;
+  get draftJobs(): AiJob[] {
+    return this.aiJobs.jobs().filter((job) => job.draftId === this.jobDraftId);
+  }
+
+  async cancelAiJob(id: string): Promise<void> {
+    if (this.cancellingAiJob()) return;
+    this.cancellingAiJob.set(id);
+    this.aiJobActionError.set('');
+    try {
+      await this.aiJobs.remove(id);
+    } catch (error) {
+      this.aiJobActionError.set(
+        error instanceof Error ? error.message : 'Der Auftrag konnte nicht abgebrochen werden.',
+      );
+    } finally {
+      this.cancellingAiJob.set(null);
+    }
   }
 
   private get aiPageSelection(): string | undefined {
@@ -448,7 +465,6 @@ export class CreateGame implements OnInit {
   constructor() {
     this.destroyRef.onDestroy(() => {
       this.rememberJobDraft();
-      if (!this.jobDraftId) this.releaseBrainSource();
     });
   }
 
@@ -509,18 +525,21 @@ export class CreateGame implements OnInit {
     this.jobDraftId = null;
   }
 
-  private async openAiJob(id: string): Promise<void> {
+  async openAiJob(id: string): Promise<void> {
+    if (this.busy || this.sourcesBusy) return;
+    this.rememberJobDraft();
     this.busy = true;
+    this.saveError = '';
     try {
       const job = await this.aiJobs.detail(id);
       if (this.destroyRef.destroyed) return;
-      if (job.status !== 'COMPLETED' || !job.result)
-        throw new Error('Dieser Vorschlag ist noch nicht verfügbar.');
       const clueJam = job.kind === 'CLUE_JAM';
-      if ((job.result.proposal.kind === 'CLUE_JAM') !== clueJam)
+      if (job.result && (job.result.proposal.kind === 'CLUE_JAM') !== clueJam)
         throw new Error('Der KI-Vorschlag passt nicht zum ausgewählten Spiel.');
+      const sameDraft = this.jobDraftId === job.draftId;
+      this.aiJobs.rememberJob(job);
       const draft = this.aiJobs.getDraft(job.draftId);
-      if (draft) {
+      if (draft && !sameDraft) {
         Object.assign(this, draft.fields);
         this.removedQuestions.set(draft.removed);
         this.drafts = draft.drafts;
@@ -529,9 +548,9 @@ export class CreateGame implements OnInit {
         this.aiOriginals = draft.originals;
         this.clearedCards = draft.cleared;
         this.importedJobs = draft.importedJobs;
-      } else {
+      } else if (!sameDraft) {
         this.selectGameType(clueJam ? 'just-one' : 'smart10');
-        this.gameName = job.gameTitle || job.result.proposal.title;
+        this.gameName = job.gameTitle || job.result?.proposal.title || 'Neues Spiel';
         this.isPublic = false;
       }
       if (this.justOne !== clueJam) {
@@ -540,13 +559,18 @@ export class CreateGame implements OnInit {
       }
       if (!clueJam && this.smart10Mode !== 'TRUE_FALSE') this.useAiMode();
       if (!this.usesEditor) this.changeCreationMode('new-questions');
-      if (this.importedJobs.has(id))
-        throw new Error('Dieser Vorschlag wurde bereits in den Entwurf übernommen.');
       this.jobDraftId = job.draftId;
-      this.reviewedJobId = id;
-      this.aiResult.set(job.result);
-      if (!clueJam && job.result.sourceId) this.brainSource.set({ id: job.result.sourceId });
+      if (!this.aiFile) {
+        this.aiPageScope = job.pages ? 'range' : 'all';
+        this.aiPages = job.pages ?? '';
+      }
       this.step.set(2);
+      this.resetAiPreview();
+      if (job.status === 'COMPLETED' && job.result && !this.importedJobs.has(id)) {
+        this.reviewedJobId = id;
+        this.aiResult.set(job.result);
+        afterNextRender(() => this.focusContent('[data-ai-preview]'), { injector: this.injector });
+      }
     } catch (error) {
       this.saveError =
         error instanceof Error ? error.message : 'Der KI-Vorschlag konnte nicht geladen werden.';
@@ -558,8 +582,9 @@ export class CreateGame implements OnInit {
 
   chooseAiPdf(event: Event): void {
     if (this.aiBusy()) return;
-    this.releaseBrainSource();
-    this.aiFile = (event.target as HTMLInputElement).files?.[0] ?? null;
+    const input = event.target as HTMLInputElement;
+    this.aiFile = input.files?.[0] ?? null;
+    input.value = '';
     this.resetAiPreview();
     if (
       this.aiFile &&
@@ -571,27 +596,12 @@ export class CreateGame implements OnInit {
     }
   }
   clearAiSelection(): void {
-    this.releaseBrainSource();
     this.aiFile = null;
     this.resetAiPreview();
   }
 
   changeAiPages(): void {
-    this.releaseBrainSource();
     this.resetAiPreview();
-  }
-
-  private releaseBrainSource(): void {
-    const source = this.brainSource();
-    this.brainSource.set(null);
-    if (source)
-      void this.api
-        .request<void>(
-          '/api/ai/smart10/sources/' + encodeURIComponent(source.id),
-          undefined,
-          'DELETE',
-        )
-        .catch(() => undefined);
   }
 
   private brainExclusions(): { questions: string[]; statements: string[] } {
@@ -642,14 +652,13 @@ export class CreateGame implements OnInit {
     this.reviewedJobId = null;
   }
 
-  async generateAi(): Promise<void> {
+  async generateAi(sourceJobId?: string): Promise<void> {
     if (this.sourcesBusy || this.busy || !this.supportsAi || !this.usesEditor) return;
     this.aiError.set('');
     this.aiNotice.set('');
     const file = this.aiFile;
     const pages = this.aiPageSelection;
-    const reuse = this.canReuseBrainSource ? this.brainSource() : null;
-    if ((!file && !reuse) || pages === '') {
+    if (!sourceJobId && (!file || pages === '')) {
       this.aiError.set(
         pages === '' ? 'Bitte einen Seitenbereich angeben.' : 'Bitte ein PDF auswählen.',
       );
@@ -663,8 +672,8 @@ export class CreateGame implements OnInit {
     try {
       const exclude = this.justOne ? undefined : this.brainExclusions();
       const input = {
-        ...(reuse
-          ? { sourceId: reuse.id }
+        ...(sourceJobId
+          ? {}
           : {
               filename: file!.name,
               pdfBase64: await new Promise<string>((resolve, reject) => {
@@ -681,18 +690,16 @@ export class CreateGame implements OnInit {
         kind: this.justOne ? 'CLUE_JAM' : 'BRAIN_12',
         gameTitle: this.gameName.trim() || 'Neues Spiel',
         draftId,
+        ...(sourceJobId ? { sourceJobId } : {}),
         input,
       });
       if (!this.destroyRef.destroyed) {
-        this.resetAiPreview();
+        if (!sourceJobId && this.aiFile === file) this.aiFile = null;
         this.aiNotice.set(
           'Auftrag eingereiht. Du kannst im Spielstudio bleiben oder die App weiterverwenden.',
         );
       }
     } catch (error) {
-      if (reuse && error instanceof ApiHttpError && error.status === 410) {
-        this.brainSource.set(null);
-      }
       this.aiError.set(
         error instanceof Error ? error.message : 'Der KI-Auftrag konnte nicht gestartet werden.',
       );
@@ -749,7 +756,6 @@ export class CreateGame implements OnInit {
       this.importedJobs.add(jobId);
       this.reviewedJobId = null;
       this.rememberJobDraft();
-      void this.aiJobs.remove(jobId).catch(() => undefined);
     }
     this.submitted = false;
     this.saved = null;

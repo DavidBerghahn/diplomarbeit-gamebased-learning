@@ -24,6 +24,16 @@ record PdfNovelty(PdfNovelty.Index questions, PdfNovelty.Index statements) {
         return new PdfNovelty(new Index(questions), new Index(statements));
     }
 
+    PdfNovelty withPrevious(List<PdfSmart10Service.Exclude> previous) {
+        var earlierQuestions = new ArrayList<String>();
+        var earlierStatements = new ArrayList<String>();
+        for (var block : previous) {
+            earlierQuestions.addAll(block.questions());
+            earlierStatements.addAll(block.statements());
+        }
+        return new PdfNovelty(questions.withEarlier(earlierQuestions), statements.withEarlier(earlierStatements));
+    }
+
     boolean hasQuestions() { return !questions.exact.isEmpty(); }
 
     String addPromptContext(String prompt, List<String> accepted, int availableBytes) {
@@ -69,6 +79,14 @@ record PdfNovelty(PdfNovelty.Index questions, PdfNovelty.Index statements) {
                 add(normalized);
                 if (value.length() <= PROMPT_BYTES) promptValues.add(value);
             }
+        }
+
+        Index withEarlier(List<String> earlier) {
+            var index = new Index(earlier);
+            index.exact.addAll(exact);
+            index.reordered.addAll(reordered);
+            index.promptValues.addAll(promptValues);
+            return index;
         }
 
         void add(String canonical) {

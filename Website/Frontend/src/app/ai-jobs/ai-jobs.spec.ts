@@ -41,6 +41,10 @@ describe('KI-Aufträge', () => {
     const page = fixture.nativeElement as HTMLElement;
     expect(page.textContent).toContain('2 von 5 Uploads aktiv');
     expect(page.textContent).toContain('Wartet · Platz 2');
+    expect(page.querySelector('progress')?.getAttribute('value')).toBe('4');
+    expect(page.querySelector('a[href="/createGame?aiJob=waiting"]')?.textContent).toContain(
+      'Spielentwurf öffnen',
+    );
     expect(page.textContent?.replace(/\s+/g, ' ')).toContain('Abschnitt 1 von 3 · 4 von 12');
     expect(page.querySelector('a[href="/createGame?aiJob=ready"]')?.textContent).toContain(
       'Vorschlag prüfen',

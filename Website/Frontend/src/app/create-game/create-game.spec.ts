@@ -733,6 +733,8 @@ describe('CreateGame', () => {
       gameTitle: editor.gameName,
       filename: 'unterricht.pdf',
       status: 'QUEUED',
+      canReuseSource: true,
+      pages: '2-3',
     };
     api.mockImplementation(async (path, body) => {
       if (path === '/api/ai/smart10/jobs') {
@@ -770,15 +772,16 @@ describe('CreateGame', () => {
       original.frage,
       proposal.proposal.question,
     ]);
-    expect(api).toHaveBeenCalledWith('/api/ai/smart10/jobs/bg-job', undefined, 'DELETE');
+    expect(api.mock.calls.every((args) => args[2] !== 'DELETE')).toBe(true);
+    expect(TestBed.inject(AiJobsService).isImported(job)).toBe(true);
 
-    await restored.generateAi();
+    await restored.generateAi(job.id);
     expect(api).toHaveBeenCalledWith(
       '/api/ai/smart10/jobs',
       expect.objectContaining({
         kind: 'BRAIN_12',
+        sourceJobId: job.id,
         input: {
-          sourceId: 'pdf-source',
           exclude: {
             questions: [original.frage, proposal.proposal.question],
             statements: [
@@ -789,6 +792,83 @@ describe('CreateGame', () => {
         },
       }),
     );
+  });
+
+  it('resumes a running game draft and queues the same or another PDF before the first block completes', async () => {
+    const harness = await RouterTestingHarness.create('/createGame');
+    const editor = harness.routeDebugElement!.componentInstance as CreateGame;
+    editor.gameName = 'Mein offenes Spiel';
+    editor.goToStep(2);
+    fillFirstBrainQuestion(editor);
+    const original = editor.questions[0];
+    const api = vi.mocked(TestBed.inject(ApiService).request);
+    const firstJob: AiJob = {
+      id: 'first-job',
+      kind: 'BRAIN_12',
+      filename: 'eins.pdf',
+      draftId: '',
+      gameTitle: editor.gameName,
+      status: 'RUNNING',
+      canReuseSource: true,
+      pages: '3-5',
+      progress: { stage: 'GENERATING', cards: 4 },
+    };
+    let posts = 0;
+    api.mockImplementation(async (path, body, method) => {
+      if (method === 'DELETE') return undefined;
+      if (path === '/api/ai/smart10/jobs/first-job') return firstJob;
+      if (!body) return [firstJob];
+      const submission = body as AiJobRequest;
+      firstJob.draftId = submission.draftId;
+      return ++posts === 1
+        ? firstJob
+        : {
+            ...firstJob,
+            id: 'job-' + posts,
+            filename: submission.input.filename ?? firstJob.filename,
+            status: 'QUEUED',
+          };
+    });
+    editor.aiFile = new File(['PDF'], 'eins.pdf');
+    await editor.generateAi();
+    await harness.navigateByUrl('/aiJobs');
+    expect(harness.routeNativeElement?.textContent).toContain('Spielentwurf öffnen');
+    expect(harness.routeNativeElement?.querySelector('progress')?.getAttribute('value')).toBe('4');
+
+    const resumed = await harness.navigateByUrl('/createGame?aiJob=first-job', CreateGame);
+    await vi.waitFor(() => expect(resumed.step()).toBe(2));
+    harness.detectChanges();
+    expect(resumed.questions).toEqual([original]);
+    expect(resumed.aiResult()).toBeNull();
+    expect(resumed.aiPageScope).toBe('range');
+    expect(resumed.aiPages).toBe('3-5');
+    expect(harness.routeNativeElement?.textContent).toContain('Seiten 3-5');
+    expect(harness.routeNativeElement?.querySelector('progress')?.getAttribute('value')).toBe('4');
+    expect(harness.routeNativeElement?.textContent).toContain(
+      'Weiteren Block aus diesem PDF einreihen',
+    );
+
+    await resumed.generateAi('first-job');
+    resumed.aiFile = new File(['ANDERES PDF'], 'zwei.pdf');
+    await resumed.generateAi();
+    const bodies = api.mock.calls
+      .filter(([path, body]) => path === '/api/ai/smart10/jobs' && !!body)
+      .map(([, body]) => body as AiJobRequest);
+    expect(bodies).toHaveLength(3);
+    expect(bodies.every((body) => body.draftId === firstJob.draftId)).toBe(true);
+    expect(bodies[1].sourceJobId).toBe(firstJob.id);
+    expect(bodies[1].input.pdfBase64).toBeUndefined();
+    expect(bodies[2].sourceJobId).toBeUndefined();
+    expect(bodies[2].input.filename).toBe('zwei.pdf');
+    resumed.goToStep(1);
+    api.mockRejectedValueOnce(new Error('Abbruch fehlgeschlagen'));
+    await resumed.cancelAiJob('first-job');
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.querySelector('[role="alert"]')?.textContent).toContain(
+      'Abbruch fehlgeschlagen',
+    );
+    await resumed.cancelAiJob('first-job');
+    expect(api).toHaveBeenCalledWith('/api/ai/smart10/jobs/first-job', undefined, 'DELETE');
   });
 
   it.each(['change source', 'save copy'] as const)(
@@ -907,6 +987,7 @@ describe('CreateGame', () => {
   });
 
   it('defaults to the whole PDF and exposes the optional range in the editor', async () => {
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
     openContents();
     await fixture.whenStable();
     const scope = fixture.nativeElement.querySelector('[name=aiPageScope]') as HTMLSelectElement;
@@ -922,8 +1003,14 @@ describe('CreateGame', () => {
     });
     expect((api.mock.calls[0][1] as AiJobRequest).input.pages).toBeUndefined();
 
-    scope.value = 'range';
-    scope.dispatchEvent(new Event('change'));
+    component.aiFile = new File(['PDF'], 'weitere.pdf');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const nextScope = fixture.nativeElement.querySelector(
+      '[name=aiPageScope]',
+    ) as HTMLSelectElement;
+    nextScope.value = 'range';
+    nextScope.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('[name=aiPages]')).not.toBeNull();

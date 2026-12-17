@@ -29,6 +29,8 @@ Quelle ist das von David übergebene Protokoll von Frau Prof. Ivcevic. Die Rück
 
 **KI-Aufträge lokal umgesetzt und geprüft:** Ein eigener Reiter zeigt den Status laufender und wartender PDF-Aufträge. Bis zu fünf aktive Uploads je Lehrkraft oder Admin. Nach Annahme läuft die Generierung bei Seitenwechseln weiter. Die serverseitige Warteschlange enthält ausgelesenen Text im RAM. Fertige Vorschläge werden im Studio geprüft und dem zugehörigen Entwurf zugeordnet. Mehrere PDFs pro Auftrag und wählbare Fragenzahlen sind weitere Sprintpunkte. Produktiver Rollout steht aus.
 
+**KI-Folgeaufträge lokal ergänzt:** Fortschrittsbalken und Abbruch sind im Auftragsreiter und im konkreten Spielentwurf verfügbar. Wartende und laufende Aufträge lassen sich im zugehörigen Entwurf öffnen. Weitere Blöcke können direkt aus demselben bereits ausgelesenen Seitenbereich oder aus einer anderen PDF-Datei in die Warteschlange. Die Folgeaufträge sind lokal geprüft und noch auszurollen.
+
 ## Clue Jam aus PDF und Ganz-PDF-Auswahl (16. Dezember)
 
 - Lokaler Branch `codex/clue-jam-pdf`, Basis `9d259c8`. Der Editor verwendet für Clue Jam und Brain 12 standardmäßig das ganze PDF. „Seitenbereich auswählen“ begrenzt den Auszug bei Bedarf. Die bestehenden Upload-, Text- und Zeitgrenzen gelten weiterhin. Die Datei wird nicht abgelegt.

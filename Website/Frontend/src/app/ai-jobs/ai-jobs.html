@@ -19,29 +19,22 @@
       <li>
         <div>
           <h2>{{ job.filename }}</h2>
-          <p>{{ job.kind === 'CLUE_JAM' ? 'Clue Jam' : 'Brain 12' }} · {{ job.gameTitle }}</p>
+          <p>
+            {{ job.kind === 'CLUE_JAM' ? 'Clue Jam' : 'Brain 12' }} · {{ job.gameTitle }}
+            @if (job.pages) {
+              · Seiten {{ job.pages }}
+            }
+          </p>
         </div>
-        <div class="job-status">
-          <strong>{{ status(job) }}</strong>
-          @if (job.status === 'RUNNING' && job.progress; as progress) {
-            <p>
-              @if (progress.batch && progress.batches) {
-                Abschnitt {{ progress.batch }} von {{ progress.batches }} ·
-              }
-              {{ progress.cards }} von {{ job.kind === 'CLUE_JAM' ? 6 : 12 }}
-              {{ job.kind === 'CLUE_JAM' ? 'Begriffen' : 'Karten' }}
-            </p>
-          }
-          @if (job.message) {
-            <p>{{ job.message }}</p>
-          }
-        </div>
+        <app-ai-job-progress [job]="job" [imported]="queue.isImported(job)" />
         <div class="job-actions">
-          @if (job.status === 'COMPLETED') {
-            <a class="design-button" routerLink="/createGame" [queryParams]="{ aiJob: job.id }">
-              Vorschlag prüfen
-            </a>
-          }
+          <a class="design-button" routerLink="/createGame" [queryParams]="{ aiJob: job.id }">
+            {{
+              job.status === 'COMPLETED' && !queue.isImported(job)
+                ? 'Vorschlag prüfen'
+                : 'Spielentwurf öffnen'
+            }}
+          </a>
           <button
             type="button"
             class="design-button design-button--secondary"

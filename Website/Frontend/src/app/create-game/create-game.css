@@ -620,3 +620,34 @@ button:disabled {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+
+.studio-ai-jobs {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0;
+  list-style: none;
+}
+.studio-ai-jobs li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.7rem 1rem;
+  padding: 0.75rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-paper);
+}
+.studio-ai-jobs li > div:first-child {
+  min-width: 0;
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+.studio-ai-job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+[data-ai-preview] {
+  scroll-margin-block: 4rem;
+}

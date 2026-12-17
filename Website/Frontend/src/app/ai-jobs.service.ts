@@ -11,8 +11,10 @@ export interface AiJob {
   gameTitle: string;
   draftId: string;
   filename: string;
+  pages?: string;
   status: AiJobStatus;
   queuePosition?: number;
+  canReuseSource?: boolean;
   progress?: AiProgress;
   result?: AiProposal | AiClueProposal;
   message?: string;
@@ -22,6 +24,7 @@ export interface AiJobRequest {
   kind: AiJobKind;
   gameTitle: string;
   draftId: string;
+  sourceJobId?: string;
   input: {
     filename?: string;
     pdfBase64?: string;
@@ -106,6 +109,19 @@ export class AiJobsService {
 
   detail(id: string): Promise<AiJob> {
     return this.api.request<AiJob>(this.endpoint + '/' + encodeURIComponent(id));
+  }
+
+  rememberJob(job: AiJob): void {
+    const listing = { ...job, result: undefined };
+    this.jobs.update((jobs) =>
+      jobs.some((entry) => entry.id === job.id)
+        ? jobs.map((entry) => (entry.id === job.id ? listing : entry))
+        : [...jobs, listing],
+    );
+  }
+
+  isImported(job: AiJob): boolean {
+    return this.drafts.get(job.draftId)?.importedJobs.has(job.id) ?? false;
   }
 
   async remove(id: string): Promise<void> {
