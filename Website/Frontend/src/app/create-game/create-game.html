@@ -2,31 +2,78 @@
   <header class="page-header">
     <div class="header-copy">
       <span class="eyebrow">Spielstudio</span>
-      <h1>{{ editId || editingGame ? 'Clue Jam bearbeiten' : 'Spiel erstellen' }}</h1>
+      <h1>
+        {{
+          editId || editingGame
+            ? 'Clue Jam bearbeiten'
+            : copyLoaded
+              ? 'Spiel kopieren'
+              : 'Spiel erstellen'
+        }}
+      </h1>
     </div>
   </header>
   <ol class="studio-steps" aria-label="Schritte der Spielerstellung">
     @for (item of steps; track item.number) {
+      @let done = item.number < step() && (item.number === 1 || canSave);
       <li>
         <button
           type="button"
           class="studio-step"
           [attr.aria-current]="step() === item.number ? 'step' : null"
-          [class.step-done]="item.number < step()"
+          [class.step-done]="done"
           [disabled]="item.number > step() || busy || sourcesBusy"
           (click)="goToStep(item.number)"
         >
-          <span>{{ item.number }}</span
-          >{{ item.title }}
+          <span class="studio-step-number" aria-hidden="true">{{
+            item.number < step() ? '✓' : item.number
+          }}</span>
+          {{ item.title }}
         </button>
       </li>
     }
   </ol>
   <form (ngSubmit)="step() === 3 && submit()" class="creation-layout">
     <div class="main-column">
+      <header class="phase-intro">
+        <div>
+          <h2 tabindex="-1" data-step-heading>{{ steps[step() - 1].title }}</h2>
+          @switch (step()) {
+            @case (1) {
+              <p>
+                Wähle den Spieltyp und gib deinem Spiel einen Titel. Die übrigen Angaben sind
+                optional.
+              </p>
+            }
+            @case (2) {
+              @if (copyLoaded) {
+                <p>
+                  Prüfe die übernommenen Inhalte. Du kannst sie bearbeiten oder weitere hinzufügen.
+                </p>
+              } @else if (usesEditor) {
+                <p>Erstelle Inhalte aus einem PDF, importiere sie oder gib sie selbst ein.</p>
+              } @else {
+                <p>Wähle ein vorhandenes Spiel und lade die Inhalte, die du übernehmen möchtest.</p>
+              }
+            }
+            @case (3) {
+              <p>Prüfe die Inhalte und entscheide, ob dein Spiel öffentlich sichtbar sein soll.</p>
+            }
+          }
+        </div>
+        @if (step() === 2 && usesEditor) {
+          <button
+            type="button"
+            class="design-button design-button--secondary"
+            (click)="focusContent('[data-editor-heading]')"
+          >
+            {{ justOne ? 'Zum Begriffseditor' : 'Zum Frageneditor' }}
+          </button>
+        }
+      </header>
       @if (step() === 1) {
         <section class="panel">
-          <h2 tabindex="-1" data-step-heading>Spiel und Modus</h2>
+          <h3>Spiel und Modus</h3>
           <div class="game-type-grid">
             <button
               type="button"
@@ -66,10 +113,16 @@
           </p>
         </section>
         <section class="panel">
-          <h2>Grunddaten</h2>
+          <h3>Grunddaten</h3>
           <div class="form-grid">
             <label class="field"
-              >Titel<input required maxlength="160" name="name" [(ngModel)]="gameName" /></label
+              >Spieltitel<input
+                required
+                maxlength="160"
+                name="name"
+                [(ngModel)]="gameName"
+                [attr.aria-invalid]="stepError && setupError ? 'true' : null"
+                [attr.aria-describedby]="stepError && setupError ? 'studio-error' : null" /></label
             ><label class="field">Fach<input name="subject" [(ngModel)]="subject" /></label
             ><label class="field field-wide"
               >Beschreibung<textarea name="description" [(ngModel)]="description"></textarea>
@@ -81,73 +134,10 @@
         </section>
       }
       @if (step() === 2) {
-        <section class="panel">
-          <h2 tabindex="-1" data-step-heading>Inhalte hinzufügen</h2>
-          <label
-            >Ausgangspunkt<select
-              name="creationMode"
-              [(ngModel)]="creationMode"
-              (ngModelChange)="resetLibrary(); clearAiSelection()"
-              [disabled]="sourcesBusy || !!editId || !!editingGame"
-            >
-              <option value="new-questions">Neue Inhalte oder CSV-Import</option>
-              <option value="reuse-game">Bestehendes Spiel kopieren</option>
-              <option value="reuse-questions">Fragen aus bestehendem Spiel übernehmen</option>
-            </select></label
-          >
-          @if (creationMode !== 'new-questions') {
-            <label
-              >Spiel<select
-                name="source"
-                [(ngModel)]="selectedGameId"
-                (ngModelChange)="resetLibrary()"
-                [disabled]="libraryLoading()"
-              >
-                <option value="">Bitte auswählen</option>
-                @for (game of catalog; track game.id) {
-                  @if (game.spiel_typ === (justOne ? 'JustOne' : 'Smart10')) {
-                    <option [value]="game.id">
-                      {{ gameTitleLabel(game.name) }} · {{ game.lehrer }}
-                    </option>
-                  }
-                }
-              </select></label
-            >
-            @if (creationMode === 'reuse-questions') {
-              <button
-                type="button"
-                (click)="loadLibrary()"
-                [disabled]="!selectedGameId || libraryLoading()"
-              >
-                {{ libraryLoading() ? 'Lädt …' : 'Fragen laden' }}
-              </button>
-              @for (question of library; track $index; let index = $index) {
-                <label class="field"
-                  ><input
-                    type="checkbox"
-                    [checked]="selectedQuestions.has(index)"
-                    (change)="toggleQuestion(index)"
-                  />{{ question.frage }}</label
-                >
-              }
-              @if (justOne && selectedQuestions.size) {
-                <button type="button" class="design-button" (click)="editSelectedClueCards()">
-                  Ausgewählte Karten im Editor ergänzen
-                </button>
-              }
-            }
-          }
-        </section>
-        @if (creationMode === 'new-questions') {
+        @if (usesEditor) {
           @if (supportsAi) {
-            <details class="panel studio-import ai-panel">
-              <summary>
-                {{
-                  justOne
-                    ? 'Clue Jam · Begriffe aus PDF erstellen'
-                    : 'Brain 12 · Fragen aus PDF erstellen'
-                }}
-              </summary>
+            <section class="panel ai-panel" aria-labelledby="ai-title">
+              <h3 id="ai-title">Mit KI aus PDF erstellen</h3>
               <p>
                 @if (justOne) {
                   Die KI schlägt eine Clue-Jam-Karte mit sechs Begriffen aus deinem PDF vor.
@@ -197,7 +187,12 @@
                 Das PDF darf bis zu 200 Seiten haben. Bei sehr viel Text wähle einen kleineren
                 Seitenbereich. Die PDF-Datei wird nicht gespeichert.
               </p>
-              <button type="button" (click)="generateAi()" [disabled]="sourcesBusy || !aiFile">
+              <button
+                type="button"
+                class="design-button"
+                (click)="generateAi()"
+                [disabled]="sourcesBusy || !aiFile"
+              >
                 {{ aiBusy() ? 'KI erstellt Vorschlag …' : 'KI-Vorschlag erzeugen' }}
               </button>
               @if (aiProgress(); as progress) {
@@ -317,8 +312,92 @@
                   </p>
                 </div>
               }
-            </details>
+            </section>
+          } @else {
+            <section class="panel ai-panel" aria-labelledby="ai-title">
+              <h3 id="ai-title">Mit KI aus PDF erstellen</h3>
+              <p>Brain 12 erstellt aus PDFs Wahr/Falsch-Karten.</p>
+              <button
+                type="button"
+                class="design-button"
+                (click)="useAiMode()"
+                [disabled]="sourcesBusy"
+              >
+                Zu Wahr oder falsch wechseln
+              </button>
+            </section>
           }
+        }
+        <section class="panel">
+          <label
+            >Ausgangspunkt<select
+              name="creationMode"
+              [ngModel]="creationMode"
+              (ngModelChange)="changeCreationMode($event)"
+              [disabled]="sourcesBusy || !!editId || !!editingGame"
+            >
+              <option value="new-questions">KI, manuelle Eingabe oder CSV</option>
+              <option value="reuse-game">Bestehendes Spiel kopieren</option>
+              <option value="reuse-questions">Fragen aus bestehendem Spiel übernehmen</option>
+            </select></label
+          >
+          @if (creationMode !== 'new-questions') {
+            <label
+              >Spiel<select
+                name="source"
+                [ngModel]="selectedGameId"
+                (ngModelChange)="selectSource($event)"
+                [disabled]="sourcesBusy"
+              >
+                <option value="">Bitte auswählen</option>
+                @for (game of catalog; track game.id) {
+                  @if (game.spiel_typ === (justOne ? 'JustOne' : 'Smart10')) {
+                    <option [value]="game.id">
+                      {{ gameTitleLabel(game.name) }} · {{ game.lehrer }}
+                    </option>
+                  }
+                }
+              </select></label
+            >
+            @if (!copyLoaded) {
+              <button
+                type="button"
+                (click)="loadLibrary()"
+                [disabled]="!selectedGameId || libraryLoading()"
+              >
+                {{
+                  libraryLoading()
+                    ? 'Lädt …'
+                    : creationMode === 'reuse-game'
+                      ? 'Inhalte für die Kopie laden'
+                      : 'Fragen laden'
+                }}
+              </button>
+            }
+            @if (copyLoaded) {
+              <p>
+                Die Inhalte von „{{ gameTitleLabel(sourceGameName) }}“ sind zur Bearbeitung geladen.
+              </p>
+            }
+            @if (creationMode === 'reuse-questions') {
+              @for (question of library; track $index; let index = $index) {
+                <label class="field"
+                  ><input
+                    type="checkbox"
+                    [checked]="selectedQuestions.has(index)"
+                    (change)="toggleQuestion(index)"
+                  />{{ question.frage }}</label
+                >
+              }
+              @if (justOne && selectedQuestions.size) {
+                <button type="button" class="design-button" (click)="editSelectedClueCards()">
+                  Ausgewählte Karten im Editor ergänzen
+                </button>
+              }
+            }
+          }
+        </section>
+        @if (usesEditor) {
           <details class="panel studio-import">
             <summary>CSV importieren</summary>
             <p>
@@ -344,7 +423,7 @@
           </details>
           <div class="studio-editor" id="question-editor">
             <section class="panel question-picker">
-              <h2>
+              <h2 tabindex="-1" data-editor-heading>
                 {{ justOne ? 'Begriffskarten' : 'Fragen' }}
                 <span class="question-count">{{ questions.length }}</span>
               </h2>
@@ -388,7 +467,9 @@
 
               <section class="panel question-panel">
                 <div class="question-header">
-                  <h2>{{ justOne ? 'Begriffskarte' : 'Zentrale Frage' }} {{ qi + 1 }}</h2>
+                  <h2 tabindex="-1" data-question-heading>
+                    {{ justOne ? 'Begriffskarte' : 'Zentrale Frage' }} {{ qi + 1 }}
+                  </h2>
                   <button
                     type="button"
                     class="remove-question-button"
@@ -542,7 +623,7 @@
       @if (step() === 3) {
         <section class="panel studio-review">
           <div class="question-header">
-            <h2 tabindex="-1" data-step-heading>Zusammenfassung</h2>
+            <h3>Zusammenfassung</h3>
             <button type="button" (click)="goToStep(1)" [disabled]="busy">
               Grunddaten bearbeiten
             </button>
@@ -591,9 +672,10 @@
             <button type="button" class="review-issue" (click)="goToStep(2)">
               {{ contentError }}
             </button>
-          } @else if (creationMode === 'reuse-game') {
-            <p>Kopie von {{ gameTitleLabel(sourceGameName) }}</p>
           } @else {
+            @if (copyLoaded) {
+              <p>Kopie von {{ gameTitleLabel(sourceGameName) }}</p>
+            }
             <ul class="review-list">
               @for (question of reviewQuestions; track question; let index = $index) {
                 <li>
@@ -604,9 +686,7 @@
                       type="button"
                       class="review-issue"
                       [disabled]="busy"
-                      (click)="
-                        creationMode === 'new-questions' ? openQuestion(question) : goToStep(2)
-                      "
+                      (click)="usesEditor ? openQuestion(question) : goToStep(2)"
                     >
                       {{ index + 1 }}.
                       {{
@@ -629,68 +709,98 @@
           </label>
         </section>
       }
-      @if (stepError || saveError) {
-        <p role="alert" class="submit-error">{{ stepError || saveError }}</p>
-      }
-      @if (submitted) {
-        <p role="status">
-          Spiel erfolgreich gespeichert. <a routerLink="/myGames">Meine Spiele öffnen</a>
-        </p>
-      }
-      <div class="bottom-actions studio-actions">
-        @if (step() === 1) {
-          <a routerLink="/myGames">Abbrechen</a>
-          <button
-            type="button"
-            class="design-button"
-            (click)="goToStep(2)"
-            [disabled]="busy || (!!editId && !editingGame)"
-          >
-            Weiter zu den Inhalten
-          </button>
-        } @else if (step() === 2) {
-          <button
-            type="button"
-            class="design-button design-button--secondary"
-            (click)="goToStep(1)"
-            [disabled]="busy || sourcesBusy"
-          >
-            Zurück
-          </button>
-          <button
-            type="button"
-            class="design-button"
-            (click)="goToStep(3)"
-            [disabled]="busy || sourcesBusy"
-          >
-            Weiter zur Prüfung
-          </button>
-        } @else {
-          <button
-            type="button"
-            class="design-button design-button--secondary"
-            (click)="goToStep(2)"
-            [disabled]="busy"
-          >
-            Zurück
-          </button>
-          <button
-            type="submit"
-            class="design-button save-button"
-            [disabled]="!canSave || busy || submitted || aiBusy()"
-          >
-            {{
-              busy
-                ? 'Speichert …'
-                : submitted
-                  ? 'Gespeichert'
-                  : editingGame
-                    ? 'Änderungen speichern'
-                    : 'Spiel erstellen'
-            }}
-          </button>
+      <footer class="studio-footer">
+        @if (stepError || saveError) {
+          <p id="studio-error" role="alert" class="submit-error studio-feedback">
+            {{ stepError || saveError }}
+          </p>
         }
-      </div>
+        @if (submitted) {
+          <p role="status" class="studio-feedback">
+            Spiel erfolgreich gespeichert. <a routerLink="/myGames">Meine Spiele öffnen</a>
+          </p>
+        }
+        @if (step() > 1) {
+          @let total = reviewQuestions.length;
+          @let ready = completedQuestionCount;
+          <p class="studio-status">
+            @if (contentError) {
+              {{ contentError }}
+            } @else if (step() === 3 && ready < total) {
+              {{ total - ready }} {{ total - ready === 1 ? 'Eintrag ist' : 'Einträge sind' }} noch
+              unvollständig.
+            } @else {
+              {{ ready }} von {{ total }}
+              {{
+                justOne
+                  ? total === 1
+                    ? 'Begriffskarte'
+                    : 'Begriffskarten'
+                  : total === 1
+                    ? 'Frage'
+                    : 'Fragen'
+              }}
+              vollständig
+            }
+          </p>
+        }
+        <div class="bottom-actions studio-actions">
+          @if (step() === 1) {
+            <a routerLink="/myGames">Abbrechen</a>
+            <button
+              type="button"
+              class="design-button"
+              (click)="goToStep(2)"
+              [disabled]="busy || (!!editId && !editingGame)"
+            >
+              Weiter zu den Inhalten
+            </button>
+          } @else if (step() === 2) {
+            <button
+              type="button"
+              class="design-button design-button--secondary"
+              (click)="goToStep(1)"
+              [disabled]="busy || sourcesBusy"
+            >
+              Zurück
+            </button>
+            <button
+              type="button"
+              class="design-button"
+              (click)="goToStep(3)"
+              [disabled]="busy || sourcesBusy"
+            >
+              Weiter zur Prüfung
+            </button>
+          } @else {
+            <button
+              type="button"
+              class="design-button design-button--secondary"
+              (click)="goToStep(2)"
+              [disabled]="busy"
+            >
+              Zurück
+            </button>
+            <button
+              type="submit"
+              class="design-button save-button"
+              [disabled]="!canSave || busy || submitted || aiBusy()"
+            >
+              {{
+                busy
+                  ? 'Speichert …'
+                  : submitted
+                    ? 'Gespeichert'
+                    : editingGame
+                      ? 'Änderungen speichern'
+                      : copyLoaded
+                        ? 'Kopie speichern'
+                        : 'Spiel erstellen'
+              }}
+            </button>
+          }
+        </div>
+      </footer>
     </div>
   </form>
 </main>

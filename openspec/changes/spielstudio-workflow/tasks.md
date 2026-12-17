@@ -6,3 +6,9 @@
 ## 2. Abnahme
 
 - [x] 2.1 Navigation, CSV, Wiederherstellung und Speichern durch Frontend-Tests prüfen.
+
+## 3. Kopiervorlagen und PDF-KI
+
+- [x] 3.1 Autorisierte Vorlagen im Editor laden, Änderungen beim Vorlagenwechsel erhalten und die Kopie in einem Speichervorgang anlegen.
+- [x] 3.2 PDF-KI für unterstützte Modi am Anfang der Inhaltsphase mit direktem Upload anzeigen.
+- [x] 3.3 Kopierberechtigungen, Alt-Karten, Vorlagenwechsel und sichtbaren PDF-Upload mit Backend- und Frontendtests prüfen.

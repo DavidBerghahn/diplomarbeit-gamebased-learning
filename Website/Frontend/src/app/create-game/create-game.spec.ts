@@ -7,6 +7,7 @@ import { MyGames } from '../my-games/my-games';
 import { GameRestService } from '../game-rest.service';
 import { ApiService } from '../api.service';
 import { csvTemplate } from '../game-csv';
+import { Game } from '../model/game.model';
 
 describe('CreateGame', () => {
   let component: CreateGame;
@@ -24,6 +25,7 @@ describe('CreateGame', () => {
           provide: GameRestService,
           useValue: {
             getPublicGames: vi.fn().mockResolvedValue([]),
+            copyGame: vi.fn(),
             updateGame: vi.fn().mockImplementation(async (_id, game) => game),
             createGame: vi.fn().mockImplementation(async (game) => game),
             getMyGames: vi.fn().mockResolvedValue([]),
@@ -69,20 +71,32 @@ describe('CreateGame', () => {
     await click('Weiter zu den Inhalten');
     expect(component.step()).toBe(1);
     expect(element.querySelector('[role="alert"]')?.textContent).toContain('Spieltitel');
+    expect(element.ownerDocument.activeElement).toBe(element.querySelector('[name="name"]'));
 
     component.gameName = 'Unterrichtsspiel';
     fixture.detectChanges();
     await click('Weiter zu den Inhalten');
+    expect(element.querySelector('[aria-current="step"]')?.textContent).toContain(
+      'Inhalte hinzufügen',
+    );
+    await click('Zum Frageneditor');
+    expect(element.ownerDocument.activeElement).toBe(
+      element.querySelector('[data-editor-heading]'),
+    );
     fillFirstBrainQuestion(component);
     await click('Frage hinzufügen');
     const incomplete = component.questions[1];
     await click('Weiter zur Prüfung');
 
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+    expect(element.querySelector('.studio-status')?.textContent).toContain('1 Eintrag ist');
     element.querySelector<HTMLButtonElement>('.review-issue')!.click();
     await fixture.whenStable();
     expect(component.step()).toBe(2);
     expect(component.activeQuestion).toBe(incomplete);
+    expect(element.ownerDocument.activeElement).toBe(
+      element.querySelector('[data-question-heading]'),
+    );
     expect(element.querySelectorAll('.question-panel')).toHaveLength(1);
 
     incomplete.frage = 'Noch eine Frage';
@@ -95,6 +109,9 @@ describe('CreateGame', () => {
     expect(component.activeQuestion).toBe(incomplete);
     await click('Weiter zur Prüfung');
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
+    expect(element.querySelector('.studio-status')?.textContent?.replace(/\s+/g, ' ')).toContain(
+      '2 von 2 Fragen vollständig',
+    );
   });
 
   it('flags both duplicate ranks in a Brain 12 ordering question', () => {
@@ -153,6 +170,73 @@ describe('CreateGame', () => {
     expect(component.library[0].antwortmoeglichkeiten[0].text).toBe('VerstecktesZielwort');
     expect(component.saveError).toBe('');
     expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
+  });
+
+  it('opens a private legacy copy in the studio and saves it only after the sixth word is filled', async () => {
+    const source: Game = {
+      id: 'legacy',
+      name: 'Altes Spiel',
+      spiel_typ: 'JustOne',
+      lehrer: 'Lehrkraft',
+      status: 'PRIVATE',
+      fach: 'Geschichte',
+      tags: ['Einstieg'],
+      gespielte_runden: 2,
+      zweige: [],
+      fragen: [
+        {
+          id: 8,
+          typ: 'JUST_ONE',
+          frage: 'Kategorie',
+          antwortmoeglichkeiten: Array.from({ length: 5 }, (_, i) => ({ text: 'Begriff ' + i })),
+        },
+      ],
+    };
+    const games = TestBed.inject(GameRestService);
+    vi.mocked(games.getMyGames).mockResolvedValue([source]);
+    vi.mocked(games.copyGame).mockResolvedValue({ ...source, id: 'new-copy' });
+    vi.mocked(TestBed.inject(ApiService).request).mockResolvedValue(source);
+
+    const harness = await RouterTestingHarness.create('/createGame?copyGame=legacy');
+    const editor = harness.routeDebugElement!.componentInstance as CreateGame;
+    await vi.waitFor(() => expect(editor.copyLoaded).toBe(true));
+    expect(editor.step()).toBe(2);
+    expect(editor.gameName).toBe('Altes Spiel (Kopie)');
+    expect(editor.subject).toBe('Geschichte');
+    expect(editor.isPublic).toBe(false);
+    expect(editor.questions[0].antwortmoeglichkeiten).toHaveLength(6);
+    await editor.submit();
+    expect(games.copyGame).not.toHaveBeenCalled();
+    expect(source.fragen[0].antwortmoeglichkeiten).toHaveLength(5);
+
+    editor.questions[0].antwortmoeglichkeiten[5].text = 'Sechster Begriff';
+    editor.aiFile = new File(['PDF'], 'vorherige-vorlage.pdf');
+    editor.selectSource('andere-vorlage');
+    expect(editor.aiFile).toBeNull();
+    editor.selectSource(source.id);
+    await editor.loadLibrary();
+    expect(editor.questions[0].antwortmoeglichkeiten[5].text).toBe('Sechster Begriff');
+    editor.goToStep(3);
+    await editor.submit();
+    expect(games.copyGame).toHaveBeenCalledExactlyOnceWith(
+      'legacy',
+      expect.objectContaining({
+        name: 'Altes Spiel (Kopie)',
+        status: 'PRIVATE',
+        tags: ['Einstieg'],
+        fragen: [expect.objectContaining({ id: 8 })],
+      }),
+    );
+    expect(games.updateGame).not.toHaveBeenCalled();
+    expect(TestBed.inject(Router).url).toBe('/myGames');
+  });
+
+  it('exposes PDF generation as the first content tool with the upload visible', () => {
+    openContents();
+    const section = fixture.nativeElement.querySelector('.ai-panel') as HTMLElement;
+    expect(section.querySelector('h3')?.textContent).toBe('Mit KI aus PDF erstellen');
+    expect(section.querySelector('input[type="file"]')).not.toBeNull();
+    expect(section.nextElementSibling?.querySelector('[name="creationMode"]')).not.toBeNull();
   });
 
   it('adds a sixth slot when editing an existing Clue Jam game', async () => {

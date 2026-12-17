@@ -15,8 +15,8 @@ Das Spielstudio unterstützt neue Inhalte, CSV und PDF-KI, Spielkopien, die Übe
 
 ## Decisions
 
-Schritt und ausgewählte Frage sind lokaler Zustand im vorhandenen Editor. Die bestehenden Entwürfe, Wiederherstellungsdaten und laufenden PDF-Vorgänge leben weiterhin in der Komponente. Vollständigkeit wird aus den Daten aller aktiven Fragen abgeleitet, da nur der ausgewählte Eintrag als Formular gerendert wird. Die Servervalidierung und der bisherige Speicherpfad bleiben bestehen.
+Schritt und ausgewählte Frage sind lokaler Zustand im vorhandenen Editor. Die bestehenden Entwürfe, Wiederherstellungsdaten und laufenden PDF-Vorgänge leben weiterhin in der Komponente. Vollständigkeit wird aus den Daten aller aktiven Fragen abgeleitet, da nur der ausgewählte Eintrag als Formular gerendert wird. Eine Spielkopie lädt die autorisierten Quellinhalte über die Spielbibliothek. Erst beim Speichern legt der Kopier-Endpunkt das Spiel mit den geprüften Inhalten und der gewählten Sichtbarkeit an. In Phase 2 steht der PDF-Upload für unterstützte Modi direkt über der Inhaltsauswahl.
 
 ## Risks / Trade-offs
 
-Eine ältere Clue-Jam-Kopie kann nach dem Anlegen die Ergänzung eines sechsten Begriffs erfordern. Der Editor bringt die Lehrkraft in diesem Fall zurück zur betroffenen Karte.
+Ältere Clue-Jam-Karten mit fünf Begriffen erhalten im Entwurf ein leeres sechstes Feld. Die Lehrkraft vervollständigt die Karte vor dem Speichern der Kopie.

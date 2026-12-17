@@ -67,6 +67,14 @@
                   >Bearbeiten</a
                 >
               }
+              @if (game.spiel_typ === 'JustOne' || game.spiel_typ === 'Smart10') {
+                <a
+                  class="design-button design-button--secondary"
+                  routerLink="/createGame"
+                  [queryParams]="{ copyGame: game.id }"
+                  >Kopieren</a
+                >
+              }
               <button
                 type="button"
                 class="design-button"

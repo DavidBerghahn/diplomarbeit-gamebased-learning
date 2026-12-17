@@ -97,10 +97,13 @@
           >
             Lobby erstellen
           </button>
-          @if (canHost()) {
-            <button type="button" class="secondary-button" (click)="copySelectedGame()">
-              Kopie erstellen
-            </button>
+          @if (canCopy(selectedGameForHosting)) {
+            <a
+              class="design-button design-button--secondary"
+              routerLink="/createGame"
+              [queryParams]="{ copyGame: selectedGameForHosting.id }"
+              >Im Spielstudio kopieren</a
+            >
           }
         </div>
       </section>

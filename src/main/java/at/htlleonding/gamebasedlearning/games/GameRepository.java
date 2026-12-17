@@ -151,11 +151,15 @@ public class GameRepository {
     @Transactional
     public Game copyGame(String sourceId, String newId, AppUser creator) {
         Game source = findById(sourceId).orElseThrow(() -> new IllegalArgumentException("Source game not found"));
+        return create(copyDraft(source, newId, creator), creator);
+    }
+
+    Game copyDraft(Game source, String newId, AppUser creator) {
         Game copy = new Game();
         copy.id = newId;
         copy.visibility = source.visibility;
         copy.familyId = source.familyId;
-        copy.copiedFromGameId = sourceId;
+        copy.copiedFromGameId = source.id;
         copy.gameType = source.gameType;
         copy.teacher = creator == null ? source.teacher : creator.displayName;
         copy.name = source.name;
@@ -184,7 +188,7 @@ public class GameRepository {
             }
             copy.questions.add(question);
         }
-        return create(copy, creator);
+        return copy;
     }
 
     @Transactional

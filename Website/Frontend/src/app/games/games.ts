@@ -24,6 +24,7 @@ export class Games implements OnInit {
   private readonly adminViewService = inject(AdminViewService);
 
   games = signal<Game[]>([]);
+  private readonly copyableGameIds = signal(new Set<string>());
   profile = signal<UserProfile | null>(null);
   canHost = computed(
     () =>
@@ -98,17 +99,8 @@ export class Games implements OnInit {
     await this.router.navigate(['/lobby', game.id]);
   }
 
-  async copySelectedGame(): Promise<void> {
-    const game = this.selectedGameForHosting;
-    if (!game || !this.canHost()) return;
-
-    try {
-      await this.gameRestService.copyGame(game.id);
-      this.copyMessage = 'Eine neue Kopie wurde in „Meine Spiele“ angelegt.';
-    } catch (error) {
-      this.copyMessage =
-        error instanceof Error ? error.message : 'Das Spiel konnte nicht kopiert werden.';
-    }
+  canCopy(game: Game): boolean {
+    return this.canHost() && this.copyableGameIds().has(game.id);
   }
 
   ngOnInit(): void {
@@ -122,8 +114,16 @@ export class Games implements OnInit {
   async loadGames(): Promise<void> {
     try {
       const remoteGames = await this.gameRestService.getPublicGames();
+      this.copyableGameIds.set(
+        new Set(
+          remoteGames
+            .filter((game) => game.spiel_typ === 'Smart10' || game.spiel_typ === 'JustOne')
+            .map((game) => game.id),
+        ),
+      );
       this.games.set(this.withDemoGames(remoteGames));
     } catch {
+      this.copyableGameIds.set(new Set());
       this.games.set(DEMO_SMART10_GAMES);
     }
   }

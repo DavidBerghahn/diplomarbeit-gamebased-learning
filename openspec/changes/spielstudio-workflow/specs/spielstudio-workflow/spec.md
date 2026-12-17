@@ -25,3 +25,21 @@ Das Spielstudio SHALL pro Frage oder Begriffskarte den Fortschritt anzeigen und 
 #### Scenario: Entfernen und wiederherstellen
 - **WHEN** eine Frage oder Karte entfernt beziehungsweise geleert wird
 - **THEN** kann sie mit der bestehenden Wiederherstellungsfunktion im offenen Editor zurückgeholt werden.
+
+### Requirement: Spielkopien vorbereiten und speichern
+Das Spielstudio SHALL Lehrkräften erlaubte Spiele als bearbeitbare Kopiervorlage anbieten. Es SHALL die Kopie erst mit dem finalen Speichern anlegen.
+
+#### Scenario: Eine ältere Clue-Jam-Karte kopieren
+- **WHEN** eine Lehrkraft ein Spiel mit einer Karte aus fünf Begriffen zum Kopieren lädt
+- **THEN** zeigt der Editor ein leeres sechstes Feld und lässt die Kopie erst nach der Ergänzung speichern.
+
+#### Scenario: Kopie fertigstellen
+- **WHEN** eine Lehrkraft die vollständige Kopie speichert
+- **THEN** entsteht ein eigenes Spiel mit den bearbeiteten Inhalten und der gewählten Sichtbarkeit, während das Quellspiel unverändert bleibt.
+
+### Requirement: PDF-KI in der Inhaltsphase anzeigen
+Das Spielstudio SHALL den PDF-Upload für die unterstützten Spielmodi in Phase 2 direkt sichtbar machen.
+
+#### Scenario: Phase 2 für Brain 12 oder Clue Jam öffnen
+- **WHEN** eine Lehrkraft Inhalte für Clue Jam oder den Brain-12-Modus Wahr oder falsch bearbeitet
+- **THEN** erscheint der PDF-Upload vor den weiteren Inhaltsquellen.

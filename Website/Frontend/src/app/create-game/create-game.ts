@@ -81,6 +81,7 @@ export type AiEvent =
   | { type: 'error'; message: string; status: number };
 
 type StudioStep = 1 | 2 | 3;
+type CreationMode = 'new-questions' | 'reuse-game' | 'reuse-questions';
 type Smart10Card = NonNullable<Question['karten']>[number];
 interface RemovedQuestion {
   question: Question;
@@ -117,7 +118,8 @@ export class CreateGame implements OnInit {
   }
   selectedGameType: 'smart10' | 'just-one' = 'smart10';
   smart10Mode: Smart10Mode = 'TRUE_FALSE';
-  creationMode: 'new-questions' | 'reuse-game' | 'reuse-questions' = 'new-questions';
+  creationMode: CreationMode = 'new-questions';
+  loadedCopyId = '';
   isPublic = true;
   gameName = '';
   description = '';
@@ -174,9 +176,21 @@ export class CreateGame implements OnInit {
       : this.questions;
   }
 
+  get usesEditor(): boolean {
+    return this.creationMode === 'new-questions' || this.copyLoaded;
+  }
+
+  get copyLoaded(): boolean {
+    return (
+      this.creationMode === 'reuse-game' &&
+      !!this.loadedCopyId &&
+      this.loadedCopyId === this.selectedGameId
+    );
+  }
+
   get contentError(): string {
-    if (this.creationMode === 'reuse-game')
-      return this.selectedGameId ? '' : 'Wähle ein Spiel zum Kopieren aus.';
+    if (this.creationMode === 'reuse-game' && !this.copyLoaded)
+      return 'Wähle ein Spiel aus und lade seine Inhalte zum Kopieren.';
     if (!this.reviewQuestions.length)
       return this.justOne
         ? 'Füge mindestens eine Begriffskarte hinzu.'
@@ -199,26 +213,28 @@ export class CreateGame implements OnInit {
     }
   }
 
-  goToStep(step: StudioStep): void {
+  goToStep(step: StudioStep, focusTarget = '[data-step-heading]'): void {
     if (this.busy || this.sourcesBusy || (this.editId && !this.editingGame)) return;
     if (step > 1 && this.setupError) {
       this.stepError = this.setupError;
+      this.focusContent('input[name="name"]');
       return;
     }
     this.stepError = '';
     const changed = this.step() !== step;
     this.step.set(step);
     if (changed) {
-      afterNextRender(
-        () => this.element.nativeElement.querySelector<HTMLElement>('[data-step-heading]')?.focus(),
-        { injector: this.injector },
-      );
+      afterNextRender(() => this.focusContent(focusTarget), { injector: this.injector });
     }
+  }
+
+  focusContent(selector: string): void {
+    this.element.nativeElement.querySelector<HTMLElement>(selector)?.focus();
   }
 
   openQuestion(question: Question): void {
     this.selectedQuestion = question;
-    this.goToStep(2);
+    this.goToStep(2, '[data-question-heading]');
   }
 
   completedCards(question: Question): number {
@@ -262,12 +278,15 @@ export class CreateGame implements OnInit {
     );
   }
 
+  get completedQuestionCount(): number {
+    return this.reviewQuestions.filter((question) => this.questionComplete(question)).length;
+  }
+
   get canSave(): boolean {
     return (
       !this.setupError &&
       !this.contentError &&
-      (this.creationMode === 'reuse-game' ||
-        this.reviewQuestions.every((q) => this.questionComplete(q)))
+      this.reviewQuestions.every((q) => this.questionComplete(q))
     );
   }
 
@@ -275,7 +294,23 @@ export class CreateGame implements OnInit {
     return this.catalog.find((game) => game.id === this.selectedGameId)?.name ?? '';
   }
 
-  resetLibrary(): void {
+  changeCreationMode(mode: CreationMode): void {
+    this.creationMode = mode;
+    if (mode === 'reuse-game') this.isPublic = false;
+    this.resetLibrary();
+  }
+
+  selectSource(id: string): void {
+    this.resetLibrary();
+    this.selectedGameId = id;
+  }
+
+  private resetLibrary(): void {
+    this.clearAiSelection();
+    if (this.loadedCopyId) {
+      this.loadedCopyId = '';
+      this.activateDraft();
+    }
     this.saveError = '';
     this.library = [];
     this.selectedQuestions.clear();
@@ -379,7 +414,7 @@ export class CreateGame implements OnInit {
   }
 
   async generateAi(): Promise<void> {
-    if (this.aiBusy() || !this.supportsAi || this.creationMode !== 'new-questions') return;
+    if (this.aiBusy() || !this.supportsAi || !this.usesEditor) return;
     this.aiError.set('');
     const file = this.aiFile;
     const pages = this.aiPageScope === 'range' ? this.aiPages.trim() : undefined;
@@ -469,7 +504,7 @@ export class CreateGame implements OnInit {
       this.aiBusy() ||
       !this.supportsAi ||
       (result.proposal.kind === 'CLUE_JAM') !== this.justOne ||
-      this.creationMode !== 'new-questions'
+      !this.usesEditor
     )
       return;
     const proposal = result.proposal;
@@ -524,13 +559,39 @@ export class CreateGame implements OnInit {
       return;
     }
     this.newQuestion();
-    try {
-      this.catalog = await this.games.getPublicGames();
-    } catch {
-      this.saveError =
-        'Spielekatalog konnte nicht geladen werden. Neue Spiele können weiterhin erstellt werden.';
+    const [publicGames, ownGames] = await Promise.allSettled([
+      this.games.getPublicGames(),
+      this.games.getMyGames(),
+    ]);
+    this.catalog = [
+      ...new Map(
+        [publicGames, ownGames]
+          .flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
+          .map((game) => [game.id, game]),
+      ).values(),
+    ].filter((game) => game.spiel_typ === 'Smart10' || game.spiel_typ === 'JustOne');
+
+    const copyId = this.route.snapshot.queryParamMap.get('copyGame');
+    if (copyId) {
+      const source = this.catalog.find((game) => game.id === copyId);
+      if (!source) {
+        this.saveError = 'Dieses Spiel ist im Katalog nicht zum Kopieren verfügbar.';
+        this.changeDetector.markForCheck();
+        return;
+      }
+      this.selectGameType(source.spiel_typ === 'JustOne' ? 'just-one' : 'smart10');
+      this.changeCreationMode('reuse-game');
+      this.selectSource(source.id);
+      const title = gameTitleLabel(source.name);
+      this.gameName = `${title.slice(0, 152)} (Kopie)`;
+      this.goToStep(2);
+      await this.loadLibrary();
+    } else if (publicGames.status === 'rejected' && ownGames.status === 'rejected') {
+      this.saveError = 'Der Spielekatalog konnte nicht geladen werden.';
     }
+    this.changeDetector.markForCheck();
   }
+
   private async loadClueJamForEdit(id: string): Promise<void> {
     this.busy = true;
     try {
@@ -572,6 +633,7 @@ export class CreateGame implements OnInit {
   selectGameType(type: 'smart10' | 'just-one'): void {
     if (this.aiBusy() || type === this.selectedGameType) return;
     this.selectedGameType = type;
+    this.loadedCopyId = '';
     this.activateDraft();
     this.library = [];
     this.selectedQuestions.clear();
@@ -604,10 +666,22 @@ export class CreateGame implements OnInit {
   }
   changeMode(): void {
     if (this.aiBusy()) return;
+    if (this.copyLoaded) {
+      this.clearAiSelection();
+      return;
+    }
     this.activateDraft();
   }
+  useAiMode(): void {
+    this.smart10Mode = 'TRUE_FALSE';
+    this.changeMode();
+  }
   private activateDraft(): void {
-    const key = this.justOne ? 'just-one' : 'smart10:' + this.smart10Mode;
+    const key = this.copyLoaded
+      ? 'copy:' + this.loadedCopyId
+      : this.justOne
+        ? 'just-one'
+        : 'smart10:' + this.smart10Mode;
     if (key === this.activeDraft) return;
     this.drafts.set(this.activeDraft, {
       questions: this.questions,
@@ -715,13 +789,32 @@ export class CreateGame implements OnInit {
       );
       if (game.spiel_typ !== (this.justOne ? 'JustOne' : 'Smart10'))
         throw new Error('Bitte passenden Spieltyp auswählen.');
-      this.library = game.fragen;
-      this.selectedQuestions.clear();
+      if (this.creationMode === 'reuse-game') {
+        this.loadedCopyId = this.selectedGameId;
+        const hasCopyDraft = this.drafts.has('copy:' + this.loadedCopyId);
+        this.activateDraft();
+        if (!hasCopyDraft) {
+          this.questions = this.justOne
+            ? game.fragen.map((question) => this.withClueJamWordSlots(question))
+            : game.fragen;
+        }
+        this.selectedQuestion =
+          this.questions.find((question) => !this.questionComplete(question)) ?? this.questions[0];
+        const source = this.catalog.find((entry) => entry.id === this.selectedGameId);
+        this.description ||= source?.beschreibung ?? '';
+        this.subject ||= source?.fach ?? '';
+        this.tags ||= source?.tags?.join(', ') ?? '';
+        this.markEdited();
+      } else {
+        this.library = game.fragen;
+        this.selectedQuestions.clear();
+      }
       this.saveError = '';
     } catch (error) {
       this.saveError = error instanceof Error ? error.message : 'Laden fehlgeschlagen';
     } finally {
       this.libraryLoading.set(false);
+      this.changeDetector.markForCheck();
     }
   }
   toggleQuestion(index: number): void {
@@ -741,7 +834,6 @@ export class CreateGame implements OnInit {
       const parsed = parseGameCsv(await file.text(), this.justOne);
       this.questions = [...this.questions.filter((q) => this.hasQuestionContent(q)), ...parsed];
       this.selectedQuestion = parsed[0];
-      this.creationMode = 'new-questions';
       const unit = this.justOne
         ? parsed.length === 1
           ? 'Kategorie'
@@ -800,31 +892,8 @@ export class CreateGame implements OnInit {
             .filter(Boolean),
           fragen: this.questions,
         });
-      } else if (this.creationMode === 'reuse-game') {
-        if (!this.selectedGameId) throw new Error('Bitte ein Spiel auswählen.');
-        const copied = await this.games.copyGame(this.selectedGameId);
-        const copy = await this.api.request<Game>(
-          '/api/games/' + encodeURIComponent(copied.id) + '/editor',
-        );
-        if (
-          copy.spiel_typ === 'JustOne' &&
-          copy.fragen.some(
-            (question) => question.antwortmoeglichkeiten.length < CLUE_JAM_WORD_COUNT,
-          )
-        ) {
-          this.editingGame = copy;
-          this.creationMode = 'new-questions';
-          this.questions = copy.fragen.map((question) => this.withClueJamWordSlots(question));
-          this.selectedQuestion = this.questions.find(
-            (question) => !this.questionComplete(question),
-          );
-          this.step.set(2);
-          this.saveError =
-            'Die Kopie wurde angelegt. Ergänze den sechsten Begriff und speichere die Karte.';
-          return;
-        }
-        this.saved = await this.games.updateGame(copied.id, {
-          ...copy,
+      } else if (this.copyLoaded) {
+        this.saved = await this.games.copyGame(this.loadedCopyId, {
           name: this.gameName,
           beschreibung: this.description,
           fach: this.subject,
@@ -833,6 +902,7 @@ export class CreateGame implements OnInit {
             .map((tag) => tag.trim())
             .filter(Boolean),
           status: this.isPublic ? 'PUBLIC' : 'PRIVATE',
+          fragen: this.questions,
         });
       } else {
         const questions = this.reviewQuestions;

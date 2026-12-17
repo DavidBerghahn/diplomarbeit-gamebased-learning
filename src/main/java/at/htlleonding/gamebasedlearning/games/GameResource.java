@@ -5,7 +5,12 @@ import at.htlleonding.gamebasedlearning.auth.AuthenticatedUser;
 import at.htlleonding.gamebasedlearning.users.AppUser;
 import at.htlleonding.gamebasedlearning.users.UserRole;
 import at.htlleonding.gamebasedlearning.users.UserService;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.ForbiddenException;
@@ -21,8 +26,13 @@ import jakarta.ws.rs.core.HttpHeaders;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.UUID;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -163,13 +173,75 @@ public class GameResource {
         return game;
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CopyRequest(String name, @JsonProperty("beschreibung") String description,
+                              @JsonProperty("fach") String subject, @JsonProperty("status") String status,
+                              List<String> tags, @JsonProperty("fragen") List<Question> questions) { }
+
     @POST
     @Path("/{id}/copy")
-    public Game copy(@Context HttpHeaders headers, @PathParam("id") String id) {
+    @Consumes(MediaType.WILDCARD)
+    public Game copy(@Context HttpHeaders headers, @PathParam("id") String id, InputStream payload) {
         AppUser user = requireTeacher(headers);
         Game source = repository.findById(id).orElseThrow(NotFoundException::new);
         GameAccess.read(source, user);
-        return repository.copyGame(id, java.util.UUID.randomUUID().toString(), user);
+        Game copy = repository.copyDraft(source, UUID.randomUUID().toString(), user);
+        JsonNode body = readCopyBody(payload);
+        if (body != null && !body.isMissingNode() && !body.isNull()) {
+            if (!body.isObject()) throw new BadRequestException("Ungültige Spieldaten für die Kopie.");
+            if (!body.isEmpty()) {
+                applyCopyRequest(copy, source, body);
+                validate(copy);
+            }
+        }
+        return repository.create(copy, user);
+    }
+
+    private JsonNode readCopyBody(InputStream payload) {
+        if (payload == null) return null;
+        try {
+            return mapper.reader().with(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+                    .readTree(payload);
+        } catch (IOException e) {
+            throw new BadRequestException("Ungültige Spieldaten für die Kopie.", e);
+        }
+    }
+
+    private void applyCopyRequest(Game copy, Game source, JsonNode body) {
+        CopyRequest request;
+        try {
+            request = mapper.treeToValue(body, CopyRequest.class);
+        } catch (JsonProcessingException e) {
+            throw new BadRequestException("Ungültige Spieldaten für die Kopie.", e);
+        }
+        if (body.has("name")) copy.name = request.name();
+        if (body.has("beschreibung")) copy.description = request.description();
+        if (body.has("fach")) copy.subject = request.subject();
+        if (body.has("status")) copy.visibility = request.status();
+        if (body.has("tags")) copy.tags = request.tags();
+        if (body.has("fragen")) {
+            copy.questions = request.questions();
+            if (copy.questions != null) prepareCopyQuestions(source, copy.questions);
+        }
+    }
+
+    private void prepareCopyQuestions(Game source, List<Question> questions) {
+        Map<Long, Question> originalQuestions = new HashMap<>();
+        for (Question original : source.questions) originalQuestions.put(original.id, original);
+        var usedIds = new HashSet<Long>();
+        for (Question question : questions) {
+            if (question == null) throw new BadRequestException("Fragetext fehlt");
+            if (question.id != null) {
+                Question original = originalQuestions.get(question.id);
+                if (original == null || !usedIds.add(question.id))
+                    throw new BadRequestException("Die Frage gehört nicht eindeutig zum Quellspiel.");
+                if (question.smart10Cards == null) question.smart10Cards = original.smart10Cards;
+                question.trueFalseCorrect = original.trueFalseCorrect;
+                question.orderingItems = original.orderingItems;
+                question.acceptedTextAnswers = original.acceptedTextAnswers;
+                question.id = null;
+            }
+        }
     }
 
     private void validate(Game game) {

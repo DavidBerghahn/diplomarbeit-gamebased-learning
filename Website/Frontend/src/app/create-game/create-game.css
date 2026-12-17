@@ -4,9 +4,6 @@
   color: #004b8a;
   font-family: var(--app-body);
 }
-.ai-panel {
-  border-color: #9dcce8;
-}
 .ai-preview {
   overflow-wrap: anywhere;
   margin-top: 1.5rem;
@@ -97,6 +94,36 @@ a {
   border-radius: var(--app-radius);
   padding: var(--panel-padding);
   background: #fff;
+}
+.phase-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  column-gap: 1.25rem;
+  row-gap: 0.65rem;
+}
+.phase-intro h2,
+.phase-intro p,
+.studio-review h3 {
+  margin: 0;
+}
+.phase-intro p {
+  margin-top: 0.3rem;
+}
+[data-step-heading],
+[data-editor-heading],
+[data-question-heading] {
+  scroll-margin-block: 4rem;
+}
+.ai-panel {
+  border-color: var(--app-blue);
+  border-inline-start-width: 4px;
+  background: #ecf7ff;
+}
+.ai-panel h3 {
+  margin: 0;
+  font-size: 1.35rem;
 }
 .panel > label {
   display: block;
@@ -392,7 +419,7 @@ button:disabled {
   opacity: 1;
   color: var(--app-muted);
 }
-.studio-step span {
+.studio-step-number {
   display: grid;
   flex: 0 0 1.5rem;
   place-items: center;
@@ -407,7 +434,7 @@ button:disabled {
   background: var(--app-navy);
   color: #fff;
 }
-.studio-step[aria-current='step'] span {
+.studio-step[aria-current='step'] .studio-step-number {
   background: var(--app-gold);
 }
 .studio-step.step-done {
@@ -491,10 +518,35 @@ button:disabled {
   background: #fff4d8;
   color: #643a00;
 }
-.studio-actions {
-  padding-top: 0.75rem;
-  border-top: 1px solid var(--app-border);
+.studio-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  z-index: 1;
+  background: var(--app-paper);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  padding: 0.75rem;
+}
+.studio-feedback {
+  flex-basis: 100%;
   margin: 0;
+}
+.studio-status {
+  margin: 0;
+  color: var(--app-navy);
+  font-weight: 600;
+}
+.studio-actions {
+  margin: 0 0 0 auto;
+}
+@media (min-height: 600px) {
+  .studio-footer {
+    position: sticky;
+    bottom: 0.65rem;
+  }
 }
 @media (max-width: 760px) {
   .studio-editor {
@@ -510,7 +562,7 @@ button:disabled {
     align-items: flex-start;
     font-size: 0.82rem;
   }
-  .studio-step span {
+  .studio-step-number {
     flex-basis: auto;
     width: 1.5rem;
   }

@@ -108,6 +108,13 @@ class JustOnePublicReadTest {
         edited.put("name", "Bearbeitetes Just One");
         io.restassured.RestAssured.given().contentType("application/json").body(edited.toString())
                 .put("/api/games/{id}", saved.id).then().statusCode(400);
+        var beforeCopies = games.findAll().size();
+        io.restassured.RestAssured.given().contentType("application/json").body(edited.toString())
+                .post("/api/games/{id}/copy", saved.id).then().statusCode(400);
+        assertEquals(beforeCopies, games.findAll().size());
+        String legacy = io.restassured.RestAssured.given()
+                .post("/api/games/{id}/copy", saved.id).then().statusCode(200).extract().asString();
+        assertEquals(5, mapper.readTree(legacy).path("fragen").get(0).path("antwortmoeglichkeiten").size());
         ((com.fasterxml.jackson.databind.node.ArrayNode) edited.path("fragen").get(0).path("antwortmoeglichkeiten"))
                 .addObject().put("text", "Sechs");
         io.restassured.RestAssured.given().contentType("application/json").body(edited.toString())
@@ -137,10 +144,41 @@ class JustOnePublicReadTest {
         assertFalse(io.restassured.RestAssured.given().get("/api/games/{id}", copyId)
                 .then().statusCode(200).extract().asString().contains(secret));
 
+        var draft = edited.deepCopy();
+        draft.put("id", saved.id).put("lehrer", "Ungeprüft").put("gespielte_runden", 42)
+                .put("name", "Eigene Kopie").put("status", "PRIVATE").put("fach", "Informatik");
+        draft.putArray("tags").add("Kopie");
+        var sourceQuestionId = saved.questions.getFirst().id;
+        assertEquals(sourceQuestionId.longValue(), draft.path("fragen").get(0).path("id").asLong());
+        var invalidDraft = draft.deepCopy();
+        ((com.fasterxml.jackson.databind.node.ObjectNode) invalidDraft.path("fragen").get(0))
+                .put("id", Long.MAX_VALUE);
+        int beforeSave = games.findAll().size();
+        io.restassured.RestAssured.given().contentType("application/json").body(invalidDraft.toString())
+                .post("/api/games/{id}/copy", saved.id).then().statusCode(400);
+        assertEquals(beforeSave, games.findAll().size());
+        String editedCopyId = io.restassured.RestAssured.given().contentType("application/json").body(draft.toString())
+                .post("/api/games/{id}/copy", saved.id)
+                .then().statusCode(200).extract().path("id");
+        assertEquals(beforeSave + 1, games.findAll().size());
+        var editedCopy = games.findById(editedCopyId).orElseThrow();
+        assertEquals(saved.familyId, editedCopy.familyId);
+        assertEquals(saved.id, editedCopy.copiedFromGameId);
+        assertEquals("copier", editedCopy.teacher);
+        assertEquals("Eigene Kopie", editedCopy.name);
+        assertEquals("PRIVATE", editedCopy.visibility);
+        assertEquals(0, editedCopy.playedRounds);
+        assertTrue(editedCopy.tags.contains("Kopie"));
+        assertNotEquals(sourceQuestionId, editedCopy.questions.getFirst().id);
+        assertEquals(6, editedCopy.questions.getFirst().answerOptions.size());
+        assertEquals("Bearbeitetes Just One", games.findById(saved.id).orElseThrow().name);
+
         io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(() ->
                 em.find(Game.class, saved.id).visibility = "PRIVATE");
         em.clear();
         identity.set(otherTeacher);
+        io.restassured.RestAssured.given().contentType("application/json").body(draft.toString())
+                .post("/api/games/{id}/copy", saved.id).then().statusCode(404);
         io.restassured.RestAssured.given().get(libraryPath).then().statusCode(404);
         io.restassured.RestAssured.given().get(editorPath).then().statusCode(403);
         identity.set(ownerIdentity);

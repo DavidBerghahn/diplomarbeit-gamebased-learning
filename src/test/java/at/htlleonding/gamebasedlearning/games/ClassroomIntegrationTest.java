@@ -336,13 +336,52 @@ class ClassroomIntegrationTest {
         QuarkusTransaction.requiringNew().run(()->resource.status(null,created.id,new GameResource.StatusRequest("PRIVATE")));
         em.clear(); // Direct resource calls share this test context; HTTP requests do not.
         assertFalse(resource.findAll().stream().anyMatch(g->g.path("id").asText().equals(created.id)));
-        Game copied=resource.copy(null,created.id);
+        Game copied=resource.copy(null,created.id,null);
         assertNotEquals(created.id,copied.id);assertEquals("PRIVATE",copied.visibility);
         resource.authProvider=auth(stranger);
         assertThrows(jakarta.ws.rs.ForbiddenException.class,()->resource.update(null,created.id,created));
         assertThrows(jakarta.ws.rs.NotFoundException.class,()->resource.findById(null,created.id));
         assertFalse(resource.mine(null).stream().anyMatch(g->g.id.equals(created.id)));
     }
+    @Test void editorCopyUsesSourceIdsOnlyForSolutionLookupAndSavesNewCardIds() {
+        AppUser owner = user(UserRole.TEACHER);
+        Game source = game("Smart10", owner);
+        GameResource resource = new GameResource();
+        resource.repository = games;
+        resource.userService = users;
+        resource.authProvider = auth(owner);
+        resource.mapper = mapper;
+
+        var originalQuestion = source.questions.getFirst();
+        var draft = mapper.createObjectNode().put("name", "Neue Kopie");
+        var questions = draft.putArray("fragen");
+        questions.addObject().put("id", originalQuestion.id).put("typ", originalQuestion.type)
+                .put("frage", "Bearbeitete Frage");
+        var newQuestion = questions.addObject().put("typ", "TRUE_FALSE").put("frage", "Neue Frage");
+        var cards = newQuestion.putArray("karten");
+        for (int position = 1; position <= 12; position++) {
+            cards.addObject().put("position", position).put("text", "Neue Karte " + position)
+                    .put("loesung", position % 2 == 0);
+        }
+
+        Game copy = resource.copy(null, source.id, new java.io.ByteArrayInputStream(
+                draft.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        assertEquals(source.branches, copy.branches);
+        assertEquals(2, copy.questions.size());
+        var copiedQuestion = copy.questions.getFirst();
+        assertNotEquals(originalQuestion.id, copiedQuestion.id);
+        assertEquals("Bearbeitete Frage", copiedQuestion.text);
+        for (int i = 0; i < 12; i++) {
+            var original = originalQuestion.smart10Cards.get(i);
+            var cloned = copiedQuestion.smart10Cards.get(i);
+            assertNotEquals(original.id(), cloned.id());
+            assertEquals(original.solution(), cloned.solution());
+            assertEquals(original.text(), cloned.text());
+        }
+        assertEquals(false, copy.questions.getLast().smart10Cards.getFirst().solution());
+        assertEquals("Neue Karte 1", copy.questions.getLast().smart10Cards.getFirst().text());
+    }
+
     private Game inputCopy(Game original) {
         Game input=new Game();input.id=UUID.randomUUID().toString();input.name="Erstellt";input.gameType="Smart10";
         Question q=new Question();q.text=original.questions.getFirst().text;q.type="TRUE_FALSE";
