@@ -4,7 +4,7 @@ Die vorhandene Ergebnisspeicherung erfasst abgeschlossene Partien und deren Teil
 
 ## Goals / Non-Goals
 
-Zehn Badges mit eigenem Fortschritt und jeweils einem kontogebundenen Namenseffekt. Spielregeln und Punkte bleiben unabhängig davon.
+Zehn erspielbare Badges und ein exklusiver Projekteffekt mit eigenem Fortschritt und jeweils einem kontogebundenen Namenseffekt. Spielregeln und Punkte bleiben unabhängig davon.
 
 ## Decisions
 

@@ -51,6 +51,14 @@ public class AppUser extends PanacheEntityBase {
     @Column(name = "updated_at", nullable = false)
     public Instant updatedAt;
 
+    public boolean canEquipGalaxy() {
+        return active && role == UserRole.ADMIN && UserRole.isAdminUsername(username);
+    }
+
+    public String visibleNameEffect() {
+        return "GALAXY".equals(nameEffect) && !canEquipGalaxy() ? "NONE" : nameEffect;
+    }
+
     public static Optional<AppUser> findByExternalSubject(String externalSubject) {
         return find("externalSubject", externalSubject).firstResultOptional();
     }

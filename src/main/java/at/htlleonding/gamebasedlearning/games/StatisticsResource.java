@@ -55,7 +55,7 @@ public class StatisticsResource {
                     + "join game_versions v on v.id=s.game_version_id where p.user_id=?1 order by s.finished_at desc")
                     .setParameter(1, student.id).getResultList();
             String schoolClass = SchoolClass.normalize(student.schoolClass);
-            return new Student(student.id.toString(), student.displayName, student.nameEffect, schoolClass == null ? "Ohne Klasse" : schoolClass,
+            return new Student(student.id.toString(), student.displayName, student.visibleNameEffect(), schoolClass == null ? "Ohne Klasse" : schoolClass,
                     rows.stream().map(row -> {
                         var playersQuery = em.createNativeQuery("select u.display_name from session_participants p "
                                 + "join app_user u on u.id=p.user_id where p.session_id=?1"

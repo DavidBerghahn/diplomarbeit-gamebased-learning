@@ -46,3 +46,14 @@ Das System SHALL Blitzserie nach acht richtigen Karten in Folge in einer abgesch
 #### Scenario: Namenseffekt anzeigen
 - **WHEN** ein neuer Effekt ausgerüstet ist
 - **THEN** zeigt die Startseite oder Lobby kurz eine Animation und die Klassenstatistik eine statische Darstellung. Bei reduzierter Bewegung bleibt der Effekt statisch.
+
+### Requirement: Exklusiver Namenseffekt Galaxie
+Das System SHALL Galaxie ausschließlich den drei aktiven Schulkonten des Projektteams mit Adminrolle anbieten. Die Freigabe gilt unabhängig vom Anzeigenamen und setzt keine abgeschlossenen Partien voraus.
+
+#### Scenario: Projektkonto rüstet Galaxie aus
+- **WHEN** ein berechtigtes Konto Galaxie ausrüstet
+- **THEN** erscheint der Name in silberweißer Schrift mit violett-blauen Spiralbahnen. Die Animation läuft auf Startseite und Lobby einmalig. In der Klassenstatistik und bei reduzierter Bewegung bleibt der Effekt statisch.
+
+#### Scenario: Anderes Konto fordert Galaxie an
+- **WHEN** ein anderes Konto den Effekt direkt über die API anfordert
+- **THEN** lehnt der Server die Anfrage ab.

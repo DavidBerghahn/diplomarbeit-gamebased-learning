@@ -24,7 +24,7 @@ public record UserProfileResponse(
                 user.schoolClass,
                 user.role,
                 user.active,
-                user.nameEffect,
+                user.visibleNameEffect(),
                 user.createdAt,
                 user.updatedAt
         );

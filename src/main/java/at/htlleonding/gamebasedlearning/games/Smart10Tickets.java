@@ -62,6 +62,6 @@ public class Smart10Tickets {
     private Actor load(UUID id) {
         AppUser user = entityManager.find(AppUser.class, id);
         if (user == null || !user.active) throw new IllegalArgumentException("Active account required");
-        return new Actor(user.id, user.role, user.displayName, user.nameEffect);
+        return new Actor(user.id, user.role, user.displayName, user.visibleNameEffect());
     }
 }

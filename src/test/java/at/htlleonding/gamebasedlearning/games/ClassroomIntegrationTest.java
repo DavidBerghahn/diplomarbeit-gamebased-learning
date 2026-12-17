@@ -213,6 +213,27 @@ class ClassroomIntegrationTest {
         }
     }
 
+    @Test void galaxyIsExclusiveToTheThreeActiveSchoolAdminAccounts() {
+        for (String username : List.of("it220269", "it220240", "it220265")) {
+            AppUser admin = user(UserRole.ADMIN);
+            QuarkusTransaction.requiringNew().run(() -> em.find(AppUser.class, admin.id).username = username);
+            AppUser schoolAdmin = QuarkusTransaction.requiringNew().call(() -> em.find(AppUser.class, admin.id));
+            assertTrue(milestones.progress(schoolAdmin).milestones().stream().anyMatch(entry -> entry.effect().equals("GALAXY")));
+            assertEquals("GALAXY", milestones.equip(admin.id, "GALAXY").nameEffect());
+            assertEquals("GALAXY", tickets.bind("galaxy-" + admin.id, tickets.issue(schoolAdmin)).nameEffect());
+
+            QuarkusTransaction.requiringNew().run(() -> em.find(AppUser.class, admin.id).role = UserRole.STUDENT);
+            assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(admin.id, "GALAXY"));
+            assertEquals("NONE", QuarkusTransaction.requiringNew().call(
+                    () -> UserProfileResponse.from(em.find(AppUser.class, admin.id)).nameEffect()));
+        }
+
+        AppUser otherAdmin = user(UserRole.ADMIN);
+        otherAdmin.displayName = "Fabian Joos";
+        assertFalse(milestones.progress(otherAdmin).milestones().stream().anyMatch(entry -> entry.effect().equals("GALAXY")));
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(otherAdmin.id, "GALAXY"));
+    }
+
     @Test void healthChecksDatabaseConnection() {
         io.restassured.RestAssured.given().get("/api/health").then().statusCode(200)
                 .body("status",org.hamcrest.Matchers.equalTo("UP")).body("database",org.hamcrest.Matchers.equalTo("UP"));

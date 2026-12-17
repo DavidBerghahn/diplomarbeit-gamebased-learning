@@ -8,6 +8,7 @@ import jakarta.transaction.Transactional;
 import jakarta.ws.rs.BadRequestException;
 import jakarta.ws.rs.ForbiddenException;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,7 +33,7 @@ public class MilestoneService {
     public record Progress(List<Milestone> milestones, String nameEffect) { }
 
     public Progress progress(AppUser user) {
-        return new Progress(milestones(user.id), user.nameEffect);
+        return new Progress(milestones(user), user.visibleNameEffect());
     }
 
     @Transactional
@@ -41,7 +42,10 @@ public class MilestoneService {
         if (user == null || !user.active)
             throw new ForbiddenException("Ein aktives Konto ist erforderlich.");
 
-        List<Milestone> milestones = milestones(userId);
+        if ("GALAXY".equals(effect) && !user.canEquipGalaxy())
+            throw new ForbiddenException("Galaxie ist den drei Projektkonten vorbehalten.");
+
+        List<Milestone> milestones = milestones(user);
         if (!NONE.equals(effect)) {
             Milestone milestone = milestones.stream()
                     .filter(entry -> entry.effect().equals(effect))
@@ -106,7 +110,8 @@ public class MilestoneService {
         return best;
     }
 
-    private List<Milestone> milestones(UUID userId) {
+    private List<Milestone> milestones(AppUser user) {
+        UUID userId = user.id;
         Object[] totals = (Object[]) em.createNativeQuery("""
                 select count(*),
                        count(case when v.game_type = 'Smart10' then 1 end),
@@ -124,7 +129,7 @@ public class MilestoneService {
         int perGameGoal = 10;
         int totalGoal = 30;
 
-        return List.of(
+        List<Milestone> milestones = List.of(
                 new Milestone("Erster Zug", "Schließe deine erste Partie ab.",
                         "COPPER", "Kupfer", all, 1, "Partien"),
                 new Milestone("Am Ball", "Schließe fünf Partien in Brain 12 oder Clue Jam ab.",
@@ -148,6 +153,12 @@ public class MilestoneService {
                         "STAR_CROWN", "Silberblaue Sternenspur", mixedProgress(all, brain, clue, 60, 20),
                         60, "Partien fürs Ziel", mixedDetail(brain, clue, 20))
         );
+        if (!user.canEquipGalaxy()) return milestones;
+
+        var available = new ArrayList<>(milestones);
+        available.addFirst(new Milestone("Galaxie", "Exklusiver Namenseffekt für das Projektteam.",
+                "GALAXY", "Galaxie", 0, 0, ""));
+        return List.copyOf(available);
     }
 
     private long mixedProgress(long all, long brain, long clue, int total, int perGame) {

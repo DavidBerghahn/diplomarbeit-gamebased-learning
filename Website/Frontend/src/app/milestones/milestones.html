@@ -34,15 +34,17 @@
               <p>{{ milestone.requirement }}</p>
             </div>
           </header>
-          <div class="progress-label">
-            <label [for]="'progress-' + milestone.effect">{{ milestone.unit }}</label>
-            <strong>{{ completed }} von {{ milestone.goal }}</strong>
-          </div>
-          <progress
-            [id]="'progress-' + milestone.effect"
-            [max]="milestone.goal"
-            [value]="completed"
-          ></progress>
+          @if (milestone.goal > 0) {
+            <div class="progress-label">
+              <label [for]="'progress-' + milestone.effect">{{ milestone.unit }}</label>
+              <strong>{{ completed }} von {{ milestone.goal }}</strong>
+            </div>
+            <progress
+              [id]="'progress-' + milestone.effect"
+              [max]="milestone.goal"
+              [value]="completed"
+            ></progress>
+          }
           @if (milestone.progressDetail) {
             <p>{{ milestone.progressDetail }}</p>
           }
@@ -51,7 +53,8 @@
             [class.advanced-preview]="
               milestone.effect === 'LIGHTNING' ||
               milestone.effect === 'MIND_WAVE' ||
-              milestone.effect === 'STAR_CROWN'
+              milestone.effect === 'STAR_CROWN' ||
+              milestone.effect === 'GALAXY'
             "
           >
             <app-player-name [name]="displayName()" [effect]="milestone.effect" />

@@ -11,7 +11,8 @@ export type NameEffect =
   | 'EMBER_GOLD'
   | 'LIGHTNING'
   | 'MIND_WAVE'
-  | 'STAR_CROWN';
+  | 'STAR_CROWN'
+  | 'GALAXY';
 
 @Component({
   selector: 'app-player-name',
@@ -54,7 +55,8 @@ export type NameEffect =
         [data-effect='EMBER_GOLD'],
         [data-effect='LIGHTNING'],
         [data-effect='MIND_WAVE'],
-        [data-effect='STAR_CROWN']
+        [data-effect='STAR_CROWN'],
+        [data-effect='GALAXY']
       ) {
         background: linear-gradient(
           110deg,
@@ -90,7 +92,12 @@ export type NameEffect =
         filter: drop-shadow(0 0 1px #ffdf71) drop-shadow(0 0 4px #ff9a17c2);
       }
     }
-    :is([data-effect='LIGHTNING'], [data-effect='MIND_WAVE'], [data-effect='STAR_CROWN']) {
+    :is(
+      [data-effect='LIGHTNING'],
+      [data-effect='MIND_WAVE'],
+      [data-effect='STAR_CROWN'],
+      [data-effect='GALAXY']
+    ) {
       position: relative;
       display: inline-block;
       max-inline-size: 100%;
@@ -205,6 +212,84 @@ export type NameEffect =
       100% {
         opacity: 1;
         transform: rotate(0);
+      }
+    }
+    [data-effect='GALAXY'] {
+      --field:
+        radial-gradient(ellipse at 29% 56%, #271842, transparent 64%),
+        radial-gradient(ellipse at 74% 40%, #182a55, #090e27 82%);
+      --lit: #f5f7ff;
+      --glow: #939bfa;
+      padding-inline: 1.2em;
+      min-inline-size: min(100%, 7.3em);
+      text-align: center;
+      overflow: hidden;
+    }
+    .galaxy-motion {
+      opacity: 1;
+    }
+    .galaxy-arms path {
+      fill: none;
+      stroke-width: 1.45;
+      stroke-linecap: round;
+    }
+    .galaxy-blue {
+      stroke: #95c7ff;
+      filter: drop-shadow(0 0 4px #739bff) drop-shadow(0 0 3px #7686ff);
+    }
+    .galaxy-violet {
+      stroke: #d3a2ff;
+      filter: drop-shadow(0 0 5px #ad66f3) drop-shadow(0 0 3px #be82ff);
+    }
+    .galaxy-faint,
+    .galaxy-stars {
+      opacity: 0.7;
+    }
+    .galaxy-glint {
+      fill: #fff;
+      filter: drop-shadow(0 0 4px #abcaff);
+    }
+    @media (forced-colors: none) {
+      [data-effect='GALAXY'] > .name-text {
+        background: none;
+        color: #f5f7ff;
+        filter: none;
+        text-shadow:
+          0 1px 3px #090e27,
+          0 0 6px #090e27,
+          0 0 9px #090e27;
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+      [data-effect='GALAXY'].animate .galaxy-arms {
+        transform-origin: center;
+        animation: galaxy-sweep 1150ms ease-out both;
+      }
+      [data-effect='GALAXY'].animate .galaxy-glint {
+        animation: galaxy-glint 1150ms ease-out both;
+      }
+    }
+    @keyframes galaxy-sweep {
+      from {
+        transform: rotate(-24deg) scale(0.9);
+        opacity: 0.2;
+      }
+      to {
+        transform: rotate(0) scale(1);
+        opacity: 1;
+      }
+    }
+    @keyframes galaxy-glint {
+      0% {
+        transform: translate(-112px, 18px);
+        opacity: 0;
+      }
+      37% {
+        opacity: 1;
+      }
+      100% {
+        transform: translate(0, 0);
+        opacity: 1;
       }
     }
   `,

@@ -18,3 +18,7 @@
 ## 5. Fortgeschrittene Meilensteine
 
 - [x] 5.1 Blitzserie, Gedankenfunk und Sternenkrone mit Effekten und Freischaltung prüfen.
+
+## 6. Galaxie
+
+- [x] 6.1 Kontofreigabe, Darstellung, Animation und Tests für Galaxie umsetzen.
