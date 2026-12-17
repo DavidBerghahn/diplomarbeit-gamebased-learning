@@ -10,6 +10,7 @@ interface Milestone {
   completed: number;
   goal: number;
   unit: string;
+  progressDetail?: string | null;
   effect: Exclude<NameEffect, 'NONE'>;
   effectLabel: string;
 }

@@ -10,3 +10,11 @@
 ## 3. Erweiterung
 
 - [x] 3.1 Fünf weitere Freischaltungen und Anzeige in der Klassenstatistik umsetzen und prüfen.
+
+## 4. Goldglut
+
+- [x] 4.1 Gemischtes Spielziel, Namenseffekt und Freischaltung prüfen.
+
+## 5. Fortgeschrittene Meilensteine
+
+- [x] 5.1 Blitzserie, Gedankenfunk und Sternenkrone mit Effekten und Freischaltung prüfen.

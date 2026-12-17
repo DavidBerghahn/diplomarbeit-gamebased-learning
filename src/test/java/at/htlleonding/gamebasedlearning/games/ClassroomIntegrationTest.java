@@ -138,15 +138,79 @@ class ClassroomIntegrationTest {
         assertEquals("FLAME", milestones.equip(player.id, "FLAME").nameEffect());
         assertEquals("FLAME", QuarkusTransaction.requiringNew().call(() -> UserProfileResponse.from(users.getById(player.id)).nameEffect()));
 
+        // Thirty total games cannot unlock Goldglut while one game type is underrepresented.
+        for (int i = 0; i < 18; i++) {
+            var game = i < 15 ? brain : clue;
+            var round = new CompletedRoundStore.Round(UUID.randomUUID(), CompletedRoundStore.State.COMPLETED,
+                    game.id, game.currentVersionId, host.id, "MULTIPLAYER", started, Instant.now(),
+                    teams, List.of(participant));
+            if (game == brain) store.saveSmart10(round);
+            else store.saveJustOne(round, List.of());
+            if (i == 14) {
+                var goldglut = milestones.progress(player).milestones().stream().filter(entry -> entry.effect().equals("EMBER_GOLD")).findFirst().orElseThrow();
+                assertEquals(27, goldglut.completed());
+                assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(player.id, "EMBER_GOLD"));
+            }
+        }
+        assertEquals("EMBER_GOLD", milestones.equip(player.id, "EMBER_GOLD").nameEffect());
+        assertEquals("EMBER_GOLD", QuarkusTransaction.requiringNew().call(
+                () -> UserProfileResponse.from(users.getById(player.id)).nameEffect()));
+
         var engine = engine();
         var owner = client(host);
         var guest = client(player);
         var room = engine.createRoom(owner.connection(), create(brain, 1, false));
         var joined = mapper.valueToTree(engine.joinRoom(guest.connection(), request((String)room.get("code"))));
-        assertEquals("FLAME", joined.path("players").get(0).path("nameEffect").asText());
+        assertEquals("EMBER_GOLD", joined.path("players").get(0).path("nameEffect").asText());
 
         assertEquals("NONE", milestones.equip(player.id, "NONE").nameEffect());
         assertEquals("NONE", QuarkusTransaction.requiringNew().call(() -> UserProfileResponse.from(users.getById(player.id)).nameEffect()));
+    }
+
+    @Test void advancedMilestonesUsePersonalResultsWithinOneCompletedGame() {
+        var player = user(UserRole.STUDENT);
+        var teammate = user(UserRole.STUDENT);
+        var host = user(UserRole.TEACHER);
+        var brain = game("Smart10", host);
+        var clue = game("JustOne", host, 6);
+        for (int firstCorrect : List.of(7, 8)) {
+            var started = solo.start(player.id, brain.id);
+            var cards = started.questions().getFirst().cards();
+            for (int i = 0; i < cards.size(); i++)
+                solo.answer(player.id, started.roundId(), cards.get(i).id(),
+                        mapper.getNodeFactory().booleanNode(i != firstCorrect));
+            if (firstCorrect == 8)
+                assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(player.id, "LIGHTNING"));
+            solo.finish(player.id, started.roundId());
+        }
+        assertEquals("LIGHTNING", milestones.equip(player.id, "LIGHTNING").nameEffect());
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(player.id, "STAR_CROWN"));
+
+        Instant started = Instant.now().minusSeconds(10);
+        var teams = List.of(new CompletedRoundStore.Team("Team 1", 3, 1));
+        var participants = List.of(
+                new CompletedRoundStore.Participant(player.id, "Team 1", 3, 1, started, List.of()),
+                new CompletedRoundStore.Participant(teammate.id, "Team 1", 3, 1, started, List.of()));
+        var firstGuess = new CompletedRoundStore.Attempt(UUID.randomUUID(), "Team 1", true, false, player.id);
+        for (int i = 0; i < 2; i++) {
+            var round = new CompletedRoundStore.Round(UUID.randomUUID(), CompletedRoundStore.State.COMPLETED,
+                    clue.id, clue.currentVersionId, host.id, "MULTIPLAYER", started, Instant.now(), teams, participants);
+            var attempts = new ArrayList<>(List.of(
+                    new CompletedRoundStore.Attempt(UUID.randomUUID(), "Team 1", true, false, player.id),
+                    new CompletedRoundStore.Attempt(UUID.randomUUID(), "Team 1", true, false, player.id)));
+            if (i == 1) attempts.add(firstGuess);
+            UUID session = store.saveJustOne(round, attempts);
+            if (i == 0) {
+                assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(player.id, "MIND_WAVE"));
+            } else {
+                assertEquals("MIND_WAVE", milestones.equip(player.id, "MIND_WAVE").nameEffect());
+                assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(teammate.id, "MIND_WAVE"));
+                store.invalidateJustOne(session, firstGuess.id(), host.id);
+                assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> milestones.equip(player.id, "MIND_WAVE"));
+                assertEquals("NONE", QuarkusTransaction.requiringNew().call(
+                        () -> UserProfileResponse.from(users.getById(player.id)).nameEffect()));
+            }
+        }
     }
 
     @Test void healthChecksDatabaseConnection() {

@@ -32,3 +32,17 @@ Das System SHALL fünf weitere Meilensteine mit eigenem Namenseffekt anzeigen. D
 #### Scenario: Effekt wechseln
 - **WHEN** eine Person einen anderen freigeschalteten Effekt ausrüstet
 - **THEN** ersetzt dieser den zuvor verwendeten Effekt.
+
+### Requirement: Meilenstein Goldglut
+Das System SHALL den goldenen Namenseffekt mit Glühen und Funken nach 30 gespeicherten Partien freischalten, darunter mindestens zehn je Spieltyp.
+
+#### Scenario: Mindestzahl pro Spieltyp fehlt
+- **WHEN** eine Person 30 Partien abgeschlossen hat, aber bei einem Spieltyp unter zehn Partien liegt
+- **THEN** bleibt Goldglut gesperrt und die Übersicht zeigt den Fortschritt für beide Spieltypen.
+
+### Requirement: Fortgeschrittene Meilensteine
+Das System SHALL Blitzserie nach acht richtigen Karten in Folge in einer abgeschlossenen Brain-12-Solopartie freischalten. Gedankenfunk SHALL nach drei gültigen Treffern als ratende Person in einer abgeschlossenen Clue-Jam-Partie verfügbar sein. Sternenkrone SHALL 60 gespeicherte Partien voraussetzen, davon 20 je Spieltyp.
+
+#### Scenario: Namenseffekt anzeigen
+- **WHEN** ein neuer Effekt ausgerüstet ist
+- **THEN** zeigt die Startseite oder Lobby kurz eine Animation und die Klassenstatistik eine statische Darstellung. Bei reduzierter Bewegung bleibt der Effekt statisch.

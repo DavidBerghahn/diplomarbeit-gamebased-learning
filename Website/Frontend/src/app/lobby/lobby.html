@@ -152,7 +152,12 @@
     }
     @if (!brainPlaying && !clueGame) {
       <p>
-        Host: <app-player-name [name]="r.hostName" [effect]="r.hostNameEffect" />
+        Host:
+        <app-player-name
+          [name]="r.hostName"
+          [effect]="r.hostNameEffect"
+          [animate]="r.phase === 'LOBBY'"
+        />
         {{ isHost() ? '(du)' : '' }}
       </p>
     }
@@ -162,7 +167,7 @@
         <div class="player-list">
           @for (player of r.players; track player.id) {
             <span
-              ><app-player-name [name]="player.name" [effect]="player.nameEffect" />
+              ><app-player-name [name]="player.name" [effect]="player.nameEffect" animate />
               @if (player.id === multiplayer.connectionId) {
                 (du)
               }
@@ -668,7 +673,10 @@
                 <div class="members">
                   @for (id of team.members; track id) {
                     <span
-                      ><app-player-name [name]="playerName(id)" [effect]="playerEffect(id)"
+                      ><app-player-name
+                        [name]="playerName(id)"
+                        [effect]="playerEffect(id)"
+                        [animate]="r.phase === 'LOBBY'"
                     /></span>
                     @if (isHost() && r.phase === 'LOBBY') {
                       <select

@@ -486,7 +486,7 @@ public class MultiplayerGameService {
     private void persist(Room room) {
         try {
             room.sessionId = room.justOne ? store.saveJustOne(room.finalPayload, room.attempts.values().stream()
-                    .map(a -> new CompletedRoundStore.Attempt(a.id, teamName(a.team), a.awarded, a.invalidated)).toList())
+                    .map(a -> new CompletedRoundStore.Attempt(a.id, teamName(a.team), a.awarded, a.invalidated, a.guesserUserId)).toList())
                     : store.saveSmart10(room.finalPayload);
             room.saveError = null;
         } catch (RuntimeException failure) {
@@ -534,7 +534,7 @@ public class MultiplayerGameService {
         room.clueTurns.clear();
         for (Team team : room.teams.values()) {
             String guesser = team.members.get(room.questionIndex % team.members.size());
-            room.clueTurns.put(team.number, new ClueTurn(team.number, guesser));
+            room.clueTurns.put(team.number, new ClueTurn(team.number, guesser, room.players.get(guesser).userId));
         }
         room.cluePhase = CluePhase.DRAW;
         room.clueCursor = 0;
@@ -659,7 +659,7 @@ public class MultiplayerGameService {
                         || !request.path("correct").isBoolean())
                     throw new IllegalArgumentException("Nur der Host kann den aktuellen Versuch bewerten.");
                 boolean correct = request.path("correct").booleanValue();
-                room.attempts.put(turn.id, new Attempt(turn.id, turn.team, correct));
+                room.attempts.put(turn.id, new Attempt(turn.id, turn.team, correct, turn.guesserUserId));
                 if (correct) room.teams.get(turn.team).points++;
                 if (++room.clueCursor == room.teamCount) {
                     room.cluePhase = CluePhase.RESULT;
@@ -700,13 +700,15 @@ public class MultiplayerGameService {
         final UUID id = UUID.randomUUID();
         final int team;
         final String guesser;
+        final UUID guesserUserId;
         final Map<String,List<String>> clues = new LinkedHashMap<>();
         Integer number;
         String guess;
 
-        ClueTurn(int team, String guesser) {
+        ClueTurn(int team, String guesser, UUID guesserUserId) {
             this.team = team;
             this.guesser = guesser;
+            this.guesserUserId = guesserUserId;
         }
     }
 
@@ -715,7 +717,13 @@ public class MultiplayerGameService {
         final int team;
         final boolean awarded;
         boolean invalidated;
-        Attempt(UUID id, int team, boolean awarded) { this.id=id; this.team=team; this.awarded=awarded; }
+        final UUID guesserUserId;
+        Attempt(UUID id, int team, boolean awarded, UUID guesserUserId) {
+            this.id = id;
+            this.team = team;
+            this.awarded = awarded;
+            this.guesserUserId = guesserUserId;
+        }
     }
 
     private JsonNode serverGame(Smart10Snapshot snapshot) {

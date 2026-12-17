@@ -4,7 +4,7 @@ Die vorhandene Ergebnisspeicherung erfasst abgeschlossene Partien und deren Teil
 
 ## Goals / Non-Goals
 
-Sechs Badges mit eigenem Fortschritt und jeweils einem kontogebundenen Namenseffekt. Spielregeln und Punkte bleiben unabhängig davon.
+Zehn Badges mit eigenem Fortschritt und jeweils einem kontogebundenen Namenseffekt. Spielregeln und Punkte bleiben unabhängig davon.
 
 ## Decisions
 
@@ -12,4 +12,4 @@ Der Backend-Endpunkt zählt gespeicherte Teilnahmen an Brain 12 und Clue Jam. De
 
 ## Risks / Trade-offs
 
-Partien ohne Ergebnis und bloßes Hosten ergeben keinen Fortschritt. Die Migration erweitert die erlaubten Effektwerte und übernimmt bestehende Einstellungen.
+Partien ohne Ergebnis und bloßes Hosten ergeben keinen Fortschritt. Die Migration erweitert die erlaubten Effektwerte und übernimmt bestehende Einstellungen. Gespeicherte Solo-Antworten werden nach ihrer Reihenfolge ausgewertet. Für ältere Antworten dient der Zeitstempel als Grundlage. Gleichzeitige richtige und falsche Antworten unterbrechen dabei die Serie vorsichtshalber. Clue Jam speichert für neue Versuche die Kennung der ratenden Person. Korrigierte Versuche zählen nicht. Die drei neuen Effekte sind auf Startseite und Lobby einmalig animiert und in der Klassenstatistik statisch.

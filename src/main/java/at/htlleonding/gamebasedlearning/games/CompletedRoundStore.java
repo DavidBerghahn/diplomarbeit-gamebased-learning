@@ -1,5 +1,6 @@
 package at.htlleonding.gamebasedlearning.games;
 
+import at.htlleonding.gamebasedlearning.users.MilestoneService;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -27,6 +28,8 @@ import java.util.UUID;
 public class CompletedRoundStore {
     @Inject
     EntityManager entityManager;
+    @Inject
+    MilestoneService milestones;
 
     public enum State { COMPLETED, RUNNING, ABORTED }
 
@@ -51,7 +54,11 @@ public class CompletedRoundStore {
         return saveInternal(round, true);
     }
 
-    public record Attempt(UUID id, String teamName, boolean awarded, boolean invalidated) { }
+    public record Attempt(UUID id, String teamName, boolean awarded, boolean invalidated, UUID guesserUserId) {
+        public Attempt(UUID id, String teamName, boolean awarded, boolean invalidated) {
+            this(id, teamName, awarded, invalidated, null);
+        }
+    }
     UUID saveJustOne(Round round, List<Attempt> attempts) {
         validateShape(round, true);
         String hash = fingerprint(round);
@@ -61,9 +68,10 @@ public class CompletedRoundStore {
                 if (existing != null) return existing;
                 UUID id = insert(round, hash, true);
                 for (Attempt attempt : attempts) entityManager.createNativeQuery(
-                        "insert into just_one_attempts(id, session_id, team_name, awarded, invalidated) values (?1,?2,?3,?4,?5)")
+                        "insert into just_one_attempts(id, session_id, team_name, awarded, invalidated, guesser_user_id) values (?1,?2,?3,?4,?5,?6)")
                         .setParameter(1, attempt.id()).setParameter(2, id).setParameter(3, attempt.teamName())
-                        .setParameter(4, attempt.awarded()).setParameter(5, attempt.invalidated()).executeUpdate();
+                        .setParameter(4, attempt.awarded()).setParameter(5, attempt.invalidated())
+                        .setParameter(6, attempt.guesserUserId()).executeUpdate();
                 return id;
             });
         } catch (RuntimeException failure) {
@@ -79,14 +87,17 @@ public class CompletedRoundStore {
                     .setParameter(1, sessionId).getSingleResult();
             if (!asUuid(session).equals(hostId)) throw new jakarta.ws.rs.ForbiddenException();
             List<Object[]> attempts = entityManager.createNativeQuery(
-                    "select team_name, awarded, invalidated from just_one_attempts where id=?1 and session_id=?2")
+                    "select team_name, awarded, invalidated, guesser_user_id from just_one_attempts where id=?1 and session_id=?2")
                     .setParameter(1, attemptId).setParameter(2, sessionId).getResultList();
             if (attempts.isEmpty()) throw new jakarta.ws.rs.NotFoundException();
             Object[] attempt = attempts.getFirst();
             if (Boolean.TRUE.equals(attempt[2])) return;
+            UUID guesser = attempt[3] == null ? null : asUuid(attempt[3]);
+            if (guesser != null && Boolean.TRUE.equals(attempt[1])) milestones.lockGuesser(guesser);
             entityManager.createNativeQuery("update just_one_attempts set invalidated=true where id=?1")
                     .setParameter(1, attemptId).executeUpdate();
             if (Boolean.TRUE.equals(attempt[1])) {
+                if (guesser != null) milestones.removeInvalidGuessEffect(guesser);
                 entityManager.createNativeQuery("update teams set score=score-1 where session_id=?1 and name=?2")
                         .setParameter(1, sessionId).setParameter(2, attempt[0]).executeUpdate();
                 entityManager.createNativeQuery("update session_participants set score=score-1 where session_id=?1 and team_id in (select id from teams where session_id=?1 and name=?2)")
@@ -184,14 +195,16 @@ public class CompletedRoundStore {
                     .setParameter(4, participant.teamName() == null ? null : teamIds.get(participant.teamName()))
                     .setParameter(5, participant.score()).setParameter(6, participant.placement())
                     .setParameter(7, participant.joinedAt()).executeUpdate();
+            int answerOrder = 0;
             for (Answer answer : participant.answers()) {
                 entityManager.createNativeQuery("insert into player_answers "
                                 + "(id, participant_id, question_version_id, smart10_card_id, answer_slot_key, "
-                                + "answer_data, correct, answered_at) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")
+                                + "answer_data, correct, answered_at, answer_order) values (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)")
                         .setParameter(1, UUID.randomUUID()).setParameter(2, id)
                         .setParameter(3, answer.questionVersionId()).setParameter(4, answer.smart10CardId())
                         .setParameter(5, slot(answer)).setParameter(6, answer.answerData())
-                        .setParameter(7, answer.correct()).setParameter(8, answer.answeredAt()).executeUpdate();
+                        .setParameter(7, answer.correct()).setParameter(8, answer.answeredAt())
+                        .setParameter(9, ++answerOrder).executeUpdate();
             }
         }
         entityManager.flush();

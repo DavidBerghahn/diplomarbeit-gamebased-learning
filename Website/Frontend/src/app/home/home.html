@@ -62,7 +62,11 @@
     <div class="home-profile">
       <a routerLink="/profile/milestones" aria-label="Meine Meilensteine">
         <app-icon name="medal" />
-        <app-player-name [name]="user.displayName || user.username" [effect]="user.nameEffect" />
+        <app-player-name
+          [name]="user.displayName || user.username"
+          [effect]="user.nameEffect"
+          animate
+        />
       </a>
     </div>
   }

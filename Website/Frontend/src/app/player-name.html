@@ -1,0 +1,45 @@
+<span [attr.data-effect]="effect()" [class.animate]="animate()">
+  @switch (effect()) {
+    @case ('LIGHTNING') {
+      <svg class="name-motion" viewBox="0 0 278 130" aria-hidden="true">
+        <path
+          class="trails"
+          d="M37 78l27-19 20 3 35-27 21 3 27-19m-72 34-7-13 9-9m43 8 4 15 13-9m20 43 23-19 19-1 20-20m-43 25 6 13 12-3M64 59l-11-8-13 3"
+        />
+        <path
+          class="highlight"
+          d="M76 85l24-27 18 2 22-27 15 2 22-18m-49 57 16 6 22-20 27-1 21-16"
+        />
+      </svg>
+    }
+    @case ('MIND_WAVE') {
+      <svg class="name-motion" viewBox="0 0 278 130" aria-hidden="true">
+        <path
+          class="trails"
+          d="M24 91c48 0 63-48 103-45s47 54 79 42 39-41 48-42M20 74c48-6 68-47 99-43 40 4 54 62 91 45 26-11 38-42 45-46"
+        />
+        <path class="highlight" d="M24 82C62 80 75 37 112 39s48 60 88 47 41-43 57-43" />
+        <g class="sparkles">
+          <circle cx="114" cy="37" r="2" />
+          <circle cx="205" cy="79" r="2" />
+          <circle cx="219" cy="73" r="1.3" />
+        </g>
+      </svg>
+    }
+    @case ('STAR_CROWN') {
+      <svg class="name-motion" viewBox="0 0 278 130" aria-hidden="true">
+        <ellipse class="trails" cx="139" cy="65" rx="102" ry="27" transform="rotate(-14 139 65)" />
+        <path class="trails" d="M49 85q54 25 164-37" />
+        <g class="sparkles">
+          <path
+            d="M209 33l2-8 2 8 8 2-8 2-2 8-2-8-8-2zM62 88l1.5-6 1.5 6 6 1.5-6 1.5-1.5 6-1.5-6-6-1.5z"
+          />
+          <circle cx="99" cy="29" r="1.6" />
+          <circle cx="171" cy="38" r="1.4" />
+          <circle cx="224" cy="80" r="1.8" />
+        </g>
+      </svg>
+    }
+  }
+  <span class="name-text">{{ name() }}</span>
+</span>

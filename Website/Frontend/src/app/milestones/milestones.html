@@ -43,7 +43,17 @@
             [max]="milestone.goal"
             [value]="completed"
           ></progress>
-          <figure class="effect-preview">
+          @if (milestone.progressDetail) {
+            <p>{{ milestone.progressDetail }}</p>
+          }
+          <figure
+            class="effect-preview"
+            [class.advanced-preview]="
+              milestone.effect === 'LIGHTNING' ||
+              milestone.effect === 'MIND_WAVE' ||
+              milestone.effect === 'STAR_CROWN'
+            "
+          >
             <app-player-name [name]="displayName()" [effect]="milestone.effect" />
             <figcaption>{{ milestone.effectLabel }} · Vorschau</figcaption>
           </figure>

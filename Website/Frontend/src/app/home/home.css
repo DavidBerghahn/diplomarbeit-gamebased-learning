@@ -355,3 +355,16 @@ app-footer {
   border-color: var(--app-blue);
   background: #e8f3fe;
 }
+
+@media (forced-colors: none) {
+  .home-profile a:has([data-effect='EMBER_GOLD']) {
+    --name-effect-background: transparent;
+    border-color: var(--app-navy);
+    background: var(--app-navy);
+    color: #ffda70;
+    font-size: clamp(1.25rem, 2.4vw, 1.55rem);
+  }
+  .home-profile a:has([data-effect='EMBER_GOLD']):hover {
+    background: #153f65;
+  }
+}
