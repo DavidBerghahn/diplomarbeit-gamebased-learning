@@ -15,77 +15,98 @@
       </button>
     }
   }
-  @if (progress(); as state) {
-    <p>
-      Dein ausgerüsteter Namenseffekt erscheint auf der Startseite, in der Lobby und in der
-      Klassenstatistik.
-    </p>
+  @if (progress()) {
     <p class="effect-notice" role="status">{{ notice() }}</p>
-    <div class="milestone-grid">
-      @for (milestone of state.milestones; track milestone.effect) {
-        @let unlocked = milestone.completed >= milestone.goal;
-        @let equipped = state.nameEffect === milestone.effect;
-        @let completed = unlocked ? milestone.goal : milestone.completed;
-        <section class="panel milestone-card" [attr.aria-labelledby]="'badge-' + milestone.effect">
-          <header class="badge-header">
-            <span class="badge-icon" [class.unlocked]="unlocked"><app-icon name="medal" /></span>
-            <div>
-              <h2 [id]="'badge-' + milestone.effect">{{ milestone.title }}</h2>
-              <p>{{ milestone.requirement }}</p>
-            </div>
-          </header>
-          @if (milestone.goal > 0) {
-            <div class="progress-label">
-              <label [for]="'progress-' + milestone.effect">{{ milestone.unit }}</label>
-              <strong>{{ completed }} von {{ milestone.goal }}</strong>
-            </div>
-            <progress
-              [id]="'progress-' + milestone.effect"
-              [max]="milestone.goal"
-              [value]="completed"
-            ></progress>
+    <div class="milestone-overview">
+      <section class="equipped-effect" aria-labelledby="equipped-title">
+        <div class="effect-selection">
+          <span class="equipped-label">Ausgerüsteter Namenseffekt</span>
+          @if (equipped(); as milestone) {
+            <h2 id="equipped-title">{{ milestone.title }}</h2>
+            <button type="button" class="effect-button" [disabled]="saving()" (click)="setEffect('NONE')">
+              Ablegen
+            </button>
+          } @else {
+            <h2 id="equipped-title">Kein Effekt</h2>
           }
-          @if (milestone.progressDetail) {
-            <p>{{ milestone.progressDetail }}</p>
-          }
-          <figure
-            class="effect-preview"
-            [class.advanced-preview]="
-              milestone.effect === 'LIGHTNING' ||
-              milestone.effect === 'MIND_WAVE' ||
-              milestone.effect === 'STAR_CROWN' ||
-              milestone.effect === 'GALAXY'
-            "
-          >
-            <app-player-name [name]="displayName()" [effect]="milestone.effect" />
-            <figcaption>{{ milestone.effectLabel }} · Vorschau</figcaption>
-          </figure>
-          <div class="badge-actions">
-            <span class="badge-status">
-              {{ equipped ? 'Ausgerüstet' : unlocked ? 'Freigeschaltet' : 'Gesperrt' }}
-            </span>
-            @if (equipped) {
-              <button
-                type="button"
-                class="design-button design-button--secondary"
-                [disabled]="saving()"
-                (click)="setEffect('NONE')"
-              >
-                Ablegen
-              </button>
-            } @else {
-              <button
-                type="button"
-                class="design-button"
-                [disabled]="!unlocked || saving()"
-                (click)="setEffect(milestone.effect)"
-              >
-                Ausrüsten
-              </button>
+        </div>
+        <div class="effect-preview">
+          <app-player-name [name]="displayName()" [effect]="equipped()?.effect ?? 'NONE'" />
+        </div>
+      </section>
+
+      <section class="next-milestone" aria-labelledby="next-title">
+        <span>Nächster Meilenstein</span>
+        @if (next(); as milestone) {
+          <h2 id="next-title">{{ milestone.title }}</h2>
+          <ng-container *ngTemplateOutlet="meter; context: { $implicit: milestone }" />
+        } @else {
+          <h2 id="next-title">Alle freigeschaltet</h2>
+        }
+      </section>
+    </div>
+
+    @for (group of groups(); track group.title) {
+      @if (group.milestones.length) {
+        <section class="milestone-group">
+          <h2>{{ group.title }}</h2>
+          <div class="milestone-grid">
+            @for (milestone of group.milestones; track milestone.effect) {
+              <article class="milestone-card" [attr.aria-labelledby]="'badge-' + milestone.effect">
+                <div
+                  class="effect-preview"
+                  [class.dark-preview]="
+                    milestone.effect === 'EMBER_GOLD' ||
+                    milestone.effect === 'LIGHTNING' ||
+                    milestone.effect === 'MIND_WAVE' ||
+                    milestone.effect === 'STAR_CROWN' ||
+                    milestone.effect === 'GALAXY'
+                  "
+                  [attr.title]="milestone.effectLabel"
+                >
+                  <app-player-name [name]="displayName()" [effect]="milestone.effect" />
+                </div>
+                <div class="card-details">
+                  <h3 [id]="'badge-' + milestone.effect">{{ milestone.title }}</h3>
+                  <p>{{ milestone.requirement }}</p>
+                  @if (milestone.progressDetail && !group.unlocked) {
+                    <p>{{ milestone.progressDetail }}</p>
+                  }
+                </div>
+                <div class="card-action">
+                  @if (group.unlocked) {
+                    <button
+                      type="button"
+                      class="effect-button"
+                      [attr.aria-label]="milestone.title + ' ausrüsten'"
+                      [disabled]="saving()"
+                      (click)="setEffect(milestone.effect)"
+                    >
+                      Ausrüsten
+                    </button>
+                  } @else {
+                    <ng-container *ngTemplateOutlet="meter; context: { $implicit: milestone }" />
+                  }
+                </div>
+              </article>
             }
           </div>
         </section>
       }
-    </div>
+    }
   }
 </main>
+
+<ng-template #meter let-milestone>
+  <div class="milestone-meter">
+    <div class="progress-label">
+      <span>{{ milestone.unit }}</span>
+      <strong>{{ milestone.completed }} / {{ milestone.goal }}</strong>
+    </div>
+    <progress
+      [attr.aria-label]="milestone.title + ' – ' + milestone.unit"
+      [max]="milestone.goal"
+      [value]="milestone.completed"
+    ></progress>
+  </div>
+</ng-template>

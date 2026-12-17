@@ -1,7 +1,7 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ApiService } from '../api.service';
 import { AuthService } from '../auth.service';
-import { AppIcon } from '../app-icon';
 import { NameEffect, PlayerName } from '../player-name';
 
 interface Milestone {
@@ -24,7 +24,7 @@ const endpoint = '/api/users/me/milestones';
 
 @Component({
   selector: 'app-milestones',
-  imports: [AppIcon, PlayerName],
+  imports: [NgTemplateOutlet, PlayerName],
   templateUrl: './milestones.html',
   styleUrl: './milestones.css',
 })
@@ -37,6 +37,29 @@ export class Milestones implements OnInit {
   readonly saving = signal(false);
   readonly error = signal('');
   readonly notice = signal('');
+
+  readonly equipped = computed(() => {
+    const state = this.progress();
+    return state?.milestones.find((milestone) => milestone.effect === state.nameEffect);
+  });
+  readonly unlocked = computed(() =>
+    (this.progress()?.milestones ?? []).filter(
+      (milestone) => milestone.completed >= milestone.goal && milestone !== this.equipped(),
+    ),
+  );
+  readonly inProgress = computed(() =>
+    (this.progress()?.milestones ?? []).filter((milestone) => milestone.completed < milestone.goal),
+  );
+  readonly next = computed(() =>
+    this.inProgress().reduce<Milestone | undefined>((closest, milestone) => {
+      const remaining = milestone.goal - milestone.completed;
+      return !closest || remaining < closest.goal - closest.completed ? milestone : closest;
+    }, undefined),
+  );
+  readonly groups = computed(() => [
+    { title: 'Freigeschaltet', milestones: this.unlocked(), unlocked: true },
+    { title: 'In Arbeit', milestones: this.inProgress(), unlocked: false },
+  ]);
 
   ngOnInit(): void {
     void this.load();
