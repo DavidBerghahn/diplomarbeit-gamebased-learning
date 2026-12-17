@@ -15,6 +15,7 @@ const paths = {
   plus: 'M12 5v14M5 12h14',
   search: 'm21 21-4.5-4.5M18 11a7 7 0 1 1-14 0 7 7 0 0 1 14 0Z',
   medal: 'M8 3h8l2 5-6 4-6-4 2-5Zm0 10a5 5 0 1 0 8 0m-4 0v5',
+  upload: 'M12 16V4m-5 5 5-5 5 5M4 16v4h16v-4',
   refresh: 'M20 5v5h-5m5 0a8 8 0 1 0 0 6',
 } as const;
 

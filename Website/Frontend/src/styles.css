@@ -21,6 +21,8 @@
   --app-ink: #102539;
   --app-blue: #0c4d8d;
   --app-gold: #ffba26;
+  --app-lavender: #eee8ff;
+  --app-violet: #513985;
   --app-border: #cbd6e0;
   --app-paper: #f3f6f9;
   --app-muted: #405973;
@@ -255,9 +257,9 @@ body {
   --tile-accent: #a52e24;
   --tile-paper: #f9ded8;
 }
-.design-tile--gold {
-  --tile-accent: #8d5000;
-  --tile-paper: #fff0cd;
+.design-tile--lavender {
+  --tile-accent: var(--app-violet);
+  --tile-paper: var(--app-lavender);
 }
 .tile-title {
   font: 800 clamp(1.7rem, 4vw, 3.6rem)/0.98 var(--app-display);

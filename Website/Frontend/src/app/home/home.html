@@ -78,7 +78,7 @@
       <span class="tile-caption">Eine Frage, zwölf Karten</span>
     </a>
     <a
-      class="design-tile design-tile--gold"
+      class="design-tile design-tile--lavender"
       routerLink="/games"
       [queryParams]="{ type: 'clue-jam' }"
     >
@@ -157,49 +157,57 @@
     </form>
   </header>
   <div class="home-info-content">
-    <p>
-      Play2Learn ist unsere Lernspielplattform. Wähle ein Spiel aus der Übersicht oder tritt
-      mit dem vierstelligen Code einer Lobby bei.
-    </p>
-
-    <section aria-labelledby="info-brain-title">
-      <h3 id="info-brain-title">Brain 12</h3>
+    <article class="info-game info-game--brain" aria-labelledby="info-brain-title">
+      <header class="info-game-title">
+        <app-icon name="cards" />
+        <div>
+          <h3 id="info-brain-title">Brain 12</h3>
+          <p>Solo oder im Team · zwölf Karten pro Frage</p>
+        </div>
+      </header>
       <ol>
-        <li>Zu jeder Frage gibt es zwölf Karten. Die Teams sind reihum am Zug.</li>
+        <li><strong>Karte wählen.</strong> Im Team wählt die Teamleitung eine freie Karte.</li>
         <li>
-          Der Teamleiter wählt eine freie Karte und antwortet innerhalb der Zugzeit.
-          Je nach Modus geht es um Wahr oder Falsch, eine Freitextantwort oder den richtigen Rang.
+          <strong>Antworten.</strong> Der Modus bestimmt, ob Wahr/Falsch, eine Freitextantwort oder
+          ein Rang gefragt ist. Im Team gilt die eingestellte Zugzeit.
         </li>
         <li>
-          Richtig gibt einen Punkt. Bei einer falschen Antwort oder wenn die Zeit abläuft,
-          verliert das Team seine Punkte und scheidet aus. Wer freiwillig aussetzt,
-          behält seine Punkte und überspringt den Rest der aktuellen Frage.
+          <strong>Punkte sammeln.</strong> Jede richtige Karte zählt. Wer im Team freiwillig
+          aussetzt, behält seine Punkte. Bei einer falschen Antwort oder wenn die Zeit abläuft,
+          verliert das Team seine Punkte und scheidet aus.
         </li>
       </ol>
-      <p>Brain 12 kannst du auch allein spielen.</p>
-    </section>
+      <p class="info-example">
+        <strong>Beispiel</strong> „Listen sind in Python veränderbar.“ → Wahr.
+      </p>
+    </article>
 
-    <section aria-labelledby="info-clue-title">
-      <h3 id="info-clue-title">Clue Jam</h3>
-      <p>Ihr spielt mit mindestens zwei Personen pro Team.</p>
+    <article class="info-game info-game--clue" aria-labelledby="info-clue-title">
+      <header class="info-game-title">
+        <app-icon name="clue" />
+        <div>
+          <h3 id="info-clue-title">Clue Jam</h3>
+          <p>Mindestens zwei Personen je Team</p>
+        </div>
+      </header>
       <ol>
         <li>
-          Die Ratenden ziehen der Reihe nach je eine freie Karte aus dem verdeckten Pot.
-          Meist stehen sechs Karten zur Wahl. Den Zielbegriff sehen nur die Hinweisgeber
-          des jeweiligen Teams.
+          <strong>Karte ziehen.</strong> Die ratenden Personen wählen reihum eine Nummer. Nur ihre
+          Teammitglieder sehen danach den Zielbegriff.
         </li>
         <li>
-          Sobald alle gezogen haben, spielen die Teams gleichzeitig. Jede hinweisgebende Person
-          gibt einen oder zwei Begriffe ab. Doppelte Hinweise werden ausgeblendet. Wer rät,
-          wechselt bei jeder Kategorie. Nach dem Tipp wartet das Team auf die übrigen Tipps.
+          <strong>Hinweise geben.</strong> Jede Person gibt einen oder zwei Begriffe ab. Doppelte
+          Hinweise werden ausgeblendet. Die ratende Person wechselt nach jeder Kategorie.
         </li>
         <li>
-          Der Host sieht die Versuche nacheinander und bewertet jeweils Zielbegriff,
-          Hinweise und Tipp zusammen. Ein gültiger Versuch gibt einen Punkt.
-          Bei einem ungültigen Hinweis oder einem falschen Tipp gibt es keinen Punkt.
+          <strong>Begriff erraten.</strong> Die Teams raten parallel. Anschließend bewertet der Host
+          die Versuche. Ein gültiger Treffer gibt einen Punkt.
         </li>
       </ol>
-    </section>
+      <p class="info-example">
+        <strong>Beispiel</strong> „Orbit“ und „Planet“ führen zum Zielbegriff „Sonnensystem“.
+      </p>
+    </article>
   </div>
 </dialog>
 

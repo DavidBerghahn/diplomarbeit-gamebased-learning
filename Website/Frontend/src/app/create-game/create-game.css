@@ -384,7 +384,7 @@ button:disabled {
   background: #d7eaf6;
 }
 .game-type-grid button:not(.selected):last-child {
-  background: #fff0cd;
+  background: var(--app-lavender);
 }
 .bottom-actions {
   flex-wrap: wrap;
@@ -515,8 +515,8 @@ button:disabled {
   overflow-wrap: anywhere;
 }
 .review-issue {
-  background: #fff4d8;
-  color: #643a00;
+  background: var(--app-lavender);
+  color: var(--app-violet);
 }
 .studio-footer {
   display: flex;
@@ -566,4 +566,123 @@ button:disabled {
     flex-basis: auto;
     width: 1.5rem;
   }
+}
+
+.game-type-grid button {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  text-align: start;
+}
+.game-type-grid button > app-icon {
+  font-size: 1.55rem;
+}
+.game-type-grid button small,
+.mode-option small {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.86rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.game-type-grid button:last-child.selected {
+  color: white;
+  background: var(--app-violet);
+  border-color: var(--app-violet);
+}
+.mode-picker,
+.tag-picker {
+  min-inline-size: 0;
+  border: 0;
+  margin: 1rem 0 0;
+  padding: 0;
+}
+.mode-picker legend,
+.tag-picker legend,
+.file-field label {
+  padding: 0;
+  margin-bottom: 0.55rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--app-navy);
+}
+.mode-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.5rem;
+}
+.mode-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.65rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  cursor: pointer;
+}
+.mode-option:has(input:checked) {
+  border-color: var(--app-blue);
+  background: #e8f3fe;
+}
+.mode-option input[type='radio'] {
+  inline-size: 1rem;
+  min-height: auto;
+  margin: 0.16rem 0 0;
+  flex: none;
+  accent-color: var(--app-blue);
+}
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+}
+.tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.38rem 0.65rem;
+  border-color: var(--app-border);
+  background: var(--app-paper);
+  font-size: 0.87rem;
+  overflow-wrap: anywhere;
+}
+.tag-chip--selected {
+  background: var(--app-lavender);
+  color: var(--app-violet);
+  border-color: var(--app-violet);
+}
+.tag-entry,
+.file-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.tag-entry input {
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+}
+.file-field {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: 0.45rem;
+  min-width: 0;
+}
+.file-field label {
+  margin-bottom: 0;
+}
+.file-field input.file-input {
+  display: none;
+}
+.file-name {
+  font-size: 0.87rem;
+  color: var(--app-muted);
+  overflow-wrap: anywhere;
+  min-width: 0;
 }

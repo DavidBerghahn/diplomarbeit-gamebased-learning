@@ -82,7 +82,10 @@
               [attr.aria-pressed]="!justOne"
               (click)="selectGameType('smart10')"
             >
-              Brain 12</button
+              <app-icon name="cards" />
+              <span
+                ><strong>Brain 12</strong><small>Eine Frage mit zwölf Karten.</small></span
+              ></button
             ><button
               type="button"
               [disabled]="sourcesBusy || !!editId || !!editingGame"
@@ -90,22 +93,33 @@
               [attr.aria-pressed]="justOne"
               (click)="selectGameType('just-one')"
             >
-              Clue Jam
+              <app-icon name="clue" />
+              <span
+                ><strong>Clue Jam</strong
+                ><small>Gemeinsam Hinweise geben und Begriffe erraten.</small></span
+              >
             </button>
           </div>
           @if (!justOne) {
-            <label
-              >Modus für neue Brain-12-Fragen<select
-                name="mode"
-                [disabled]="aiBusy()"
-                [(ngModel)]="smart10Mode"
-                (ngModelChange)="changeMode()"
-              >
-                <option value="TRUE_FALSE">Wahr oder falsch</option>
-                <option value="FREE_TEXT">Konkrete Antwort / Zuordnung</option>
-                <option value="ORDERING">Reihenfolge</option>
-              </select></label
-            >
+            <fieldset class="mode-picker">
+              <legend>Modus für neue Brain-12-Fragen</legend>
+              @for (mode of brainModes; track mode.value) {
+                <label class="mode-option">
+                  <input
+                    type="radio"
+                    name="mode"
+                    [value]="mode.value"
+                    [ngModel]="smart10Mode"
+                    (ngModelChange)="selectBrainMode($event)"
+                    [disabled]="sourcesBusy"
+                  />
+                  <span
+                    ><strong>{{ mode.label }}</strong
+                    ><small>{{ mode.example }}</small></span
+                  >
+                </label>
+              }
+            </fieldset>
           }
           <p class="editor-hint">
             Beim Wechsel von Spiel oder Modus bleiben deine bisherigen Fragen im offenen Editor
@@ -123,14 +137,75 @@
                 [(ngModel)]="gameName"
                 [attr.aria-invalid]="stepError && setupError ? 'true' : null"
                 [attr.aria-describedby]="stepError && setupError ? 'studio-error' : null" /></label
-            ><label class="field">Fach<input name="subject" [(ngModel)]="subject" /></label
-            ><label class="field field-wide"
+            ><label class="field"
+              >Fach (optional)<input
+                name="subject"
+                list="studio-subjects"
+                placeholder="Fach wählen oder eingeben"
+                [(ngModel)]="subject"
+            /></label>
+            <datalist id="studio-subjects">
+              @for (suggestion of subjectSuggestions; track suggestion) {
+                <option [value]="suggestion"></option>
+              }
+            </datalist>
+            <label class="field field-wide"
               >Beschreibung<textarea name="description" [(ngModel)]="description"></textarea>
             </label>
           </div>
-          <label class="field"
-            >Tags (mit Komma getrennt)<input name="tags" [(ngModel)]="tags"
-          /></label>
+          <fieldset class="tag-picker">
+            <legend>Tags (optional)</legend>
+            @if (selectedTags.length) {
+              <ul class="tag-list" aria-label="Ausgewählte Tags">
+                @for (tag of selectedTags; track tag) {
+                  <li>
+                    <button
+                      type="button"
+                      class="tag-chip tag-chip--selected"
+                      (click)="removeTag(tag)"
+                      [attr.aria-label]="'Tag ' + tag + ' entfernen'"
+                    >
+                      {{ tag }} <span aria-hidden="true">×</span>
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+            <div class="tag-entry">
+              <input
+                name="tagDraft"
+                aria-label="Eigener Tag"
+                placeholder="Eigenen Tag eingeben"
+                [(ngModel)]="tagDraft"
+                (keydown.enter)="$event.preventDefault(); addTag()"
+              />
+              <button
+                type="button"
+                class="design-button design-button--secondary"
+                [disabled]="!tagDraft.trim()"
+                (click)="addTag()"
+              >
+                Hinzufügen
+              </button>
+            </div>
+            @if (suggestedTags.length) {
+              <p class="editor-hint">Vorgeschlagene Tags</p>
+              <ul class="tag-list">
+                @for (tag of suggestedTags; track tag) {
+                  <li>
+                    <button
+                      type="button"
+                      class="tag-chip"
+                      (click)="addTag(tag)"
+                      [attr.aria-label]="'Tag ' + tag + ' hinzufügen'"
+                    >
+                      <app-icon name="plus" />{{ tag }}
+                    </button>
+                  </li>
+                }
+              </ul>
+            }
+          </fieldset>
         </section>
       }
       @if (step() === 2) {
@@ -146,18 +221,29 @@
                 }
               </p>
               <div class="form-grid">
-                <label class="field"
-                  >PDF-Datei (max. {{ aiMaxPdfMiB }} MiB)
+                <div class="file-field">
+                  <label for="studio-pdf">PDF-Datei (max. {{ aiMaxPdfMiB }} MiB)</label>
                   <input
+                    #pdfInput
+                    id="studio-pdf"
+                    class="file-input"
                     type="file"
                     accept=".pdf,application/pdf"
-                    [disabled]="aiBusy()"
+                    [disabled]="sourcesBusy"
                     (change)="chooseAiPdf($event)"
                   />
+                  <button
+                    type="button"
+                    class="design-button design-button--secondary"
+                    [disabled]="sourcesBusy"
+                    (click)="pdfInput.click()"
+                  >
+                    <app-icon name="upload" /> {{ aiFile ? 'PDF wechseln' : 'PDF auswählen' }}
+                  </button>
                   @if (aiFile) {
-                    <span>Ausgewählt: {{ aiFile.name }}</span>
+                    <span class="file-name">{{ aiFile.name }}</span>
                   }
-                </label>
+                </div>
                 <label class="field">
                   PDF-Seiten
                   <select
@@ -406,14 +492,44 @@
               <code>position</code> bei jedem neuen Titel wieder mit 1. Pro
               {{ justOne ? 'Kategorie sind sechs Begriffe' : 'Frage sind zwölf Karten' }} nötig.
             </p>
-            <button type="button" (click)="downloadTemplate()">CSV-Vorlage herunterladen</button>
-            <label class="field"
-              >CSV-Datei<input
+            <div class="file-field">
+              <input
+                #csvInput
+                class="file-input"
                 type="file"
                 accept=".csv,text/csv"
+                aria-label="CSV-Datei"
                 [disabled]="sourcesBusy"
                 (change)="readCsv($event)"
-            /></label>
+              />
+              <div class="file-actions">
+                <button
+                  type="button"
+                  class="design-button design-button--secondary"
+                  [disabled]="sourcesBusy"
+                  (click)="csvInput.click()"
+                >
+                  <app-icon name="upload" />
+                  {{
+                    csvLoading()
+                      ? 'CSV wird importiert …'
+                      : csvFilename
+                        ? 'Andere CSV auswählen'
+                        : 'CSV auswählen'
+                  }}
+                </button>
+                <button
+                  type="button"
+                  class="design-button design-button--secondary"
+                  (click)="downloadTemplate()"
+                >
+                  CSV-Vorlage herunterladen
+                </button>
+              </div>
+              @if (csvFilename) {
+                <span class="file-name">{{ csvFilename }}</span>
+              }
+            </div>
             @if (csvError) {
               <p role="alert" class="submit-error">{{ csvError }}</p>
             }

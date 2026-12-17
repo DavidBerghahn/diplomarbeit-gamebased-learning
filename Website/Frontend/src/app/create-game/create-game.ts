@@ -10,12 +10,27 @@ import {
   inject,
   signal,
 } from '@angular/core';
+import { AppIcon } from '../app-icon';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
 import { ApiService } from '../api.service';
 import { Game, Question, Smart10Mode } from '../model/game.model';
 import { CLUE_JAM_WORD_COUNT, parseGameCsv, csvTemplate } from '../game-csv';
+
+const subjectTags: Readonly<Record<string, readonly string[]>> = {
+  Informatik: ['Programmieren', 'Python', 'Algorithmen', 'Datenbanken'],
+  Mathematik: ['Bruchrechnen', 'Funktionen', 'Geometrie', 'Statistik'],
+  Netzwerktechnik: ['IP-Adressen', 'Routing', 'Protokolle', 'Netzwerksicherheit'],
+  Deutsch: ['Grammatik', 'Rechtschreibung', 'Literatur', 'Textanalyse'],
+  Englisch: ['Vokabeln', 'Grammatik', 'Leseverstehen', 'Landeskunde'],
+  Physik: ['Mechanik', 'Optik', 'Elektrizität', 'Wärme'],
+  Elektronik: ['Schaltungen', 'Bauteile', 'Messtechnik', 'Digitaltechnik'],
+  Medientechnik: ['Bildbearbeitung', 'Typografie', 'Audio', 'Video'],
+};
+
+const generalTags = ['Grundlagen', 'Wiederholung', 'Übung', 'Prüfungsvorbereitung'];
+const normalizeLabel = (label: string): string => label.trim().toLocaleLowerCase('de');
 
 interface AiSource {
   page: number;
@@ -94,7 +109,7 @@ interface EditorDraft {
 
 @Component({
   selector: 'app-create-game',
-  imports: [FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink, AppIcon],
   templateUrl: './create-game.html',
   styleUrl: './create-game.css',
 })
@@ -125,6 +140,7 @@ export class CreateGame implements OnInit {
   description = '';
   subject = '';
   tags = '';
+  tagDraft = '';
   questions: Question[] = [];
   readonly steps = [
     { number: 1, title: 'Spiel einrichten' },
@@ -148,6 +164,7 @@ export class CreateGame implements OnInit {
   busy = false;
   saved: Game | null = null;
   csvMessage = '';
+  csvFilename = '';
   csvError = '';
   library: Question[] = [];
   selectedQuestions = new Set<number>();
@@ -202,6 +219,73 @@ export class CreateGame implements OnInit {
     return this.gameName.trim() ? '' : 'Gib einen Spieltitel ein.';
   }
 
+  readonly brainModes: { value: Smart10Mode; label: string; example: string }[] = [
+    {
+      value: 'TRUE_FALSE',
+      label: 'Wahr oder falsch',
+      example: '„Python unterscheidet Groß- und Kleinschreibung.“',
+    },
+    {
+      value: 'FREE_TEXT',
+      label: 'Konkrete Antwort / Zuordnung',
+      example: '„Aus welchem Land stammt Python?“ → Niederlande',
+    },
+    {
+      value: 'ORDERING',
+      label: 'Reihenfolge',
+      example: 'Programmiersprachen nach ihrem Erscheinungsjahr ordnen.',
+    },
+  ];
+
+  get subjectSuggestions(): string[] {
+    const subjects = [...Object.keys(subjectTags), ...this.catalog.map((game) => game.fach ?? '')];
+    return this.uniqueLabels(subjects).sort((a, b) => a.localeCompare(b, 'de'));
+  }
+
+  get selectedTags(): string[] {
+    return this.uniqueLabels(this.tags.split(','));
+  }
+
+  get suggestedTags(): string[] {
+    const subject = normalizeLabel(this.subject);
+    const predefined = Object.keys(subjectTags).find((key) => normalizeLabel(key) === subject);
+    const related = this.catalog
+      .filter((game) => !!subject && normalizeLabel(game.fach ?? '') === subject)
+      .flatMap((game) => game.tags ?? []);
+    const selected = new Set(this.selectedTags.map(normalizeLabel));
+    return this.uniqueLabels([
+      ...(predefined ? subjectTags[predefined] : []),
+      ...related,
+      ...generalTags,
+    ])
+      .filter((tag) => !selected.has(normalizeLabel(tag)))
+      .slice(0, 8);
+  }
+
+  addTag(value = this.tagDraft): void {
+    this.tags = this.uniqueLabels([...this.selectedTags, ...value.split(',')]).join(', ');
+    if (value === this.tagDraft) this.tagDraft = '';
+  }
+
+  removeTag(tag: string): void {
+    this.tags = this.selectedTags.filter((entry) => entry !== tag).join(', ');
+  }
+
+  private uniqueLabels(labels: string[]): string[] {
+    const unique = new Map<string, string>();
+    for (const label of labels) {
+      const key = normalizeLabel(label);
+      if (key && !unique.has(key)) unique.set(key, label.trim());
+    }
+    return [...unique.values()];
+  }
+
+  selectBrainMode(mode: Smart10Mode): void {
+    if (this.sourcesBusy || this.smart10Mode === mode) return;
+    this.smart10Mode = mode;
+    this.changeMode();
+  }
+
   get modeLabel(): string {
     switch (this.smart10Mode) {
       case 'FREE_TEXT':
@@ -220,6 +304,7 @@ export class CreateGame implements OnInit {
       this.focusContent('input[name="name"]');
       return;
     }
+    if (this.step() === 1 && step !== 1) this.addTag();
     this.stepError = '';
     const changed = this.step() !== step;
     this.step.set(step);
@@ -827,6 +912,7 @@ export class CreateGame implements OnInit {
     const file = input.files?.[0];
     if (!file || this.sourcesBusy) return;
     input.value = '';
+    this.csvFilename = file.name;
     this.csvError = '';
     this.csvLoading.set(true);
     try {

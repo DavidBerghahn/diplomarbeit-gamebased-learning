@@ -43,3 +43,10 @@ Das Spielstudio SHALL den PDF-Upload für die unterstützten Spielmodi in Phase 
 #### Scenario: Phase 2 für Brain 12 oder Clue Jam öffnen
 - **WHEN** eine Lehrkraft Inhalte für Clue Jam oder den Brain-12-Modus Wahr oder falsch bearbeitet
 - **THEN** erscheint der PDF-Upload vor den weiteren Inhaltsquellen.
+
+### Requirement: Geführte Eingaben und einheitlicher Import
+Das Spielstudio SHALL Spieltyp und Brain-12-Modi mit Beispielen anzeigen, Fächer und passende Tags vorschlagen und eigene Eingaben zulassen.
+
+#### Scenario: Inhalte importieren
+- **WHEN** eine Lehrkraft eine PDF- oder CSV-Datei auswählt
+- **THEN** zeigt das Spielstudio den Dateinamen bei der einheitlich gestalteten Auswahl. Ein erfolgreicher CSV-Import meldet die Anzahl der hinzugefügten Inhalte.

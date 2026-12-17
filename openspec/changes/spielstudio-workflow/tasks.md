@@ -12,3 +12,7 @@
 - [x] 3.1 Autorisierte Vorlagen im Editor laden, Änderungen beim Vorlagenwechsel erhalten und die Kopie in einem Speichervorgang anlegen.
 - [x] 3.2 PDF-KI für unterstützte Modi am Anfang der Inhaltsphase mit direktem Upload anzeigen.
 - [x] 3.3 Kopierberechtigungen, Alt-Karten, Vorlagenwechsel und sichtbaren PDF-Upload mit Backend- und Frontendtests prüfen.
+
+## 4. Eingabe und Dateiauswahl
+
+- [x] 4.1 Spiel- und Modusauswahl, Fach- und Tagvorschläge sowie Dateiauswahl umsetzen und prüfen.

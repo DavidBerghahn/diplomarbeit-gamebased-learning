@@ -48,8 +48,8 @@ p {
   margin: 0 auto 1rem;
   padding: 0.8rem 1rem;
   border-radius: 10px;
-  background: #fff8e8;
-  color: #8a5a00;
+  background: var(--app-lavender);
+  color: var(--app-violet);
   opacity: 1;
 }
 .stats-grid {

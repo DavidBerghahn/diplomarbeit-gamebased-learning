@@ -228,8 +228,8 @@ h2 {
   --tile-paper: #f9ded8;
 }
 .game-card:nth-child(3n + 3) {
-  --tile-accent: #8d5000;
-  --tile-paper: #fff0cd;
+  --tile-accent: var(--app-violet);
+  --tile-paper: var(--app-lavender);
 }
 .game-card.hostable:hover {
   border-color: var(--tile-accent);

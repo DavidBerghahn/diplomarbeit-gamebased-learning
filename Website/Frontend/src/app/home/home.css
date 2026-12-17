@@ -253,7 +253,7 @@ app-footer {
 }
 .home-info-dialog {
   box-sizing: border-box;
-  width: min(40rem, calc(100% - 2rem));
+  width: min(56rem, calc(100% - 2rem));
   max-height: min(44rem, calc(100dvh - 2rem));
   padding: 0;
   border: 1px solid var(--app-border);
@@ -267,6 +267,7 @@ app-footer {
 }
 .home-info-header {
   position: sticky;
+  z-index: 1;
   inset-block-start: 0;
   display: flex;
   align-items: center;
@@ -303,34 +304,69 @@ app-footer {
   outline-offset: -4px;
 }
 .home-info-content {
-  padding: 1rem clamp(1rem, 3vw, 1.5rem) 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  padding: clamp(0.85rem, 2.5vw, 1.5rem);
   font-size: 0.95rem;
-  line-height: 1.5;
+  line-height: 1.45;
 }
-.home-info-content p {
+.info-game {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
+.info-game--brain {
+  --info-paper: #d7eaf6;
+  --info-ink: var(--app-navy);
+}
+.info-game--clue {
+  --info-paper: var(--app-lavender);
+  --info-ink: var(--app-violet);
+}
+.info-game-title {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.8rem;
+  background: var(--info-paper);
+  color: var(--info-ink);
+}
+.info-game-title app-icon {
+  font-size: 1.75rem;
+}
+.info-game-title h3 {
   margin: 0;
+  font: 800 1.65rem/1.05 var(--app-display);
 }
-.home-info-content section {
-  margin-top: 1rem;
-  padding-top: 0.85rem;
-  border-top: 1px solid var(--app-border);
+.info-game-title p {
+  margin: 0.25rem 0 0;
+  font-size: 0.83rem;
 }
-.home-info-content h3 {
-  margin: 0 0 0.35rem;
-  color: var(--app-navy);
-  font: 800 1.45rem/1.1 var(--app-display);
+.info-game ol {
+  margin: 0.85rem 1rem 0.85rem 0;
+  padding-inline-start: 2rem;
 }
-.home-info-content ol {
-  margin: 0;
-  padding-inline-start: 1.35rem;
+.info-game li + li {
+  margin-top: 0.5rem;
 }
-.home-info-content li + li,
-.home-info-content ol + p {
-  margin-top: 0.4rem;
+.info-example {
+  margin: auto 0.75rem 0.75rem;
+  padding: 0.6rem;
+  border-inline-start: 0.2rem solid var(--info-ink);
+  background: var(--app-paper);
 }
-
-.home-info-content section > p:first-of-type:not(ol + p) {
-  margin-bottom: 0.4rem;
+.info-example > strong {
+  display: block;
+  color: var(--info-ink);
+}
+@media (max-width: 680px) {
+  .home-info-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .home-profile {

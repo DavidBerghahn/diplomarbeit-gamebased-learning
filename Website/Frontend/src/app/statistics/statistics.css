@@ -91,7 +91,7 @@ button {
   align-items: end;
 }
 .notice {
-  background: #fff6df;
+  background: var(--app-lavender);
   padding: 1rem;
   border-radius: 14px;
   margin-bottom: 1rem;
@@ -168,7 +168,7 @@ th {
   background: #e6f1fa;
 }
 .overview > div:first-child {
-  background: #fff0cd;
+  background: var(--app-lavender);
 }
 .class-section {
   border-radius: 0.4rem;
@@ -184,7 +184,7 @@ th {
   background: #dcebf7;
 }
 .table-wrap .student-points {
-  background: #fff0cd;
+  background: var(--app-lavender);
   color: var(--app-ink);
 }
 .statistics-page .class-section {

@@ -296,8 +296,8 @@ small {
 .room-error {
   padding: 0.75rem 1rem;
   border-radius: 8px;
-  background: #fff8e8;
-  color: #8a5a00;
+  background: var(--app-lavender);
+  color: var(--app-violet);
 }
 .room-error {
   background: #fff0ee;

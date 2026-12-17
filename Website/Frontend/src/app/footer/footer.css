@@ -4,10 +4,10 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 0.5rem 1rem;
-  padding: 1rem clamp(1rem, 4vw, 3rem);
-  border-top: 1px solid var(--app-border);
-  background: #f0f3f6;
-  color: var(--app-navy);
+  padding: 0.9rem var(--page-gutter);
+  border-top: 0.2rem solid var(--app-gold);
+  background: var(--app-navy);
+  color: #eef4fa;
   font-size: 0.85rem;
 }
 .footer-left,
@@ -17,5 +17,11 @@
   gap: 0.35rem 1rem;
 }
 .footer-title {
-  font-weight: 700;
+  color: white;
+  font: 800 1.25rem/1 var(--app-display);
+}
+@media (max-width: 760px) {
+  .site-footer {
+    padding-inline-start: max(var(--page-gutter), 4.65rem);
+  }
 }

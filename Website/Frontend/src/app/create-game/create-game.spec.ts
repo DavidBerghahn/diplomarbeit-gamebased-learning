@@ -54,6 +54,31 @@ describe('CreateGame', () => {
     editor.questions[0].karten?.forEach((card, index) => (card.text = 'Karte ' + index));
   }
 
+  it('suggests tags by subject, supports custom tags, and keeps selections between steps', async () => {
+    const view = fixture.nativeElement as HTMLElement;
+    component.gameName = 'Python im Unterricht';
+    const subject = view.querySelector<HTMLInputElement>('input[name="subject"]')!;
+    subject.value = 'Informatik';
+    subject.dispatchEvent(new Event('input'));
+    await fixture.whenStable();
+
+    view.querySelector<HTMLButtonElement>('[aria-label="Tag Python hinzufügen"]')!.click();
+    await fixture.whenStable();
+    const custom = view.querySelector<HTMLInputElement>('input[name="tagDraft"]')!;
+    custom.value = 'python, Schulprojekt';
+    custom.dispatchEvent(new Event('input'));
+    custom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    await fixture.whenStable();
+    expect(component.selectedTags).toEqual(['Python', 'Schulprojekt']);
+
+    component.goToStep(2);
+    component.goToStep(1);
+    await fixture.whenStable();
+    view.querySelector<HTMLButtonElement>('[aria-label="Tag Python entfernen"]')!.click();
+    await fixture.whenStable();
+    expect(component.selectedTags).toEqual(['Schulprojekt']);
+  });
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
