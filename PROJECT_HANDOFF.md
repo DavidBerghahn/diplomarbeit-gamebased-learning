@@ -1,6 +1,33 @@
 # Projektübergabe: Diplomarbeit Game-based Learning
 
-Stand: 16. Dezember 2026
+Stand: 17. Dezember 2026
+
+## Sprintprotokoll vom 17. Dezember 2026
+
+Quelle ist das von David übergebene Protokoll von Frau Prof. Ivcevic. Die Rückmeldungen werden einzeln abgearbeitet.
+
+**Laut Protokoll erledigt:** KI-Generierung, CSV-Import mehrerer Fragen, Achievement-gebundene Namenseffekte und die Änderungswünsche aus der vorherigen Besprechung.
+
+**Offene Punkte**
+
+| Thema | Rückmeldung aus der Besprechung |
+|---|---|
+| PDF-Auswahl | Mehrere PDFs in einem Auftrag zulassen. Höchstens 200 Seiten insgesamt. |
+| KI-Ausgabe | Für jedes PDF wählbar machen, wie viele Fragen erzeugt werden. |
+| KI-Vorschau | Das Häkchen „Ich habe alle zwölf Lösungen und Quellen geprüft“ entfernen. |
+| Clue Jam | Erproben, ob KI erlaubte Begriffe und Tipps sowie die Korrektheit der Lösung in weniger als fünf Sekunden beurteilen kann. |
+| Punkte | Idee für die Diskussion: Teilnahme allein gibt Punkte, richtige Antworten geben zusätzliche Punkte. |
+| Klassenstatistik | Animierte Namenseffekte auch dort anzeigen und den Datumsfilter mit einer Aktion auf alle Daten zurücksetzen können. |
+| Design | Rückmeldung: Die Oberfläche wirkt zu sehr nach KI. Betroffene Ansichten und gewünschte Richtung zuerst konkretisieren. |
+
+**DA-Termine**
+
+- Bis **8. Jänner 2027** ein detailliertes Inhaltsverzeichnis pro Schüler.
+- Am **28. Jänner 2027** DA-Besprechung. Dafür ein Kapitel vorbereiten. Im Protokoll steht offen, ob das Kapitel pro Schüler oder gemeinsam vorzulegen ist.
+
+**Brain-12-CSV lokal umgesetzt und geprüft:** Eine CSV-Vorlage enthält je einen Block für Wahr/Falsch, konkrete Antworten und Reihenfolge. Die Prüfung zeigt den Modus pro Block. Ein Frontendtest importiert alle drei Blöcke mit insgesamt 36 Karten und prüft die typgerechten Lösungen im Speicheraufruf. Ein HTTP-Test speichert dieselbe Kombination in einer lokalen PostgreSQL-Datenbank und liest die drei Blöcke mit ihren Lösungsdatentypen wieder aus. Produktiver Rollout steht aus.
+
+**KI-Aufträge lokal umgesetzt und geprüft:** Ein eigener Reiter zeigt den Status laufender und wartender PDF-Aufträge. Bis zu fünf aktive Uploads je Lehrkraft oder Admin. Nach Annahme läuft die Generierung bei Seitenwechseln weiter. Die serverseitige Warteschlange enthält ausgelesenen Text im RAM. Fertige Vorschläge werden im Studio geprüft und dem zugehörigen Entwurf zugeordnet. Mehrere PDFs pro Auftrag und wählbare Fragenzahlen sind weitere Sprintpunkte. Produktiver Rollout steht aus.
 
 ## Clue Jam aus PDF und Ganz-PDF-Auswahl (16. Dezember)
 

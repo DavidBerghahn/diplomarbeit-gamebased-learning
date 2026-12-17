@@ -1,19 +1,62 @@
 package at.htlleonding.gamebasedlearning.games;
 
+import at.htlleonding.gamebasedlearning.auth.AuthProvider;
+import at.htlleonding.gamebasedlearning.auth.AuthenticatedUser;
+import at.htlleonding.gamebasedlearning.users.UserRole;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.quarkus.test.junit.QuarkusMock;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
+import jakarta.ws.rs.core.HttpHeaders;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import static io.restassured.RestAssured.given;
+import static org.hamcrest.Matchers.equalTo;
 import static org.junit.jupiter.api.Assertions.*;
 
 @QuarkusTest
 class Smart10ContentTest {
     @Inject GameRepository games;
     @Inject Smart10SnapshotLoader loader;
+    @Inject ObjectMapper mapper;
+
+    @Test
+    void createsAndReloadsMixedBrain12GameOverHttp() {
+        String id = "mixed-brain-12-" + UUID.randomUUID();
+        var teacher = new AuthenticatedUser(id, id, "CSV Test", null, UserRole.TEACHER);
+        QuarkusMock.installMockForType(new AuthProvider() {
+            @Override
+            public AuthenticatedUser currentUser(HttpHeaders headers) {
+                return teacher;
+            }
+        }, AuthProvider.class);
+
+        Game input = game(id);
+        var body = mapper.createObjectNode().put("id", id).put("spiel_typ", "Smart10")
+                .put("name", "Gemischter Brain-12-Import").put("status", "PRIVATE");
+        body.putArray("zweige");
+        var questions = body.putArray("fragen");
+        for (Question question : input.questions) {
+            var json = questions.addObject().put("typ", question.type).put("frage", question.text);
+            json.putArray("antwortmoeglichkeiten");
+            json.set("karten", mapper.valueToTree(question.smart10Cards));
+        }
+
+        given().contentType("application/json").body(body.toString())
+                .post("/api/games").then().statusCode(201).body("id", equalTo(id));
+        given().get("/api/games/{id}/editor", id).then().statusCode(200)
+                .body("fragen.typ", equalTo(List.of("TRUE_FALSE", "FREE_TEXT", "ORDERING")))
+                .body("fragen[0].karten[0].loesung", equalTo(true))
+                .body("fragen[1].karten[0].loesung", equalTo("Antwort 1"))
+                .body("fragen[2].karten[0].loesung", equalTo(12));
+        var stored = loader.load(id);
+        assertEquals(3, stored.questions().size());
+        for (var group : stored.questions()) assertEquals(12, group.cards().size());
+    }
 
     @Test
     void storesAllModesAndKeepsPinnedVersionsAfterEditCopyAndDelete() {

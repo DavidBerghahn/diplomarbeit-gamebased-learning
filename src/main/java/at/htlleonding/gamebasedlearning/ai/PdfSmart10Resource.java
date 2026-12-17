@@ -24,6 +24,7 @@ public class PdfSmart10Resource {
     @Inject AuthProvider auth;
     @Inject UserService users;
     @Inject PdfSmart10Service generator;
+    @Inject PdfJobs jobs;
     @POST
     @Path("/smart10")
     public PdfSmart10Service.Result generate(@Context HttpHeaders headers,PdfSmart10Service.Input input) {
@@ -42,6 +43,38 @@ public class PdfSmart10Resource {
     @Path("/smart10/sources/{sourceId}")
     public void deleteSource(@Context HttpHeaders headers, @PathParam("sourceId") String sourceId) {
         generator.deleteSource(sourceId, authorize(headers).id);
+    }
+
+    @POST
+    @Path("/smart10/jobs")
+    @Blocking
+    public Response submitJob(@Context HttpHeaders headers, @Context HttpServerResponse response, PdfJobs.Submission submission) {
+        response.putHeader("Cache-Control", "no-store");
+        return Response.accepted(jobs.submit(authorize(headers).id, submission)).build();
+    }
+
+    @GET
+    @Path("/smart10/jobs")
+    @Blocking
+    public java.util.List<PdfJobs.Job> listJobs(@Context HttpHeaders headers, @Context HttpServerResponse response) {
+        response.putHeader("Cache-Control", "no-store");
+        return jobs.list(authorize(headers).id);
+    }
+
+    @GET
+    @Path("/smart10/jobs/{id}")
+    @Blocking
+    public PdfJobs.Job getJob(@Context HttpHeaders headers, @Context HttpServerResponse response, @PathParam("id") String id) {
+        response.putHeader("Cache-Control", "no-store");
+        return jobs.get(authorize(headers).id, id);
+    }
+
+    @DELETE
+    @Path("/smart10/jobs/{id}")
+    @Blocking
+    public void deleteJob(@Context HttpHeaders headers, @Context HttpServerResponse response, @PathParam("id") String id) {
+        response.putHeader("Cache-Control", "no-store");
+        jobs.delete(authorize(headers).id, id);
     }
 
     public record Event(String type, PdfSmart10Service.Progress progress,

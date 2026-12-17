@@ -17,6 +17,17 @@
             ariaCurrentWhenActive="page"
             ><app-icon name="cards" /> Meine Spiele</a
           >
+          <a
+            class="subnav-link"
+            routerLink="/aiJobs"
+            routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+          >
+            <app-icon name="upload" /> KI-Aufträge
+            @if (aiJobs.activeCount()) {
+              <span>· {{ aiJobs.activeCount() }} aktiv</span>
+            }
+          </a>
         }
         <a routerLink="/statistics" routerLinkActive="active" ariaCurrentWhenActive="page"
           ><app-icon name="statistics" /> Klassenstatistik</a

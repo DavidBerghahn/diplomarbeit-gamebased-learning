@@ -163,7 +163,56 @@ function csvCell(value: string): string {
   return /[;"\r\n]/.test(value) ? '"' + value.replaceAll('"', '""') + '"' : value;
 }
 
-export function csvTemplate(mode: Smart10Mode | 'JUST_ONE'): string {
+type CsvMode = Smart10Mode | 'JUST_ONE';
+
+interface CsvExample {
+  question: string;
+  texts: string[];
+  solutions?: string[];
+}
+
+function exampleRows(mode: CsvMode, examples: CsvExample[]): string[] {
+  return examples.flatMap(({ question, texts, solutions }) =>
+    texts.map((text, index) => {
+      const position = String(index + 1);
+      const solution =
+        solutions?.[index] ??
+        (mode === 'JUST_ONE'
+          ? ''
+          : mode === 'TRUE_FALSE'
+            ? String(index % 2 === 0)
+            : mode === 'ORDERING'
+              ? position
+              : 'Lösung ' + position);
+      return [question, mode, position, text, solution].map(csvCell).join(';');
+    }),
+  );
+}
+
+export function csvTemplate(mode: CsvMode | 'MIXED'): string {
+  const header = '\uFEFFquestion;mode;position;text;solution';
+  if (mode === 'MIXED') {
+    const numbers = [24, 2, 22, 4, 20, 6, 18, 8, 16, 10, 14, 12];
+    return [
+      header,
+      ...exampleRows('TRUE_FALSE', [trueFalseExamples[0]]),
+      ...exampleRows('FREE_TEXT', [
+        {
+          question: 'Wie lautet das Ergebnis?',
+          texts: numbers.map((number) => `${number} + 1`),
+          solutions: numbers.map((number) => String(number + 1)),
+        },
+      ]),
+      ...exampleRows('ORDERING', [
+        {
+          question: 'Ordne die Zahlen aufsteigend.',
+          texts: numbers.map(String),
+          solutions: numbers.map((number) => String(number / 2)),
+        },
+      ]),
+    ].join('\r\n');
+  }
+
   const examples =
     mode === 'JUST_ONE'
       ? clueJamExamples
@@ -173,20 +222,5 @@ export function csvTemplate(mode: Smart10Mode | 'JUST_ONE'): string {
             question,
             texts: Array.from({ length: 12 }, (_, index) => 'Karte ' + (index + 1)),
           }));
-  const rows = ['question;mode;position;text;solution'];
-  for (const { question, texts } of examples) {
-    for (const [index, text] of texts.entries()) {
-      const position = String(index + 1);
-      const solution =
-        mode === 'JUST_ONE'
-          ? ''
-          : mode === 'TRUE_FALSE'
-            ? String(index % 2 === 0)
-            : mode === 'ORDERING'
-              ? position
-              : 'Lösung ' + position;
-      rows.push([question, mode, position, text, solution].map(csvCell).join(';'));
-    }
-  }
-  return '\uFEFF' + rows.join('\r\n');
+  return [header, ...exampleRows(mode, examples)].join('\r\n');
 }

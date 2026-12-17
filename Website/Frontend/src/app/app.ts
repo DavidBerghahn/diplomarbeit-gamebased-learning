@@ -3,6 +3,7 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { AppIcon } from './app-icon';
 import { AdminViewService } from './admin-view.service';
 import { AuthService, UserProfile } from './auth.service';
+import { AiJobsService } from './ai-jobs.service';
 
 @Component({
   selector: 'app-root',
@@ -13,6 +14,7 @@ import { AuthService, UserProfile } from './auth.service';
 export class App {
   private readonly router = inject(Router, { optional: true });
   private readonly auth = inject(AuthService);
+  protected readonly aiJobs = inject(AiJobsService);
   private readonly adminView = inject(AdminViewService);
   private readonly profile = signal<UserProfile | null>(null);
 
@@ -22,7 +24,9 @@ export class App {
         ?.path;
     return (
       !!path &&
-      /^(home|games|lobby|solo|brain-12|statistics|hosted|myGames|createGame|profile)$/.test(path)
+      /^(home|games|lobby|solo|brain-12|statistics|hosted|myGames|createGame|aiJobs|profile)$/.test(
+        path,
+      )
     );
   });
   protected readonly canManageGames = computed(() => {
@@ -35,6 +39,7 @@ export class App {
   });
 
   constructor() {
+    effect(() => this.aiJobs.connect(this.canManageGames() ? this.profile()!.id : null));
     effect((onCleanup) => {
       if (!this.hasSidebar()) {
         this.profile.set(null);

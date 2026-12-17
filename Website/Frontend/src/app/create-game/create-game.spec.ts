@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { AiClueProposal, AiEvent, AiProposal, CreateGame } from './create-game';
+import { AiClueProposal, AiProposal, CreateGame } from './create-game';
+import { AiJob, AiJobRequest, AiJobsService } from '../ai-jobs.service';
+import { AiJobs } from '../ai-jobs/ai-jobs';
 import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { MyGames } from '../my-games/my-games';
@@ -20,6 +22,7 @@ describe('CreateGame', () => {
         provideRouter([
           { path: 'createGame', component: CreateGame },
           { path: 'myGames', component: MyGames },
+          { path: 'aiJobs', component: AiJobs },
         ]),
         {
           provide: GameRestService,
@@ -402,7 +405,7 @@ describe('CreateGame', () => {
     expect(component.questions).toHaveLength(0);
     component.restoreQuestion(component.removedQuestions()[1]);
     expect(component.questions[0]).toBe(generated);
-    expect(TestBed.inject(ApiService).stream).not.toHaveBeenCalled();
+    expect(TestBed.inject(AiJobsService).jobs()).toEqual([]);
     expect(TestBed.inject(ApiService).request).not.toHaveBeenCalled();
     expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
   });
@@ -527,6 +530,55 @@ describe('CreateGame', () => {
     expect(component.questions.map((question) => question.frage)).toEqual(['']);
   });
 
+  it('imports all three Brain 12 modes from one file and submits the reviewed game', async () => {
+    component.selectBrainMode('FREE_TEXT');
+    openContents();
+    const csv = csvTemplate('MIXED');
+    await component.readCsv({
+      target: {
+        files: [{ name: 'brain12-gemischt.csv', size: csv.length, text: async () => csv }],
+      },
+    } as unknown as Event);
+    expect(component.csvMessage).toContain('3 Fragen hinzugefügt');
+    expect(component.questions.map((question) => question.typ)).toEqual([
+      'TRUE_FALSE',
+      'FREE_TEXT',
+      'ORDERING',
+    ]);
+    expect(component.questions.every((question) => question.karten?.length === 12)).toBe(true);
+
+    const ranks = component.questions[2].karten!;
+    component.openQuestion(component.questions[2]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const inputs = fixture.nativeElement.querySelectorAll(
+      '.question-panel input[type="number"]',
+    ) as NodeListOf<HTMLInputElement>;
+    expect(inputs).toHaveLength(12);
+    inputs[0].value = '1';
+    inputs[0].dispatchEvent(new Event('input'));
+    inputs[1].value = '12';
+    inputs[1].dispatchEvent(new Event('input'));
+    expect(ranks.slice(0, 2).map((card) => card.loesung)).toEqual([1, 12]);
+
+    component.goToStep(3);
+    fixture.detectChanges();
+    const review = fixture.nativeElement.querySelector('.review-list') as HTMLElement;
+    expect(review.textContent).toContain('Wahr oder falsch');
+    expect(review.textContent).toContain('Konkrete Antwort / Zuordnung');
+    expect(review.textContent).toContain('Reihenfolge');
+    expect(component.canSave).toBe(true);
+    await component.submit();
+
+    const games = TestBed.inject(GameRestService);
+    expect(games.createGame).toHaveBeenCalledTimes(1);
+    const sent = vi.mocked(games.createGame).mock.calls[0][0];
+    const blocks = sent.fragen!;
+    expect(blocks.map((question) => question.typ)).toEqual(['TRUE_FALSE', 'FREE_TEXT', 'ORDERING']);
+    expect(blocks.map((question) => question.karten!.length)).toEqual([12, 12, 12]);
+    expect(blocks.map((question) => question.karten![0].loesung)).toEqual([true, '25', 1]);
+  });
+
   it('appends CSV questions and preserves AI originals and removed entries', async () => {
     importProposal();
     const question = component.questions[0];
@@ -646,7 +698,7 @@ describe('CreateGame', () => {
   it('keeps content on generation failure and rejects oversized PDFs', async () => {
     const file = new File(['PDF'], 'unterricht.pdf', { type: 'application/pdf' });
     component.chooseAiPdf({ target: { files: [file] } } as unknown as Event);
-    vi.mocked(TestBed.inject(ApiService).stream).mockRejectedValue(
+    vi.mocked(TestBed.inject(ApiService).request).mockRejectedValue(
       new Error('Ollama nicht erreichbar'),
     );
     await component.generateAi();
@@ -663,166 +715,212 @@ describe('CreateGame', () => {
     expect(component.aiFile).toBeNull();
     expect(component.aiError()).toContain('10 MiB');
   });
-  it('uploads the selected PDF and pages and shows source evidence before import', async () => {
-    openContents();
-    component.chooseAiPdf({
-      target: { files: [new File(['PDF'], 'unterricht.pdf')] },
-    } as unknown as Event);
-    component.aiPageScope = 'range';
-    component.aiPages = '2-3';
-    vi.mocked(TestBed.inject(ApiService).stream).mockImplementation(
-      async (_path, _body, notify) => {
-        (notify as (event: AiEvent) => void)({ type: 'complete', result: proposal });
-      },
-    );
-    await component.generateAi();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    expect(TestBed.inject(ApiService).stream).toHaveBeenCalledWith(
-      '/api/ai/smart10/stream',
-      {
-        filename: 'unterricht.pdf',
-        pdfBase64: 'UERG',
-        pages: '2-3',
-      },
-      expect.any(Function),
-      expect.any(AbortSignal),
-    );
-    expect(fixture.nativeElement.querySelectorAll('.ai-cards li')).toHaveLength(12);
-    expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain('PDF-Seite 1');
-    expect(component.questions[0].frage).toBe('');
-  });
-
-  it('uses the PDF text reference and current questions to generate another Brain 12 block', async () => {
-    openContents();
-    component.aiFile = new File(['PDF'], 'unterricht.pdf');
-    const api = TestBed.inject(ApiService);
-    const stream = vi.mocked(api.stream);
-    const first = { ...proposal, sourceId: 'pdf-source' };
-    const second: AiProposal = {
-      ...first,
-      proposal: {
-        ...first.proposal,
-        question: 'Welche Aussagen gelten für den zweiten Abschnitt?',
-        cards: first.proposal.cards.map((card, index) => ({
-          ...card,
-          statement: 'Neuer Inhalt ' + (index + 1),
-        })),
-      },
+  it('keeps an upload on navigation and opens its completed proposal in the original draft', async () => {
+    const harness = await RouterTestingHarness.create('/createGame');
+    const editor = harness.routeDebugElement!.componentInstance as CreateGame;
+    editor.gameName = 'Mein Unterrichtsspiel';
+    editor.goToStep(2);
+    fillFirstBrainQuestion(editor);
+    const original = editor.questions[0];
+    editor.aiFile = new File(['PDF'], 'unterricht.pdf');
+    editor.aiPageScope = 'range';
+    editor.aiPages = '2-3';
+    const api = vi.mocked(TestBed.inject(ApiService).request);
+    const job: AiJob = {
+      id: 'bg-job',
+      kind: 'BRAIN_12',
+      draftId: '',
+      gameTitle: editor.gameName,
+      filename: 'unterricht.pdf',
+      status: 'QUEUED',
     };
-    stream
-      .mockImplementationOnce(async (_path, _body, notify) => {
-        (notify as (event: AiEvent) => void)({ type: 'complete', result: first });
-      })
-      .mockImplementationOnce(async (_path, _body, notify) => {
-        (notify as (event: AiEvent) => void)({ type: 'complete', result: second });
-      });
-
-    await component.generateAi();
-    component.aiReviewed = true;
-    component.importAi();
-    fixture.detectChanges();
-    const nextBlock = Array.from(
-      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
-    ).find((button) => button.textContent?.includes('Weiteren Block aus demselben PDF'));
-    expect(nextBlock).toBeDefined();
-    nextBlock!.click();
-    await vi.waitFor(() => expect(component.aiResult()).toEqual(second));
-    expect(stream.mock.calls[0][1]).toEqual({ filename: 'unterricht.pdf', pdfBase64: 'UERG' });
-    expect(stream.mock.calls[1][1]).toEqual({
-      sourceId: 'pdf-source',
-      exclude: {
-        questions: [first.proposal.question],
-        statements: first.proposal.cards.map((card) => card.statement),
-      },
+    api.mockImplementation(async (path, body) => {
+      if (path === '/api/ai/smart10/jobs') {
+        if (!body) return [job];
+        job.draftId = (body as AiJobRequest).draftId;
+        return job;
+      }
+      return { ...job, status: 'COMPLETED', result: { ...proposal, sourceId: 'pdf-source' } };
     });
 
-    component.aiReviewed = true;
-    component.importAi();
-    expect(component.questions.map((question) => question.frage)).toEqual([
-      first.proposal.question,
-      second.proposal.question,
-    ]);
-    component.changeAiPages();
-    expect(api.request).toHaveBeenCalledWith(
-      '/api/ai/smart10/sources/pdf-source',
-      undefined,
-      'DELETE',
+    await editor.generateAi();
+    expect(api).toHaveBeenCalledWith(
+      '/api/ai/smart10/jobs',
+      expect.objectContaining({
+        kind: 'BRAIN_12',
+        gameTitle: 'Mein Unterrichtsspiel',
+        input: expect.objectContaining({
+          filename: 'unterricht.pdf',
+          pdfBase64: 'UERG',
+          pages: '2-3',
+        }),
+      }),
     );
-    expect(component.canReuseBrainSource).toBe(false);
+    expect(editor.aiResult()).toBeNull();
+    await harness.navigateByUrl('/aiJobs');
+    expect(api.mock.calls.every((args) => args[2] !== 'DELETE')).toBe(true);
+    const restored = await harness.navigateByUrl('/createGame?aiJob=bg-job', CreateGame);
+    await vi.waitFor(() => expect(restored.aiResult()).not.toBeNull());
+    expect(restored.step()).toBe(2);
+    expect(restored.questions).toEqual([original]);
+    expect(restored.aiFile).toBeNull();
+    restored.aiReviewed = true;
+    restored.importAi();
+    expect(restored.questions.map((question) => question.frage)).toEqual([
+      original.frage,
+      proposal.proposal.question,
+    ]);
+    expect(api).toHaveBeenCalledWith('/api/ai/smart10/jobs/bg-job', undefined, 'DELETE');
+
+    await restored.generateAi();
+    expect(api).toHaveBeenCalledWith(
+      '/api/ai/smart10/jobs',
+      expect.objectContaining({
+        kind: 'BRAIN_12',
+        input: {
+          sourceId: 'pdf-source',
+          exclude: {
+            questions: [original.frage, proposal.proposal.question],
+            statements: [
+              ...original.karten!.map((card) => card.text),
+              ...proposal.proposal.cards.map((card) => card.statement),
+            ],
+          },
+        },
+      }),
+    );
   });
 
-  it('blocks a duplicate received during generation and recovers when the source has expired', async () => {
+  it.each(['change source', 'save copy'] as const)(
+    'opens a completed job in its own copy draft after %s',
+    async (action) => {
+      const library = (id: string, questionId: number) => ({
+        id,
+        spiel_typ: 'Smart10',
+        name: id,
+        lehrer: 'Lehrkraft',
+        zweige: [],
+        gespielte_runden: 0,
+        fragen: [
+          {
+            id: questionId,
+            typ: 'TRUE_FALSE',
+            frage: id,
+            antwortmoeglichkeiten: [],
+            karten: proposal.proposal.cards.map((card) => ({
+              position: card.position,
+              loesung: card.answer,
+              text: 'Quelle: ' + card.statement,
+            })),
+          },
+        ],
+      });
+      const first = library('Vorlage A', 31);
+      const second = library('Vorlage B', 41);
+      const games = TestBed.inject(GameRestService);
+      vi.mocked(games.getPublicGames).mockResolvedValue([first, second]);
+      vi.mocked(games.copyGame).mockResolvedValue({
+        ...first,
+        id: 'neue-kopie',
+        fragen: first.fragen.map((question) => ({ ...question, id: 700, karten: [] })),
+      });
+
+      const job: AiJob = {
+        id: 'copy-job',
+        kind: 'BRAIN_12',
+        draftId: '',
+        gameTitle: 'Vorlage A (Kopie)',
+        filename: 'unterricht.pdf',
+        status: 'QUEUED',
+      };
+      vi.mocked(TestBed.inject(ApiService).request).mockImplementation(async (path, body) => {
+        if (path === '/api/ai/smart10/jobs') {
+          if (!body) return [];
+          job.draftId = (body as AiJobRequest).draftId;
+          return job;
+        }
+        if (path.endsWith('/library')) return path.includes('Vorlage%20A') ? first : second;
+        return { ...job, status: 'COMPLETED', result: proposal };
+      });
+
+      const harness = await RouterTestingHarness.create('/createGame?copyGame=Vorlage%20A');
+      const editor = harness.routeDebugElement!.componentInstance as CreateGame;
+      await vi.waitFor(() => expect(editor.copyLoaded).toBe(true));
+      editor.aiFile = new File(['PDF'], 'unterricht.pdf');
+      await editor.generateAi();
+      if (action === 'change source') {
+        editor.selectSource(second.id);
+        await editor.loadLibrary();
+        expect(editor.questions[0].id).toBe(41);
+      } else {
+        expect(editor.canSave).toBe(true);
+        await editor.submit();
+        expect(games.copyGame).toHaveBeenCalledWith(first.id, expect.anything());
+      }
+      await harness.navigateByUrl('/aiJobs');
+      const opened = await harness.navigateByUrl('/createGame?aiJob=copy-job', CreateGame);
+      await vi.waitFor(() => expect(opened.aiResult()).toEqual(proposal));
+      expect(opened.questions[0].frage).toBe(first.id);
+      if (action === 'change source') {
+        expect(opened.selectedGameId).toBe(first.id);
+        expect(opened.questions[0].id).toBe(31);
+      } else {
+        expect(opened.questions[0].id).toBe(700);
+        expect(opened.questions[0].karten).toHaveLength(12);
+        opened.aiReviewed = true;
+        opened.importAi();
+        await opened.submit();
+        expect(games.updateGame).toHaveBeenCalledWith(
+          'neue-kopie',
+          expect.objectContaining({
+            fragen: [expect.objectContaining({ id: 700 }), expect.anything()],
+          }),
+        );
+      }
+    },
+  );
+
+  it('includes manually cleared cards in the queued exclusions and blocks their reimport', async () => {
     component.aiFile = new File(['PDF'], 'unterricht.pdf');
     component.questions[0].frage = 'Manuelle Frage';
     component.questions[0].karten![0].text = 'AUSSAGE 1!';
     component.clearCard(component.questions[0], component.questions[0].karten![0]);
-    expect(component.questions[0].karten![0].text).toBe('');
-    const stream = vi.mocked(TestBed.inject(ApiService).stream);
-    stream
-      .mockImplementationOnce(async (_path, _body, notify) => {
-        (notify as (event: AiEvent) => void)({
-          type: 'complete',
-          result: { ...proposal, sourceId: 'pdf-source' },
-        });
-      })
-      .mockImplementationOnce(async (_path, _body, notify) => {
-        (notify as (event: AiEvent) => void)({ type: 'error', status: 410, message: 'Abgelaufen' });
-      })
-      .mockImplementationOnce(async (_path, _body, notify) => {
-        (notify as (event: AiEvent) => void)({
-          type: 'complete',
-          result: {
-            ...proposal,
-            sourceId: 'new-source',
-            proposal: {
-              ...proposal.proposal,
-              cards: proposal.proposal.cards.map((card) => ({
-                ...card,
-                statement: 'Neu: ' + card.statement,
-              })),
-            },
-          },
-        });
-      });
-
-    await component.generateAi();
-    expect(stream.mock.calls[0][1]).toMatchObject({
-      exclude: { statements: ['AUSSAGE 1!'] },
-    });
-    expect(component.aiResult()).toBeNull();
-    expect(component.aiError()).toContain('bereits verwendete Frage oder Aussage');
-    expect(component.canReuseBrainSource).toBe(true);
-    await component.generateAi();
-    expect(component.aiError()).toContain('erneut auszulesen');
-    expect(component.canReuseBrainSource).toBe(false);
-    expect(stream).toHaveBeenCalledTimes(2);
-    await component.generateAi();
-    expect(stream.mock.calls[2][1]).toMatchObject({
+    const api = vi.mocked(TestBed.inject(ApiService).request);
+    api.mockResolvedValue({
+      id: 'new-job',
+      status: 'QUEUED',
+      kind: 'BRAIN_12',
       filename: 'unterricht.pdf',
-      pdfBase64: 'UERG',
     });
-    expect(component.aiResult()?.sourceId).toBe('new-source');
+    await component.generateAi();
+    expect(api).toHaveBeenCalledWith(
+      '/api/ai/smart10/jobs',
+      expect.objectContaining({
+        input: expect.objectContaining({
+          exclude: { questions: ['Manuelle Frage'], statements: ['AUSSAGE 1!'] },
+        }),
+      }),
+    );
+    importProposal();
+    expect(component.aiError()).toContain('bereits verwendete Frage oder Aussage');
+    expect(component.questions).toHaveLength(1);
   });
 
   it('defaults to the whole PDF and exposes the optional range in the editor', async () => {
     openContents();
-    fixture.detectChanges();
     await fixture.whenStable();
     const scope = fixture.nativeElement.querySelector('[name=aiPageScope]') as HTMLSelectElement;
     expect(scope.value).toBe('all');
     expect(fixture.nativeElement.querySelector('[name=aiPages]')).toBeNull();
 
     component.aiFile = new File(['PDF'], 'unterricht.pdf');
-    const stream = vi.mocked(TestBed.inject(ApiService).stream);
-    stream.mockImplementation(async (_path, _body, notify) => {
-      (notify as (event: AiEvent) => void)({ type: 'complete', result: proposal });
-    });
+    const api = vi.mocked(TestBed.inject(ApiService).request);
+    api.mockResolvedValue({ id: 'new-job', status: 'QUEUED', kind: 'BRAIN_12' });
     await component.generateAi();
-    expect(stream.mock.calls[0][1]).toEqual({
-      filename: 'unterricht.pdf',
-      pdfBase64: 'UERG',
+    expect(api.mock.calls[0][1]).toMatchObject({
+      input: { filename: 'unterricht.pdf', pdfBase64: 'UERG' },
     });
+    expect((api.mock.calls[0][1] as AiJobRequest).input.pages).toBeUndefined();
 
     scope.value = 'range';
     scope.dispatchEvent(new Event('change'));
@@ -830,7 +928,7 @@ describe('CreateGame', () => {
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('[name=aiPages]')).not.toBeNull();
     await component.generateAi();
-    expect(stream).toHaveBeenCalledTimes(1);
+    expect(api).toHaveBeenCalledTimes(1);
     expect(component.aiError()).toContain('Seitenbereich');
   });
 
@@ -842,7 +940,7 @@ describe('CreateGame', () => {
     component.changeMode();
     expect(component.aiFile).toBeNull();
     await component.generateAi();
-    expect(TestBed.inject(ApiService).stream).not.toHaveBeenCalled();
+    expect(TestBed.inject(AiJobsService).jobs()).toEqual([]);
   });
 
   it('generates and imports a Clue Jam card with six editable terms and downloads the source evidence', async () => {
@@ -867,20 +965,19 @@ describe('CreateGame', () => {
     existing.frage = 'Vorhandene Karte';
     existing.antwortmoeglichkeiten.forEach((word, index) => (word.text = 'Begriff ' + index));
     component.aiFile = new File(['PDF'], 'unterricht.pdf');
-    vi.mocked(TestBed.inject(ApiService).stream).mockImplementation(
-      async (_path, _body, notify) => {
-        (notify as (event: AiEvent) => void)({ type: 'complete', result: clueProposal });
-      },
-    );
+    const api = vi.mocked(TestBed.inject(ApiService).request);
+    api.mockResolvedValue({ id: 'clue-job', status: 'QUEUED', kind: 'CLUE_JAM' });
     await component.generateAi();
+    expect(api).toHaveBeenCalledWith(
+      '/api/ai/smart10/jobs',
+      expect.objectContaining({
+        kind: 'CLUE_JAM',
+        input: { filename: 'unterricht.pdf', pdfBase64: 'UERG' },
+      }),
+    );
+    component.aiResult.set(clueProposal);
     fixture.detectChanges();
     await fixture.whenStable();
-    expect(TestBed.inject(ApiService).stream).toHaveBeenCalledWith(
-      '/api/ai/clue-jam/stream',
-      { filename: 'unterricht.pdf', pdfBase64: 'UERG' },
-      expect.any(Function),
-      expect.any(AbortSignal),
-    );
     expect(fixture.nativeElement.querySelectorAll('.ai-cards li')).toHaveLength(6);
     expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain(
       'PDF-Seite 20',
@@ -964,118 +1061,5 @@ describe('CreateGame', () => {
       revoke.mockRestore();
       click.mockRestore();
     }
-  });
-
-  it('shows real intermediate card counts without making a partial proposal importable', async () => {
-    openContents();
-    component.aiFile = new File(['PDF'], 'unterricht.pdf');
-    let emit!: (event: AiEvent) => void;
-    let finish!: () => void;
-    vi.mocked(TestBed.inject(ApiService).stream).mockImplementation((_path, _body, notify) => {
-      emit = notify as typeof emit;
-      return new Promise<void>((resolve) => {
-        finish = resolve;
-      });
-    });
-    const generating = component.generateAi();
-    await vi.waitFor(() => expect(emit).toBeDefined());
-    emit({ type: 'progress', progress: { stage: 'PREPARING', cards: 0 } });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('progress').hasAttribute('value')).toBe(false);
-    emit({
-      type: 'progress',
-      progress: { stage: 'GENERATING', cards: 5, batch: 2, batches: 3 },
-    });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('progress').value).toBe(5);
-    expect(fixture.nativeElement.querySelector('#ai-progress-status').textContent).toContain(
-      '5 von 12',
-    );
-    expect(fixture.nativeElement.querySelector('#ai-progress-status').textContent).toContain(
-      'Abschnitt 2 von 3',
-    );
-    emit({
-      type: 'progress',
-      progress: { stage: 'GENERATING', cards: 5, batch: 2, batches: 3, retry: true },
-    });
-    fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('#ai-progress-status').textContent).toContain(
-      'Karten werden erneut erzeugt',
-    );
-    expect(fixture.nativeElement.querySelector('progress').value).toBe(5);
-    expect(component.aiResult()).toBeNull();
-    emit({ type: 'progress', progress: { stage: 'VALIDATING', cards: 12 } });
-    expect(component.aiResult()).toBeNull();
-    expect(component.aiBusy()).toBe(true);
-    emit({ type: 'complete', result: proposal });
-    finish();
-    await generating;
-    expect(component.aiProgress()?.stage).toBe('COMPLETED');
-    expect(component.aiResult()).toEqual(proposal);
-    expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
-  });
-
-  it('cancels the request, preserves questions and can retry from zero', async () => {
-    component.aiFile = new File(['PDF'], 'unterricht.pdf');
-    component.questions[0].frage = 'Vorhandene Frage';
-    const stream = vi.mocked(TestBed.inject(ApiService).stream);
-    stream.mockImplementation(
-      (_path, _body, _notify, signal) =>
-        new Promise((_resolve, reject) => {
-          signal.addEventListener('abort', () => reject(signal.reason), { once: true });
-        }),
-    );
-    const generating = component.generateAi();
-    await vi.waitFor(() => expect(stream).toHaveBeenCalledTimes(1));
-    component.cancelAi();
-    await generating;
-    expect(component.aiProgress()?.stage).toBe('CANCELLED');
-    expect(component.aiError()).toBe('');
-    expect(component.aiBusy()).toBe(false);
-    expect(component.aiResult()).toBeNull();
-    expect(component.questions[0].frage).toBe('Vorhandene Frage');
-    stream.mockImplementation(async (_path, _body, notify) => {
-      (notify as (event: AiEvent) => void)({ type: 'complete', result: proposal });
-    });
-    await component.generateAi();
-    expect(component.aiProgress()?.stage).toBe('COMPLETED');
-  });
-
-  it('rejects premature stream completion and reports validation errors instead of success', async () => {
-    component.aiFile = new File(['PDF'], 'unterricht.pdf');
-    const stream = vi.mocked(TestBed.inject(ApiService).stream);
-    stream.mockResolvedValue(undefined);
-    await component.generateAi();
-    expect(component.aiError()).toContain('vorzeitig beendet');
-    stream.mockImplementation(async (_path, _body, notify) => {
-      (notify as (event: AiEvent) => void)({
-        type: 'error',
-        message: 'Quellenzitat passt nicht',
-        status: 502,
-      });
-    });
-    await component.generateAi();
-    expect(component.aiError()).toBe('Quellenzitat passt nicht');
-    expect(component.aiResult()).toBeNull();
-    expect(component.aiBusy()).toBe(false);
-  });
-
-  it('aborts an active request when leaving the editor', async () => {
-    component.aiFile = new File(['PDF'], 'unterricht.pdf');
-    let activeSignal!: AbortSignal;
-    vi.mocked(TestBed.inject(ApiService).stream).mockImplementation(
-      (_path, _body, _notify, signal) => {
-        activeSignal = signal;
-        return new Promise((_resolve, reject) =>
-          signal.addEventListener('abort', () => reject(signal.reason)),
-        );
-      },
-    );
-    const generating = component.generateAi();
-    await vi.waitFor(() => expect(activeSignal).toBeDefined());
-    fixture.destroy();
-    await generating;
-    expect(activeSignal.aborted).toBe(true);
-    expect(component.aiResult()).toBeNull();
   });
 });

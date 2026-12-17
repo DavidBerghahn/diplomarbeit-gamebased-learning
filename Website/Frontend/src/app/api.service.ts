@@ -2,6 +2,15 @@ import { Injectable, inject } from '@angular/core';
 import { AuthService } from './auth.service';
 import { apiErrorMessage } from './api-error';
 
+export class ApiHttpError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 @Injectable({ providedIn: 'root' })
 export class ApiService {
   private readonly auth = inject(AuthService);
@@ -77,8 +86,9 @@ export class ApiService {
     });
     if (response.status === 401) this.auth.invalidateSession();
     if (!response.ok)
-      throw new Error(
+      throw new ApiHttpError(
         apiErrorMessage(await response.text(), `Anfrage fehlgeschlagen (HTTP ${response.status}).`),
+        response.status,
       );
     return response;
   }

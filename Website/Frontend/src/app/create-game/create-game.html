@@ -102,7 +102,7 @@
           </div>
           @if (!justOne) {
             <fieldset class="mode-picker">
-              <legend>Modus für neue Brain-12-Fragen</legend>
+              <legend>Modus für manuell angelegte Brain-12-Fragen</legend>
               @for (mode of brainModes; track mode.value) {
                 <label class="mode-option">
                   <input
@@ -284,68 +284,26 @@
                 type="button"
                 class="design-button"
                 (click)="generateAi()"
-                [disabled]="sourcesBusy || !aiFile"
+                [disabled]="
+                  sourcesBusy || (!aiFile && !canReuseBrainSource) || aiJobs.activeCount() >= 5
+                "
               >
                 {{
                   aiBusy()
-                    ? 'KI erstellt Vorschlag …'
+                    ? 'Auftrag wird eingereiht …'
                     : canReuseBrainSource
-                      ? 'Weiteren Frageblock erzeugen'
-                      : 'KI-Vorschlag erzeugen'
+                      ? 'Weiteren Frageblock einreihen'
+                      : 'KI-Auftrag starten'
                 }}
               </button>
-              @if (aiProgress(); as progress) {
-                <div class="ai-progress" [class.failed]="progress.stage === 'ERROR'">
-                  <p id="ai-progress-status" role="status">
-                    <strong>{{ aiProgressLabel }}</strong>
-                    @if (progress.stage === 'GENERATING') {
-                      @if (progress.batch && progress.batches && progress.batches > 1) {
-                        <span> Abschnitt {{ progress.batch }} von {{ progress.batches }} · </span>
-                      }
-                      <span>
-                        {{ progress.cards }} von {{ aiItemCount }}
-                        {{ justOne ? 'Begriffen gefunden' : 'Karten erzeugt' }}</span
-                      >
-                    }
-                  </p>
-                  @if (aiBusy() || progress.stage === 'COMPLETED') {
-                    <ol class="ai-steps" aria-label="Verarbeitungsschritte">
-                      @for (step of aiSteps; track $index) {
-                        <li
-                          [class.done]="$index < aiStep"
-                          [class.active]="$index === aiStep"
-                          [attr.aria-current]="$index === aiStep ? 'step' : null"
-                        >
-                          <span aria-hidden="true">{{ $index < aiStep ? '✓' : $index + 1 }}</span
-                          >{{ step }}
-                        </li>
-                      }
-                    </ol>
-                    <progress
-                      [max]="aiItemCount"
-                      [attr.aria-label]="justOne ? 'Gefundene Begriffe' : 'Erzeugte Karten'"
-                      aria-describedby="ai-progress-status"
-                      [attr.value]="
-                        progress.stage === 'GENERATING' || progress.stage === 'COMPLETED'
-                          ? progress.cards
-                          : null
-                      "
-                    ></progress>
-                    <p class="ai-progress-hint">
-                      @if (progress.stage === 'GENERATING') {
-                        Danach werden alle Quellen geprüft.
-                      } @else if (progress.stage !== 'COMPLETED') {
-                        Für diesen Schritt ist die verbleibende Zeit noch nicht bekannt.
-                      }
-                    </p>
-                  }
-                  <div class="ai-progress-footer">
-                    <span>{{ aiElapsed() }} Sekunden vergangen</span>
-                    @if (aiBusy()) {
-                      <button type="button" (click)="cancelAi()">Abbrechen</button>
-                    }
-                  </div>
-                </div>
+              <p>
+                <a routerLink="/aiJobs">KI-Aufträge öffnen</a>
+                @if (aiJobs.activeCount()) {
+                  · {{ aiJobs.activeCount() }} von 5 Uploads aktiv
+                }
+              </p>
+              @if (aiNotice()) {
+                <p role="status">{{ aiNotice() }}</p>
               }
               @if (aiError()) {
                 <p role="alert" class="submit-error">{{ aiError() }}</p>
@@ -398,7 +356,7 @@
                           type="button"
                           class="design-button"
                           (click)="generateAi()"
-                          [disabled]="sourcesBusy"
+                          [disabled]="sourcesBusy || aiJobs.activeCount() >= 5"
                         >
                           Weiteren Block aus demselben PDF erzeugen
                         </button>
@@ -515,6 +473,12 @@
               <code>position</code> bei jedem neuen Titel wieder mit 1. Pro
               {{ justOne ? 'Kategorie sind sechs Begriffe' : 'Frage sind zwölf Karten' }} nötig.
             </p>
+            @if (!justOne) {
+              <p>
+                Die Spalte <code>mode</code> legt den Fragetyp pro Block fest. Eine Datei darf
+                <code>TRUE_FALSE</code>, <code>FREE_TEXT</code> und <code>ORDERING</code> mischen.
+              </p>
+            }
             <div class="file-field">
               <input
                 #csvInput
@@ -580,14 +544,19 @@
                           question.frage.trim() || (justOne ? 'Neue Begriffskarte' : 'Neue Frage')
                         }}</strong
                       >
-                      <small>{{
-                        questionComplete(question)
-                          ? 'Vollständig'
-                          : completedCards(question) +
-                            ' von ' +
-                            aiItemCount +
-                            (justOne ? ' Begriffen' : ' Karten')
-                      }}</small>
+                      <small>
+                        @if (!justOne) {
+                          {{ brainModeLabel(question.typ) }} ·
+                        }
+                        {{
+                          questionComplete(question)
+                            ? 'Vollständig'
+                            : completedCards(question) +
+                              ' von ' +
+                              aiItemCount +
+                              (justOne ? ' Begriffen' : ' Karten')
+                        }}
+                      </small>
                     </button>
                   </li>
                 }
@@ -683,16 +652,26 @@
                               <option [ngValue]="false">Falsch</option>
                             </select></label
                           >
-                        } @else {
-                          <label
-                            >Lösung<input
+                        } @else if (question.typ === 'ORDERING') {
+                          <label>
+                            Rang<input
                               required
-                              [type]="question.typ === 'ORDERING' ? 'number' : 'text'"
+                              type="number"
                               min="1"
                               max="12"
                               [name]="'solution' + questionKey(question) + '-' + ci"
                               [(ngModel)]="card.loesung"
-                          /></label>
+                            />
+                          </label>
+                        } @else {
+                          <label>
+                            Lösung<input
+                              required
+                              type="text"
+                              [name]="'solution' + questionKey(question) + '-' + ci"
+                              [(ngModel)]="card.loesung"
+                            />
+                          </label>
                         }
                         <div class="card-edit-actions">
                           <button
@@ -776,12 +755,6 @@
               <dt>Spiel</dt>
               <dd>{{ justOne ? 'Clue Jam' : 'Brain 12' }}</dd>
             </div>
-            @if (!justOne && creationMode === 'new-questions') {
-              <div>
-                <dt>Modus für neue Fragen</dt>
-                <dd>{{ modeLabel }}</dd>
-              </div>
-            }
             @if (subject.trim()) {
               <div>
                 <dt>Fach</dt>
@@ -819,7 +792,15 @@
               @for (question of reviewQuestions; track question; let index = $index) {
                 <li>
                   @if (questionComplete(question)) {
-                    <span>{{ index + 1 }}. {{ question.frage }} <small>Vollständig</small></span>
+                    <span>
+                      {{ index + 1 }}. {{ question.frage }}
+                      <small>
+                        @if (!justOne) {
+                          {{ brainModeLabel(question.typ) }} ·
+                        }
+                        Vollständig
+                      </small>
+                    </span>
                   } @else {
                     <button
                       type="button"

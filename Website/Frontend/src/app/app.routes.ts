@@ -41,6 +41,11 @@ export const routes: Routes = [
   { path: 'hosted', component: HostedSessions, canActivate: [authenticatedGuard] },
   { path: 'games', component: Games, canActivate: [authenticatedGuard] },
   { path: 'myGames', component: MyGames, canActivate: [teacherGuard] },
+  {
+    path: 'aiJobs',
+    loadComponent: () => import('./ai-jobs/ai-jobs').then((module) => module.AiJobs),
+    canActivate: [teacherGuard],
+  },
   { path: 'createGame', component: CreateGame, canActivate: [teacherGuard] },
   { path: '**', component: Start },
 ];

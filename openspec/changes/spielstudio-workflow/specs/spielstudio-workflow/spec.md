@@ -22,6 +22,12 @@ Das Spielstudio SHALL pro Frage oder Begriffskarte den Fortschritt anzeigen und 
 - **WHEN** mehrere Fragen hinzugefügt werden
 - **THEN** erscheinen sie in der Liste, können einzeln geöffnet werden und behalten beim Wechsel ihre Eingaben.
 
+#### Scenario: Brain-12-Fragetypen gemeinsam per CSV importieren
+- **WHEN** eine Brain-12-CSV vollständige Fragen der Typen `TRUE_FALSE`, `FREE_TEXT` und `ORDERING` enthält
+- **THEN** übernimmt das Spielstudio die Typen pro Frage unabhängig vom Modus für manuell angelegte Fragen
+- **AND** zeigt den Typ in der Prüfung und speichert jeden Block mit seinen typgerechten Lösungen
+- **AND** die Brain-12-Downloadvorlage enthält einen Beispielblock je Typ.
+
 #### Scenario: Entfernen und wiederherstellen
 - **WHEN** eine Frage oder Karte entfernt beziehungsweise geleert wird
 - **THEN** kann sie mit der bestehenden Wiederherstellungsfunktion im offenen Editor zurückgeholt werden.

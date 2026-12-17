@@ -4,6 +4,7 @@ import { Component } from '@angular/core';
 import { Router, provideRouter } from '@angular/router';
 import { AdminViewService } from './admin-view.service';
 import { AuthService, UserProfile } from './auth.service';
+import { ApiService } from './api.service';
 
 @Component({ template: '' })
 class Page {}
@@ -18,6 +19,7 @@ describe('App', () => {
       providers: [
         provideRouter([{ path: 'home', component: Page }]),
         { provide: AuthService, useValue: { loadProfile } },
+        { provide: ApiService, useValue: { request: vi.fn().mockResolvedValue([]) } },
       ],
     }).compileComponents();
   });
@@ -64,13 +66,16 @@ describe('App', () => {
       fixture.detectChanges();
       const navigation = fixture.nativeElement.querySelector('nav[aria-label="Hauptnavigation"]');
       const games = navigation.querySelector('a[href="/games"]');
+      const jobs = navigation.querySelector('a[href="/aiJobs"]');
       const myGames = navigation.querySelector('a[href="/myGames"]');
       expect(navigation.querySelector('a[href="/lobby"]')).toBeNull();
       if (role === 'STUDENT') {
         expect(myGames).toBeNull();
+        expect(jobs).toBeNull();
       } else {
         expect(games.nextElementSibling).toBe(myGames);
         expect(myGames.classList.contains('subnav-link')).toBe(true);
+        expect(jobs.textContent).toContain('KI-Aufträge');
       }
       if (role === 'ADMIN') {
         TestBed.inject(AdminViewService).select('STUDENT');

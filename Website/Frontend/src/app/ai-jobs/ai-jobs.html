@@ -1,0 +1,57 @@
+<main class="design-page jobs-page">
+  <header>
+    <div>
+      <h1>KI-Aufträge</h1>
+      <p>{{ queue.activeCount() }} von 5 Uploads aktiv</p>
+    </div>
+    <a class="design-button" routerLink="/createGame">Spielstudio öffnen</a>
+  </header>
+  @if (queue.error() || actionError()) {
+    <p role="alert">{{ actionError() || queue.error() }}</p>
+  }
+  @if (!queue.loaded() && !queue.jobs().length) {
+    <p role="status">KI-Aufträge werden geladen …</p>
+  } @else if (!queue.jobs().length && !queue.error()) {
+    <p>Du hast keine KI-Aufträge. Starte die Generierung mit einem PDF im Spielstudio.</p>
+  }
+  <ul class="job-list" aria-label="Deine KI-Aufträge">
+    @for (job of queue.jobs(); track job.id) {
+      <li>
+        <div>
+          <h2>{{ job.filename }}</h2>
+          <p>{{ job.kind === 'CLUE_JAM' ? 'Clue Jam' : 'Brain 12' }} · {{ job.gameTitle }}</p>
+        </div>
+        <div class="job-status">
+          <strong>{{ status(job) }}</strong>
+          @if (job.status === 'RUNNING' && job.progress; as progress) {
+            <p>
+              @if (progress.batch && progress.batches) {
+                Abschnitt {{ progress.batch }} von {{ progress.batches }} ·
+              }
+              {{ progress.cards }} von {{ job.kind === 'CLUE_JAM' ? 6 : 12 }}
+              {{ job.kind === 'CLUE_JAM' ? 'Begriffen' : 'Karten' }}
+            </p>
+          }
+          @if (job.message) {
+            <p>{{ job.message }}</p>
+          }
+        </div>
+        <div class="job-actions">
+          @if (job.status === 'COMPLETED') {
+            <a class="design-button" routerLink="/createGame" [queryParams]="{ aiJob: job.id }">
+              Vorschlag prüfen
+            </a>
+          }
+          <button
+            type="button"
+            class="design-button design-button--secondary"
+            [disabled]="busy() !== null"
+            (click)="remove(job)"
+          >
+            {{ isActiveJob(job) ? 'Abbrechen' : 'Entfernen' }}
+          </button>
+        </div>
+      </li>
+    }
+  </ul>
+</main>

@@ -166,6 +166,55 @@ class PdfSmart10StreamHttpTest {
         }
     }
 
+    @Test void jobEndpointsUseTheExistingTeacherAuthorizationAndPrivateDetails() throws Exception {
+        var user = new AppUser();
+        user.id = java.util.UUID.randomUUID();
+        user.active = true;
+        user.role = UserRole.TEACHER;
+        QuarkusMock.installMockForType(new AuthProvider() {
+            @Override public AuthenticatedUser currentUser(HttpHeaders headers) {
+                return new AuthenticatedUser("job-test", "test", "Test", null, UserRole.TEACHER);
+            }
+        }, AuthProvider.class);
+        QuarkusMock.installMockForType(new UserService() {
+            @Override public AppUser getOrCreateFromIdentity(AuthenticatedUser identity) { return user; }
+        }, UserService.class);
+        var input = PdfSmart10BatchTest.input(2, 10, 0, "2");
+        var server = new PdfSmart10BatchTest().server(false, false);
+        PdfSmart10Service service = ClientProxy.unwrap(generator);
+        String originalUrl = service.baseUrl;
+        String path = "/api/ai/smart10/jobs";
+        try {
+            service.baseUrl = PdfSmart10ProgressTest.url(server);
+            var submission = new PdfJobs.Submission(PdfJobs.Kind.CLUE_JAM, "Mein Spiel", "draft-1", input);
+            String id = given().contentType("application/json").body(submission).post(path).then()
+                    .statusCode(202).header("Cache-Control", "no-store").extract().path("id");
+            String detail = path + "/" + id;
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+            com.fasterxml.jackson.databind.JsonNode job;
+            do {
+                job = mapper.readTree(given().get(detail).then().statusCode(200).extract().asString());
+                if (job.path("status").asText().matches("COMPLETED|FAILED")) break;
+                Thread.sleep(25);
+            } while (System.nanoTime() < deadline);
+            assertEquals("COMPLETED", job.path("status").asText(), job.toString());
+            assertEquals("CLUE_JAM", job.path("result").path("proposal").path("kind").asText());
+            assertFalse(job.path("result").has("sourceId"));
+            var list = mapper.readTree(given().get(path).then().statusCode(200).extract().asString());
+            assertFalse(list.get(0).has("result"));
+            assertFalse(list.toString().contains("pdfBase64"));
+            var owner = user.id;
+            user.id = java.util.UUID.randomUUID();
+            given().get(detail).then().statusCode(404);
+            user.id = owner;
+            given().delete(detail).then().statusCode(204);
+            given().get(detail).then().statusCode(404);
+        } finally {
+            service.baseUrl = originalUrl;
+            server.stop(0);
+        }
+    }
+
     @Test void streamsBeforeCompletionAndProtectsTheEndpoint() throws Exception {
         var fixtures=new PdfSmart10Test();
         var input=new PdfSmart10Service.Input("test.pdf",Base64.getEncoder().encodeToString(fixtures.pdf()),"1-2");

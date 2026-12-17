@@ -63,7 +63,7 @@ public class PdfSmart10Service {
     @ConfigProperty(name="gamebased.ollama.model") String model;
     @ConfigProperty(name="gamebased.ollama.timeout-seconds", defaultValue="600") int timeout;
     @ConfigProperty(name="gamebased.ollama.num-thread", defaultValue="0") int numThread;
-    private final Semaphore slot = new Semaphore(1);
+    private final Semaphore slot = new Semaphore(1, true);
     private final ScheduledExecutorService deadlines = Executors.newSingleThreadScheduledExecutor(task -> {
         Thread thread = new Thread(task, "pdf-ai-deadline");
         thread.setDaemon(true);
@@ -144,6 +144,41 @@ public class PdfSmart10Service {
     }
 
     private Result generate(Input input, Consumer<Progress> progress, BenchmarkMode mode, boolean clueJam, UUID owner) {
+        checkInput(input, owner);
+        if (!tryModelSlot()) throw fail(429,"Die KI bearbeitet bereits einen Auftrag. Bitte später erneut versuchen.");
+        long start = System.nanoTime();
+        try {
+            report(progress, "EXTRACTING", 0);
+            return generatePrepared(prepare(input, owner), progress, mode, clueJam, owner, start);
+        } finally { slot.release(); }
+    }
+
+    private boolean tryModelSlot() {
+        try {
+            return slot.tryAcquire(0, TimeUnit.SECONDS);
+        } catch (InterruptedException error) {
+            Thread.currentThread().interrupt();
+            throw fail(503, "Die KI-Anfrage wurde unterbrochen.");
+        }
+    }
+
+    record Prepared(PdfSourceCache.Source source, String sourceId, PdfNovelty exclusions) { }
+
+    Prepared prepare(Input input, UUID owner) {
+        checkInput(input, owner);
+        return new Prepared(input.sourceId() == null ? readUpload(input) : sources.get(input.sourceId(), owner),
+                input.sourceId(), owner == null ? PdfNovelty.empty() : PdfNovelty.from(input.exclude()));
+    }
+
+    Result runJob(Prepared prepared, Consumer<Progress> progress, boolean clueJam, UUID owner) throws InterruptedException {
+        slot.acquire();
+        try {
+            report(progress, "EXTRACTING", 0);
+            return generatePrepared(prepared, progress, BenchmarkMode.AUTO, clueJam, clueJam ? null : owner, System.nanoTime());
+        } finally { slot.release(); }
+    }
+
+    private void checkInput(Input input, UUID owner) {
         if (!enabled) throw fail(503,"Die PDF-KI ist auf diesem Server noch nicht eingerichtet.");
         if (input == null) throw fail(400, "Bitte eine PDF-Datei mit höchstens 10 MiB auswählen.");
         boolean reuse = input.sourceId() != null;
@@ -152,12 +187,14 @@ public class PdfSmart10Service {
         if (!reuse && (input.filename()==null || !input.filename().toLowerCase(Locale.ROOT).endsWith(".pdf")
                 || input.filename().length()>200 || input.pdfBase64()==null || input.pdfBase64().length()>MAX_BASE64_CHARS))
             throw fail(400,"Bitte eine PDF-Datei mit höchstens 10 MiB auswählen.");
-        var exclusions = owner == null ? PdfNovelty.empty() : PdfNovelty.from(input.exclude());
-        if (!slot.tryAcquire()) throw fail(429,"Die KI bearbeitet bereits einen Auftrag. Bitte später erneut versuchen.");
-        long start=System.nanoTime();
+    }
+
+    private Result generatePrepared(Prepared prepared, Consumer<Progress> progress, BenchmarkMode mode,
+                                    boolean clueJam, UUID owner, long start) {
+        var source = prepared.source();
+        var exclusions = prepared.exclusions();
+        boolean reuse = prepared.sourceId() != null;
         try {
-            report(progress, "EXTRACTING", 0);
-            var source = reuse ? sources.get(input.sourceId(), owner) : readUpload(input);
             var pages = source.pages();
             JsonNode schema=mapper.readTree(resource("smart10.schema.json"));
             String systemTemplate = resource("smart10-system.txt");
@@ -283,7 +320,7 @@ public class PdfSmart10Service {
                 warnings.addFirst("PDF-Seiten ohne ausreichend auslesbaren Text übersprungen: "
                         + String.join(", ", source.skipped().stream().map(String::valueOf).toList()) + ".");
             remaining(start);
-            String sourceId = owner == null ? null : reuse ? input.sourceId() : sources.put(owner, source);
+            String sourceId = owner == null ? null : sources.retain(prepared.sourceId(), owner, source);
             return new Result(proposal, source.filename(), source.sha256(), model, (System.nanoTime()-start)/1e9, warnings, sourceId);
         } catch(CancellationException error) { throw fail(503,"Die KI-Anfrage wurde unterbrochen."); }
         catch(WebApplicationException error) { throw error; }
@@ -292,10 +329,9 @@ public class PdfSmart10Service {
         catch(java.net.ConnectException error) { throw fail(503,"Ollama ist nicht erreichbar. Bitte den lokalen Ollama-Dienst starten."); }
         catch(IOException error) { throw fail(502,"Die KI-Antwort konnte nicht gelesen werden oder Ollama ist nicht erreichbar."); }
         catch(Exception error) { throw fail(502,"Die KI konnte keinen gültigen Vorschlag erzeugen."); }
-        finally { slot.release(); }
     }
 
-    private static PdfSourceCache.Source readUpload(Input input) throws Exception {
+    private static PdfSourceCache.Source readUpload(Input input) {
         byte[] data;
         try { data = Base64.getDecoder().decode(input.pdfBase64()); }
         catch (IllegalArgumentException invalid) { throw fail(400, "Ungültiger PDF-Upload."); }
@@ -303,8 +339,16 @@ public class PdfSmart10Service {
             throw fail(400, "Die PDF-Datei darf höchstens 10 MiB groß sein.");
         var extraction = extractSelection(data, input.pages());
         return new PdfSourceCache.Source(input.filename(),
-                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data)),
+                sha256(data),
                 extraction.pages(), extraction.skipped());
+    }
+
+    private static String sha256(byte[] data) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));
+        } catch (java.security.NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
+        }
     }
 
     private static String singlePrompt(String excerpt, JsonNode schema) {

@@ -26,6 +26,14 @@ final class PdfSourceCache {
         return id;
     }
 
+    synchronized String retain(String id, UUID owner, Source source) {
+        purge();
+        Entry previous = entries.get(id);
+        if (previous == null || !previous.owner().equals(owner)) return put(owner, source);
+        get(id, owner);
+        return id;
+    }
+
     synchronized Source get(String id, UUID owner) {
         Entry entry = lookup(id, owner);
         entries.remove(id);

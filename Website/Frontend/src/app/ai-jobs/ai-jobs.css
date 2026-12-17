@@ -1,0 +1,54 @@
+.jobs-page {
+  max-width: 70rem;
+  margin-inline: auto;
+}
+header,
+.job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-family: var(--app-display);
+}
+h2 {
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+p {
+  margin-top: 0.3rem;
+}
+.job-list {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.job-list li {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) auto;
+  gap: 1rem;
+  background: var(--app-paper);
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  padding: 1rem;
+}
+.job-status {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .job-list li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .job-actions {
+    justify-content: flex-start;
+  }
+}
