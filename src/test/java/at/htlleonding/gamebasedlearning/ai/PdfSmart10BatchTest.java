@@ -273,6 +273,31 @@ class PdfSmart10BatchTest {
         }
     }
 
+    @Test
+    void longBrain12FollowUpUsesOneNewHeadingAndAcceptedStatements() throws Exception {
+        var service = fixtures.service();
+        var server = server(false, false);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        var owner = java.util.UUID.randomUUID();
+        try {
+            var initial = service.generateFromSource(input(3, 52), null, owner);
+            requests.clear();
+            var exclude = new PdfSmart10Service.Exclude(List.of(initial.proposal().path("question").asText()), List.of());
+            var followUp = service.generateFromSource(
+                    new PdfSmart10Service.Input(null, null, null, initial.sourceId(), exclude), null, owner);
+            assertEquals(3, requests.size());
+            assertEquals("Welche anderen Fakten stehen im Material?", followUp.proposal().path("question").asText());
+            assertTrue(requests.getFirst().path("format").path("properties").has("question"));
+            assertTrue(requests.subList(1, 3).stream().allMatch(request ->
+                    !request.path("format").path("properties").has("question")
+                            && prompt(request).contains("Welche anderen Fakten stehen im Material?")
+                            && prompt(request).contains("Eindeutige Aussage Nummer 1")));
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
     private HttpServer server(boolean alwaysInvalid) throws Exception {
         return server(alwaysInvalid, true);
     }
@@ -286,7 +311,8 @@ class PdfSmart10BatchTest {
                 int attempt = requests.size();
                 var result = fixtures.mapper.createObjectNode();
                 if (request.path("format").path("properties").has("question"))
-                    result.put("title", "Testwissen").put("question", QUESTION);
+                    result.put("title", "Testwissen").put("question",
+                            prompt(request).contains("- Frage: ") ? "Welche anderen Fakten stehen im Material?" : QUESTION);
                 var cards = result.putArray("cards");
                 String prompt = prompt(request);
                 var facts = FACT.matcher(prompt);

@@ -217,7 +217,8 @@
                 @if (justOne) {
                   Die KI schlägt eine Clue-Jam-Karte mit sechs Begriffen aus deinem PDF vor.
                 } @else {
-                  Die KI schlägt eine Frage mit zwölf Wahr/Falsch-Karten aus deinem PDF vor.
+                  Erstelle aus einem PDF einen oder mehrere Frageblöcke mit je zwölf
+                  Wahr/Falsch-Karten.
                 }
               </p>
               <div class="form-grid">
@@ -249,7 +250,7 @@
                   <select
                     name="aiPageScope"
                     [(ngModel)]="aiPageScope"
-                    (ngModelChange)="resetAiPreview()"
+                    (ngModelChange)="changeAiPages()"
                     [disabled]="aiBusy()"
                   >
                     <option value="all">Ganzes PDF</option>
@@ -262,7 +263,7 @@
                     <input
                       name="aiPages"
                       [(ngModel)]="aiPages"
-                      (ngModelChange)="resetAiPreview()"
+                      (ngModelChange)="changeAiPages()"
                       [disabled]="aiBusy()"
                       placeholder="1-5 oder 1,3"
                     />
@@ -273,13 +274,25 @@
                 Das PDF darf bis zu 200 Seiten haben. Bei sehr viel Text wähle einen kleineren
                 Seitenbereich. Die PDF-Datei wird nicht gespeichert.
               </p>
+              @if (canReuseBrainSource) {
+                <p>
+                  Für weitere Blöcke wird der ausgelesene Text dieses Seitenbereichs
+                  wiederverwendet.
+                </p>
+              }
               <button
                 type="button"
                 class="design-button"
                 (click)="generateAi()"
                 [disabled]="sourcesBusy || !aiFile"
               >
-                {{ aiBusy() ? 'KI erstellt Vorschlag …' : 'KI-Vorschlag erzeugen' }}
+                {{
+                  aiBusy()
+                    ? 'KI erstellt Vorschlag …'
+                    : canReuseBrainSource
+                      ? 'Weiteren Frageblock erzeugen'
+                      : 'KI-Vorschlag erzeugen'
+                }}
               </button>
               @if (aiProgress(); as progress) {
                 <div class="ai-progress" [class.failed]="progress.stage === 'ERROR'">
@@ -380,6 +393,16 @@
                   <div class="bottom-actions">
                     @if (aiImported()) {
                       <a href="#question-editor">Übernommene Fragen bearbeiten</a>
+                      @if (canReuseBrainSource) {
+                        <button
+                          type="button"
+                          class="design-button"
+                          (click)="generateAi()"
+                          [disabled]="sourcesBusy"
+                        >
+                          Weiteren Block aus demselben PDF erzeugen
+                        </button>
+                      }
                     }
                     <button type="button" (click)="downloadAi()">
                       Quellen-Nachweis herunterladen (JSON)

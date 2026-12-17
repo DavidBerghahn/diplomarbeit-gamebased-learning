@@ -31,10 +31,17 @@ public class PdfSmart10Resource {
         return generator.generate(input);
     }
 
-    void authorize(HttpHeaders headers) {
+    AppUser authorize(HttpHeaders headers) {
         var user=users.getOrCreateFromIdentity(auth.currentUser(headers));
         if(!user.active || (user.role!=UserRole.TEACHER && user.role!=UserRole.ADMIN))
             throw PdfSmart10Service.fail(403,"Nur aktive Lehrkräfte und Admins dürfen KI-Fragen erstellen.");
+        return user;
+    }
+
+    @DELETE
+    @Path("/smart10/sources/{sourceId}")
+    public void deleteSource(@Context HttpHeaders headers, @PathParam("sourceId") String sourceId) {
+        generator.deleteSource(sourceId, authorize(headers).id);
     }
 
     public record Event(String type, PdfSmart10Service.Progress progress,
@@ -62,7 +69,7 @@ public class PdfSmart10Resource {
 
     private Multi<Event> streamProposal(HttpHeaders headers, HttpServerResponse response,
                                         PdfSmart10Service.Input input, boolean clueJam) {
-        authorize(headers);
+        var owner = authorize(headers).id;
         response.putHeader("Cache-Control", "no-store, no-transform");
         response.putHeader("X-Accel-Buffering", "no");
         return Multi.createFrom().emitter(emitter -> {
@@ -71,7 +78,7 @@ public class PdfSmart10Resource {
                     java.util.function.Consumer<PdfSmart10Service.Progress> progress =
                             value -> emitter.emit(new Event("progress", value, null, null, null));
                     var result = clueJam ? generator.generateClueJam(input, progress)
-                            : generator.generate(input, progress);
+                            : generator.generateFromSource(input, progress, owner);
                     emitter.emit(new Event("complete", null, result, null, null));
                 } catch(WebApplicationException error) {
                     Object entity = error.getResponse().getEntity();

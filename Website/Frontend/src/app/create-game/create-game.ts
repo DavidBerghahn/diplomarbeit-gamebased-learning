@@ -58,6 +58,7 @@ interface AiResult<P> {
   model: string;
   seconds: number;
   warnings: string[];
+  sourceId?: string;
 }
 
 export type AiProposal = AiResult<{
@@ -170,6 +171,7 @@ export class CreateGame implements OnInit {
   selectedQuestions = new Set<number>();
   readonly aiMaxPdfMiB = 10;
   aiFile: File | null = null;
+  private readonly brainSource = signal<{ id: string; pages?: string } | null>(null);
   aiPageScope: 'all' | 'range' = 'all';
   aiPages = '';
   readonly aiBusy = signal(false);
@@ -409,9 +411,18 @@ export class CreateGame implements OnInit {
     return this.justOne ? CLUE_JAM_WORD_COUNT : 12;
   }
 
+  get canReuseBrainSource(): boolean {
+    const source = this.brainSource();
+    return !this.justOne && !!source && source.pages === this.aiPageSelection;
+  }
+
+  private get aiPageSelection(): string | undefined {
+    return this.aiPageScope === 'range' ? this.aiPages.trim() : undefined;
+  }
+
   get aiSteps(): string[] {
     return [
-      'PDF auslesen',
+      'PDF-Text bereitstellen',
       'KI vorbereiten',
       this.justOne ? '6 Begriffe finden' : '12 Karten erstellen',
       'Quellen prüfen',
@@ -435,7 +446,10 @@ export class CreateGame implements OnInit {
   }
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.aiAbort?.abort());
+    this.destroyRef.onDestroy(() => {
+      this.aiAbort?.abort();
+      this.releaseBrainSource();
+    });
   }
 
   get aiProgressLabel(): string {
@@ -444,7 +458,9 @@ export class CreateGame implements OnInit {
       case 'READING':
         return 'PDF wird hochgeladen …';
       case 'EXTRACTING':
-        return 'Ausgewählte PDF-Seiten werden ausgelesen …';
+        return this.canReuseBrainSource
+          ? 'Vorhandener PDF-Text wird geladen …'
+          : 'Ausgewählte PDF-Seiten werden ausgelesen …';
       case 'PREPARING':
         return 'KI wird vorbereitet und liest den Text …';
       case 'GENERATING':
@@ -473,6 +489,7 @@ export class CreateGame implements OnInit {
   }
   chooseAiPdf(event: Event): void {
     if (this.aiBusy()) return;
+    this.releaseBrainSource();
     this.aiFile = (event.target as HTMLInputElement).files?.[0] ?? null;
     this.resetAiPreview();
     if (
@@ -485,8 +502,66 @@ export class CreateGame implements OnInit {
     }
   }
   clearAiSelection(): void {
+    this.releaseBrainSource();
     this.aiFile = null;
     this.resetAiPreview();
+  }
+
+  changeAiPages(): void {
+    this.releaseBrainSource();
+    this.resetAiPreview();
+  }
+
+  private releaseBrainSource(): void {
+    const source = this.brainSource();
+    this.brainSource.set(null);
+    if (source)
+      void this.api
+        .request<void>(
+          '/api/ai/smart10/sources/' + encodeURIComponent(source.id),
+          undefined,
+          'DELETE',
+        )
+        .catch(() => undefined);
+  }
+
+  private brainExclusions(): { questions: string[]; statements: string[] } {
+    const texts = (entries: string[]) => [
+      ...new Set(entries.map((text) => text.trim()).filter(Boolean)),
+    ];
+    const current = [...this.questions, ...this.removedQuestions().map((entry) => entry.question)];
+    const all = current.flatMap((question) => {
+      const original = this.aiOriginals.get(question);
+      return original ? [question, original] : [question];
+    });
+    return {
+      questions: texts(all.map((question) => question.frage)),
+      statements: texts([
+        ...all.flatMap((question) => question.karten?.map((card) => card.text) ?? []),
+        ...current.flatMap((question) =>
+          Array.from(this.clearedCards.get(question)?.values() ?? [], (card) => card.text),
+        ),
+      ]),
+    };
+  }
+
+  private repeatsBrainContent(proposal: AiProposal['proposal']): boolean {
+    const normalize = (text: string) =>
+      text
+        .normalize('NFKC')
+        .toLowerCase()
+        .replace(/[\p{P}\p{Z}\s]+/gu, ' ')
+        .trim();
+    const exclude = this.brainExclusions();
+    const question = normalize(proposal.question);
+    if (exclude.questions.some((previous) => normalize(previous) === question)) return true;
+    const statements = new Set(exclude.statements.map(normalize));
+    for (const card of proposal.cards) {
+      const statement = normalize(card.statement);
+      if (statements.has(statement)) return true;
+      statements.add(statement);
+    }
+    return false;
   }
 
   resetAiPreview(): void {
@@ -502,19 +577,23 @@ export class CreateGame implements OnInit {
     if (this.aiBusy() || !this.supportsAi || !this.usesEditor) return;
     this.aiError.set('');
     const file = this.aiFile;
-    const pages = this.aiPageScope === 'range' ? this.aiPages.trim() : undefined;
+    const pages = this.aiPageSelection;
     if (!file || pages === '') {
       this.aiError.set(!file ? 'Bitte ein PDF auswählen.' : 'Bitte einen Seitenbereich angeben.');
       return;
     }
     const clueJam = this.justOne;
+    const reuse = this.canReuseBrainSource ? this.brainSource() : null;
+    const exclude = clueJam ? undefined : this.brainExclusions();
+    const exclusions =
+      exclude && (exclude.questions.length || exclude.statements.length) ? { exclude } : {};
     this.aiBusy.set(true);
     this.aiResult.set(null);
     this.aiReviewed = false;
     this.aiImported.set(false);
     const abort = new AbortController();
     this.aiAbort = abort;
-    this.aiProgress.set({ stage: 'READING', cards: 0 });
+    this.aiProgress.set({ stage: reuse ? 'PREPARING' : 'READING', cards: 0 });
     this.aiElapsed.set(0);
     const started = Date.now();
     const clock = setInterval(
@@ -529,23 +608,45 @@ export class CreateGame implements OnInit {
       660_000,
     );
     try {
-      const pdfBase64 = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result).split(',')[1]);
-        reader.onerror = () => reject(new Error('PDF konnte nicht gelesen werden.'));
-        reader.readAsDataURL(file);
-      });
+      const body = reuse
+        ? { sourceId: reuse.id, ...exclusions }
+        : {
+            filename: file.name,
+            pdfBase64: await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result).split(',')[1]);
+              reader.onerror = () => reject(new Error('PDF konnte nicht gelesen werden.'));
+              reader.readAsDataURL(file);
+            }),
+            ...(pages === undefined ? {} : { pages }),
+            ...exclusions,
+          };
       abort.signal.throwIfAborted();
       await this.api.stream<AiEvent>(
         clueJam ? '/api/ai/clue-jam/stream' : '/api/ai/smart10/stream',
-        { filename: file.name, pdfBase64, ...(pages === undefined ? {} : { pages }) },
+        body,
         (event) => {
           if (abort.signal.aborted || this.destroyRef.destroyed) return;
-          if (event.type === 'error') throw new Error(event.message);
+          if (event.type === 'error') {
+            if (reuse && event.status === 410) {
+              this.brainSource.set(null);
+              throw new Error(
+                'Der PDF-Text ist nicht mehr verfügbar. Erzeuge einen neuen Vorschlag, um dieselbe Datei erneut auszulesen.',
+              );
+            }
+            throw new Error(event.message);
+          }
           if (event.type === 'progress') this.aiProgress.set(event.progress);
           if (event.type === 'complete') {
             if ((event.result.proposal.kind === 'CLUE_JAM') !== clueJam)
               throw new Error('Der KI-Vorschlag passt nicht zum ausgewählten Spiel.');
+            if (event.result.proposal.kind !== 'CLUE_JAM') {
+              if (event.result.sourceId) this.brainSource.set({ id: event.result.sourceId, pages });
+              if (this.repeatsBrainContent(event.result.proposal))
+                throw new Error(
+                  'Der Vorschlag enthält eine bereits verwendete Frage oder Aussage.',
+                );
+            }
             this.aiResult.set(event.result);
             this.aiProgress.set({ stage: 'COMPLETED', cards: this.aiItemCount });
           }
@@ -593,6 +694,10 @@ export class CreateGame implements OnInit {
     )
       return;
     const proposal = result.proposal;
+    if (proposal.kind !== 'CLUE_JAM' && this.repeatsBrainContent(proposal)) {
+      this.aiError.set('Der Vorschlag enthält eine bereits verwendete Frage oder Aussage.');
+      return;
+    }
     this.questions = this.questions.filter((q) => this.hasQuestionContent(q));
     const question: Question =
       proposal.kind === 'CLUE_JAM'
@@ -627,7 +732,9 @@ export class CreateGame implements OnInit {
     const result = this.aiResult();
     if (!result) return;
     const url = URL.createObjectURL(
-      new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' }),
+      new Blob([JSON.stringify({ ...result, sourceId: undefined }, null, 2)], {
+        type: 'application/json',
+      }),
     );
     const link = document.createElement('a');
     link.href = url;
@@ -717,6 +824,7 @@ export class CreateGame implements OnInit {
   }
   selectGameType(type: 'smart10' | 'just-one'): void {
     if (this.aiBusy() || type === this.selectedGameType) return;
+    this.clearAiSelection();
     this.selectedGameType = type;
     this.loadedCopyId = '';
     this.activateDraft();

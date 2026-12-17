@@ -42,7 +42,7 @@ class PdfSmart10StreamHttpTest {
         var interrupted=new CountDownLatch(1);
         var release=new CountDownLatch(1);
         QuarkusMock.installMockForType(new PdfSmart10Service() {
-            @Override public Result generate(Input input,java.util.function.Consumer<Progress> progress) {
+            @Override Result generateFromSource(Input input,java.util.function.Consumer<Progress> progress, java.util.UUID owner) {
                 progress.accept(new Progress("PREPARING",0));
                 try {release.await(30,TimeUnit.SECONDS);}
                 catch(InterruptedException error) {interrupted.countDown();Thread.currentThread().interrupt();}
@@ -170,7 +170,7 @@ class PdfSmart10StreamHttpTest {
         var fixtures=new PdfSmart10Test();
         var input=new PdfSmart10Service.Input("test.pdf",Base64.getEncoder().encodeToString(fixtures.pdf()),"1-2");
         AtomicBoolean signedIn=new AtomicBoolean();
-        var user=new AppUser();user.active=true;user.role=UserRole.TEACHER;
+        var user=new AppUser();user.active=true;user.role=UserRole.TEACHER;user.id=java.util.UUID.randomUUID();
         QuarkusMock.installMockForType(new AuthProvider() {
             @Override public AuthenticatedUser currentUser(HttpHeaders headers) {
                 if(!signedIn.get()) throw new NotAuthorizedException("Bearer");
@@ -223,6 +223,7 @@ class PdfSmart10StreamHttpTest {
             assertEquals("no",response.headers().firstValue("X-Accel-Buffering").orElse(""));
             try(var reader=new BufferedReader(new InputStreamReader(response.body(),StandardCharsets.UTF_8))) {
                 boolean intermediate=false,complete=false;
+                String sourceId = null;
                 String line;
                 while((line=reader.readLine())!=null) {
                     if(!line.startsWith("data:")) continue;
@@ -233,9 +234,14 @@ class PdfSmart10StreamHttpTest {
                     }
                     if(event.path("type").asText().equals("complete")) {
                         complete=true;assertEquals(12,event.path("result").path("proposal").path("cards").size());
+                        sourceId = event.path("result").path("sourceId").asText();
                     }
                 }
                 assertTrue(intermediate);assertTrue(complete);
+                assertNotNull(sourceId);
+                java.util.UUID.fromString(sourceId);
+                given().delete("/api/ai/smart10/sources/{sourceId}", sourceId).then().statusCode(204);
+                given().delete("/api/ai/smart10/sources/{sourceId}", sourceId).then().statusCode(410);
             }
         } finally {release.countDown();service.baseUrl=originalUrl;server.stop(0);}
     }

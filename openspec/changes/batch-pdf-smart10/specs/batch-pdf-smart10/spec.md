@@ -43,3 +43,24 @@ Das System SHALL textreiche Seitenauszüge innerhalb eines begrenzten Eingabebud
 
 - **WHEN** Upload, Seitenzahl oder extrahierter Text die festgelegte Grenze überschreitet
 - **THEN** erhält die Lehrkraft eine verständliche Meldung, bevor Ollama aufgerufen wird.
+
+### Requirement: Weitere Frageblöcke aus demselben Auszug
+
+Der Brain-12-Editor SHALL weitere Blöcke aus dem aktuell ausgewählten PDF-Auszug ermöglichen. Nach der ersten erfolgreichen Generierung bleibt ausschließlich der ausgewählte Text für Folgeanfragen vorübergehend im Arbeitsspeicher verfügbar.
+
+#### Scenario: Ein zweiter Block aus demselben Auszug
+
+- **WHEN** eine Lehrkraft mit einer gültigen Referenz einen weiteren Frageblock anfordert
+- **THEN** überträgt der Editor den PDF-Inhalt nicht erneut und sendet vorhandene Fragen und Aussagen als Ausschlussliste
+- **AND** der Vorschlag enthält eine neue Frage und zwölf neue Aussagen mit PDF-Quellen.
+
+#### Scenario: Der Auszug liefert keine ausreichenden neuen Inhalte
+
+- **WHEN** die KI auch nach der begrenzten Wiederholung keinen vollständigen Vorschlag ohne erkannte Wiederholungen erzeugt
+- **THEN** meldet der Editor den Fehler und erhält die bisherigen Frageblöcke.
+
+#### Scenario: Referenz ist abgelaufen oder gehört einem anderen Konto
+
+- **WHEN** eine Referenz nicht mehr verfügbar oder der anfragenden Lehrkraft nicht zugeordnet ist
+- **THEN** gibt der Server keinen PDF-Text und keinen Vorschlag für diese Referenz zurück
+- **AND** der Editor lädt die Datei erst nach einem erneuten Klick auf die Generierung wieder hoch.

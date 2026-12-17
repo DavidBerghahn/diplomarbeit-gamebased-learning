@@ -33,7 +33,7 @@ describe('CreateGame', () => {
         },
         {
           provide: ApiService,
-          useValue: { request: vi.fn(), stream: vi.fn() },
+          useValue: { request: vi.fn().mockResolvedValue(undefined), stream: vi.fn() },
         },
       ],
     }).compileComponents();
@@ -375,8 +375,8 @@ describe('CreateGame', () => {
     expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
   });
 
-  function importProposal(): void {
-    component.aiResult.set(proposal);
+  function importProposal(result = proposal): void {
+    component.aiResult.set(result);
     component.aiReviewed = true;
     component.importAi();
   }
@@ -556,7 +556,18 @@ describe('CreateGame', () => {
     component.chooseAiPdf({
       target: { files: [new File(['PDF'], 'zweite.pdf')] },
     } as unknown as Event);
-    importProposal();
+    importProposal({
+      ...proposal,
+      filename: 'zweite.pdf',
+      proposal: {
+        ...proposal.proposal,
+        question: 'Welche Aussagen gelten im zweiten Dokument?',
+        cards: proposal.proposal.cards.map((card) => ({
+          ...card,
+          statement: 'Neuer Punkt: ' + card.statement,
+        })),
+      },
+    });
     expect(component.questions).toHaveLength(2);
     expect(component.questions[0]).toBe(original);
     component.restoreEmptyCards(original);
@@ -680,6 +691,118 @@ describe('CreateGame', () => {
     expect(fixture.nativeElement.querySelectorAll('.ai-cards li')).toHaveLength(12);
     expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain('PDF-Seite 1');
     expect(component.questions[0].frage).toBe('');
+  });
+
+  it('uses the PDF text reference and current questions to generate another Brain 12 block', async () => {
+    openContents();
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
+    const api = TestBed.inject(ApiService);
+    const stream = vi.mocked(api.stream);
+    const first = { ...proposal, sourceId: 'pdf-source' };
+    const second: AiProposal = {
+      ...first,
+      proposal: {
+        ...first.proposal,
+        question: 'Welche Aussagen gelten für den zweiten Abschnitt?',
+        cards: first.proposal.cards.map((card, index) => ({
+          ...card,
+          statement: 'Neuer Inhalt ' + (index + 1),
+        })),
+      },
+    };
+    stream
+      .mockImplementationOnce(async (_path, _body, notify) => {
+        (notify as (event: AiEvent) => void)({ type: 'complete', result: first });
+      })
+      .mockImplementationOnce(async (_path, _body, notify) => {
+        (notify as (event: AiEvent) => void)({ type: 'complete', result: second });
+      });
+
+    await component.generateAi();
+    component.aiReviewed = true;
+    component.importAi();
+    fixture.detectChanges();
+    const nextBlock = Array.from(
+      fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Weiteren Block aus demselben PDF'));
+    expect(nextBlock).toBeDefined();
+    nextBlock!.click();
+    await vi.waitFor(() => expect(component.aiResult()).toEqual(second));
+    expect(stream.mock.calls[0][1]).toEqual({ filename: 'unterricht.pdf', pdfBase64: 'UERG' });
+    expect(stream.mock.calls[1][1]).toEqual({
+      sourceId: 'pdf-source',
+      exclude: {
+        questions: [first.proposal.question],
+        statements: first.proposal.cards.map((card) => card.statement),
+      },
+    });
+
+    component.aiReviewed = true;
+    component.importAi();
+    expect(component.questions.map((question) => question.frage)).toEqual([
+      first.proposal.question,
+      second.proposal.question,
+    ]);
+    component.changeAiPages();
+    expect(api.request).toHaveBeenCalledWith(
+      '/api/ai/smart10/sources/pdf-source',
+      undefined,
+      'DELETE',
+    );
+    expect(component.canReuseBrainSource).toBe(false);
+  });
+
+  it('blocks a duplicate received during generation and recovers when the source has expired', async () => {
+    component.aiFile = new File(['PDF'], 'unterricht.pdf');
+    component.questions[0].frage = 'Manuelle Frage';
+    component.questions[0].karten![0].text = 'AUSSAGE 1!';
+    component.clearCard(component.questions[0], component.questions[0].karten![0]);
+    expect(component.questions[0].karten![0].text).toBe('');
+    const stream = vi.mocked(TestBed.inject(ApiService).stream);
+    stream
+      .mockImplementationOnce(async (_path, _body, notify) => {
+        (notify as (event: AiEvent) => void)({
+          type: 'complete',
+          result: { ...proposal, sourceId: 'pdf-source' },
+        });
+      })
+      .mockImplementationOnce(async (_path, _body, notify) => {
+        (notify as (event: AiEvent) => void)({ type: 'error', status: 410, message: 'Abgelaufen' });
+      })
+      .mockImplementationOnce(async (_path, _body, notify) => {
+        (notify as (event: AiEvent) => void)({
+          type: 'complete',
+          result: {
+            ...proposal,
+            sourceId: 'new-source',
+            proposal: {
+              ...proposal.proposal,
+              cards: proposal.proposal.cards.map((card) => ({
+                ...card,
+                statement: 'Neu: ' + card.statement,
+              })),
+            },
+          },
+        });
+      });
+
+    await component.generateAi();
+    expect(stream.mock.calls[0][1]).toMatchObject({
+      exclude: { statements: ['AUSSAGE 1!'] },
+    });
+    expect(component.aiResult()).toBeNull();
+    expect(component.aiError()).toContain('bereits verwendete Frage oder Aussage');
+    expect(component.canReuseBrainSource).toBe(true);
+    await component.generateAi();
+    expect(component.aiError()).toContain('erneut auszulesen');
+    expect(component.canReuseBrainSource).toBe(false);
+    expect(stream).toHaveBeenCalledTimes(2);
+    await component.generateAi();
+    expect(stream.mock.calls[2][1]).toMatchObject({
+      filename: 'unterricht.pdf',
+      pdfBase64: 'UERG',
+    });
+    expect(component.aiResult()?.sourceId).toBe('new-source');
   });
 
   it('defaults to the whole PDF and exposes the optional range in the editor', async () => {

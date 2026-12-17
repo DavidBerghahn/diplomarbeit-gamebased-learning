@@ -12,3 +12,9 @@
 
 - [x] 2.1 Mehrabschnittsregression sowie bestehende KI- und Editorpfade prüfen.
 - [ ] 2.2 Leistung mit echtem Ollama auf LeoCloud vergleichen.
+
+## 3. Weitere Frageblöcke
+
+- [x] 3.1 Gewählten PDF-Text kurzzeitig und kontogebunden für weitere Brain-12-Blöcke bereithalten.
+- [x] 3.2 Vorhandene Fragen und Aussagen beim Prompt und bei der Abschlussprüfung berücksichtigen.
+- [x] 3.3 Wiederverwendung ohne Datei-Transfer, Duplikatfehler und Freigabe mit Frontend- und Backendtests prüfen.

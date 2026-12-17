@@ -71,8 +71,18 @@ public class PdfSmart10Service {
     });
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER).build();
-    public record Input(String filename, String pdfBase64, String pages) { }
-    public record Result(JsonNode proposal, String filename, String sha256, String model, double seconds, List<String> warnings) { }
+    public record Exclude(List<String> questions, List<String> statements) { }
+    public record Input(String filename, String pdfBase64, String pages, String sourceId, Exclude exclude) {
+        public Input(String filename, String pdfBase64, String pages) {
+            this(filename, pdfBase64, pages, null, null);
+        }
+    }
+    public record Result(JsonNode proposal, String filename, String sha256, String model, double seconds,
+                         List<String> warnings, @JsonInclude(JsonInclude.Include.NON_NULL) String sourceId) {
+        public Result(JsonNode proposal, String filename, String sha256, String model, double seconds, List<String> warnings) {
+            this(proposal, filename, sha256, model, seconds, warnings, null);
+        }
+    }
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Progress(String stage, int cards, Integer batch, Integer batches, Boolean retry) {
         public Progress(String stage, int cards) { this(stage, cards, null, null, null); }
@@ -86,14 +96,21 @@ public class PdfSmart10Service {
 
     record Batch(Map<Integer,String> pages, int first, int size) { }
 
-    private static final class InvalidProposal extends WebApplicationException {
+    static final class InvalidProposal extends WebApplicationException {
         InvalidProposal(String message) {
             super(Response.status(502).entity(Map.of("message", message)).build());
         }
     }
 
+    private final PdfSourceCache sources = new PdfSourceCache();
+
+    @jakarta.annotation.PostConstruct
+    void scheduleSourceCleanup() {
+        deadlines.scheduleWithFixedDelay(sources::purge, 1, 1, TimeUnit.MINUTES);
+    }
+
     @PreDestroy
-    void close() { deadlines.shutdownNow(); }
+    void close() { deadlines.shutdownNow(); sources.clear(); }
 
     static WebApplicationException fail(int status, String message) {
         return new WebApplicationException(Response.status(status).entity(Map.of("message",message)).build());
@@ -114,21 +131,34 @@ public class PdfSmart10Service {
         return generate(input, progress, BenchmarkMode.AUTO, true);
     }
 
+    Result generateFromSource(Input input, Consumer<Progress> progress, UUID owner) {
+        return generate(input, progress, BenchmarkMode.AUTO, false, owner);
+    }
+
+    void deleteSource(String id, UUID owner) {
+        sources.delete(id, owner);
+    }
+
     private Result generate(Input input, Consumer<Progress> progress, BenchmarkMode mode, boolean clueJam) {
+        return generate(input, progress, mode, clueJam, null);
+    }
+
+    private Result generate(Input input, Consumer<Progress> progress, BenchmarkMode mode, boolean clueJam, UUID owner) {
         if (!enabled) throw fail(503,"Die PDF-KI ist auf diesem Server noch nicht eingerichtet.");
-        if (input==null || input.filename()==null || !input.filename().toLowerCase(Locale.ROOT).endsWith(".pdf")
-                || input.filename().length()>200 || input.pdfBase64()==null || input.pdfBase64().length()>MAX_BASE64_CHARS)
+        if (input == null) throw fail(400, "Bitte eine PDF-Datei mit höchstens 10 MiB auswählen.");
+        boolean reuse = input.sourceId() != null;
+        if (reuse && (owner == null || input.filename() != null || input.pdfBase64() != null || input.pages() != null))
+            throw fail(400, "Zu einer PDF-Quellen-ID bitte keinen neuen Upload oder Seitenbereich angeben.");
+        if (!reuse && (input.filename()==null || !input.filename().toLowerCase(Locale.ROOT).endsWith(".pdf")
+                || input.filename().length()>200 || input.pdfBase64()==null || input.pdfBase64().length()>MAX_BASE64_CHARS))
             throw fail(400,"Bitte eine PDF-Datei mit höchstens 10 MiB auswählen.");
+        var exclusions = owner == null ? PdfNovelty.empty() : PdfNovelty.from(input.exclude());
         if (!slot.tryAcquire()) throw fail(429,"Die KI bearbeitet bereits einen Auftrag. Bitte später erneut versuchen.");
         long start=System.nanoTime();
         try {
             report(progress, "EXTRACTING", 0);
-            byte[] data;
-            try { data=Base64.getDecoder().decode(input.pdfBase64()); }
-            catch (IllegalArgumentException invalid) { throw fail(400,"Ungültiger PDF-Upload."); }
-            if(data.length==0 || data.length>MAX_PDF_BYTES) throw fail(400,"Die PDF-Datei darf höchstens 10 MiB groß sein.");
-            var extraction = extractSelection(data, input.pages());
-            var pages = extraction.pages();
+            var source = reuse ? sources.get(input.sourceId(), owner) : readUpload(input);
+            var pages = source.pages();
             JsonNode schema=mapper.readTree(resource("smart10.schema.json"));
             String systemTemplate = resource("smart10-system.txt");
             String system = systemTemplate.replace("{{SOURCE_RULES}}", """
@@ -155,7 +185,8 @@ public class PdfSmart10Service {
                 case SINGLE, AUTO -> sourced ? planBatches(pages, totalCards) : List.of(new Batch(pages, 1, CARDS));
             };
             boolean multiple = batches.size() > 1;
-            boolean heading = !sourced || (clueJam && !multiple);
+            boolean newHeading = !clueJam && (reuse || exclusions.hasQuestions());
+            boolean heading = !sourced || (clueJam && !multiple) || newHeading;
             List<Map<Integer,SourcePassage>> batchSources = new ArrayList<>();
             for (int i = 0; i < batches.size(); i++) {
                 var sources = sourced ? sourcePassages(batches.get(i), i + 1) : Map.<Integer,SourcePassage>of();
@@ -166,7 +197,10 @@ public class PdfSmart10Service {
             for (int i = 0; sourced && i < batches.size(); i++) {
                 var candidates = clueJam ? clueCandidates.get(i).keySet() : Set.<String>of();
                 // The retry prompt is the longer variant. Check all batches before contacting Ollama.
-                if (!fits(batchSystem, batchPrompt(batches.get(i), batchSources.get(i), true, clueJam, heading, candidates)))
+                String prompt = batchPrompt(batches.get(i), batchSources.get(i), true, clueJam, heading && i == 0, newHeading, candidates);
+                // Reserve up to four bytes per question character and space for its label.
+                int questionBytes = newHeading && i > 0 ? 1625 : 0;
+                if (bytes(batchSystem) + bytes(prompt) + questionBytes + OUTPUT + 512 > CONTEXT)
                     throw fail(400, "Ein Textabschnitt ist zu lang für die KI. Bitte weniger Seiten auswählen.");
             }
             URI endpoint = endpoint();
@@ -174,9 +208,10 @@ public class PdfSmart10Service {
             if (clueJam) {
                 proposal.put("kind", "CLUE_JAM");
                 if (multiple) proposal.put("title", CLUE_BATCH_TITLE).put("question", CLUE_BATCH_THEME);
-            } else if (sourced) proposal.put("title", BATCH_TITLE).put("question", BATCH_QUESTION);
+            } else if (sourced && !newHeading) proposal.put("title", BATCH_TITLE).put("question", BATCH_QUESTION);
             ArrayNode cards = proposal.putArray("cards");
             Set<String> statements = new HashSet<>();
+            List<String> acceptedStatements = new ArrayList<>();
             report(progress, "PREPARING", 0);
             for (int i = 0; i < batches.size(); i++) {
                 Batch batch = batches.get(i);
@@ -187,14 +222,21 @@ public class PdfSmart10Service {
                 if (multiple) report(progress, "GENERATING", accepted, batchNumber, batchCount, null);
                 var sources = batchSources.get(i);
                 var candidates = clueJam ? clueCandidates.get(i) : Map.<String,SourcePassage>of();
-                ObjectNode format = format(schema, batch, heading, sources, candidates);
+                boolean batchHeading = heading && i == 0;
+                ObjectNode format = format(schema, batch, batchHeading, sources, candidates);
                 for (int attempt = 0; attempt < 2; attempt++) {
                     boolean retry = attempt > 0;
                     Boolean retryFlag = retry ? Boolean.TRUE : null;
                     if (retry) report(progress, "GENERATING", visible[0], batchNumber, batchCount, retryFlag);
                     String instructions = sourced
-                            ? batchPrompt(batch, sources, retry, clueJam, heading, candidates.keySet()) : fullPrompt;
+                            ? batchPrompt(batch, sources, retry, clueJam, batchHeading, newHeading, candidates.keySet()) : fullPrompt;
                     String systemPrompt = sourced ? batchSystem : system;
+                    if (sourced && newHeading && !batchHeading) {
+                        String questionContext = "\nGemeinsame Frage: " + proposal.path("question").asText() + "\n";
+                        instructions = questionContext + instructions;
+                    }
+                    if (owner != null) instructions = exclusions.addPromptContext(instructions, acceptedStatements,
+                            CONTEXT - OUTPUT - 512 - bytes(systemPrompt) - bytes(instructions));
                     try {
                         var raw = request(endpoint, format, systemPrompt, instructions, start, attempt,
                                 progress == null ? null : count -> {
@@ -202,18 +244,21 @@ public class PdfSmart10Service {
                                     report(progress, "GENERATING", visible[0], batchNumber, batchCount, retryFlag);
                                 });
                         Set<String> candidateStatements = new HashSet<>(statements);
-                        if (heading) validateHeading(raw);
+                        if (batchHeading) validateHeading(raw);
                         JsonNode batchCards = raw == null ? MissingNode.getInstance() : raw.path("cards");
                         if (clueJam) resolveClueSources(batchCards, candidates);
                         else if (sourced) resolveSources(batchCards, sources);
                         if (clueJam) validateClueCards(batchCards, batch.pages(), batch.first(), batch.size(), candidateStatements);
                         else validateCards(batchCards, batch.pages(), batch.first(), batch.size(),
                                 candidateStatements, new ArrayList<>(), sourced);
-                        if (heading) {
+                        if (owner != null) exclusions.validate(batchHeading ? raw.path("question").asText() : null,
+                                batchCards, acceptedStatements);
+                        if (batchHeading) {
                             proposal.set("title", raw.path("title"));
                             proposal.set("question", raw.path("question"));
                         }
                         cards.addAll((ArrayNode) batchCards);
+                        if (owner != null) batchCards.forEach(card -> acceptedStatements.add(card.path("statement").asText()));
                         statements = candidateStatements;
                         if (multiple && visible[0] < cards.size())
                             report(progress, "GENERATING", cards.size(), batchNumber, batchCount, retryFlag);
@@ -230,13 +275,16 @@ public class PdfSmart10Service {
                 validateHeading(proposal);
                 validateClueCards(cards, pages, 1, CLUE_CARDS, new HashSet<>());
                 warnings = new ArrayList<>();
-            } else warnings = validate(proposal, pages);
-            if (!extraction.skipped().isEmpty())
+            } else {
+                warnings = validate(proposal, pages);
+                if (owner != null) exclusions.validate(proposal.path("question").asText(), cards, List.of());
+            }
+            if (!source.skipped().isEmpty())
                 warnings.addFirst("PDF-Seiten ohne ausreichend auslesbaren Text übersprungen: "
-                        + String.join(", ", extraction.skipped().stream().map(String::valueOf).toList()) + ".");
+                        + String.join(", ", source.skipped().stream().map(String::valueOf).toList()) + ".");
             remaining(start);
-            return new Result(proposal,input.filename(),HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data)),
-                    model,(System.nanoTime()-start)/1e9,warnings);
+            String sourceId = owner == null ? null : reuse ? input.sourceId() : sources.put(owner, source);
+            return new Result(proposal, source.filename(), source.sha256(), model, (System.nanoTime()-start)/1e9, warnings, sourceId);
         } catch(CancellationException error) { throw fail(503,"Die KI-Anfrage wurde unterbrochen."); }
         catch(WebApplicationException error) { throw error; }
         catch(InterruptedException error) { Thread.currentThread().interrupt(); throw fail(503,"Die KI-Anfrage wurde unterbrochen."); }
@@ -245,6 +293,18 @@ public class PdfSmart10Service {
         catch(IOException error) { throw fail(502,"Die KI-Antwort konnte nicht gelesen werden oder Ollama ist nicht erreichbar."); }
         catch(Exception error) { throw fail(502,"Die KI konnte keinen gültigen Vorschlag erzeugen."); }
         finally { slot.release(); }
+    }
+
+    private static PdfSourceCache.Source readUpload(Input input) throws Exception {
+        byte[] data;
+        try { data = Base64.getDecoder().decode(input.pdfBase64()); }
+        catch (IllegalArgumentException invalid) { throw fail(400, "Ungültiger PDF-Upload."); }
+        if (data.length == 0 || data.length > MAX_PDF_BYTES)
+            throw fail(400, "Die PDF-Datei darf höchstens 10 MiB groß sein.");
+        var extraction = extractSelection(data, input.pages());
+        return new PdfSourceCache.Source(input.filename(),
+                HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data)),
+                extraction.pages(), extraction.skipped());
     }
 
     private static String singlePrompt(String excerpt, JsonNode schema) {
@@ -273,11 +333,13 @@ public class PdfSmart10Service {
     }
 
     private static String batchPrompt(Batch batch, Map<Integer,SourcePassage> sources, boolean retry,
-                                      boolean clueJam, boolean heading, Set<String> candidates) {
+                                      boolean clueJam, boolean heading, boolean newHeading, Set<String> candidates) {
         String task = clueJam
                 ? (heading ? "Gib title (Spieltitel), question (kurzes gemeinsames Kartenthema) und cards aus."
                            : "Kartenthema: " + CLUE_BATCH_THEME + ". Gib nur cards aus.")
-                : "Zentrale Frage: " + BATCH_QUESTION + "\nGib nur die Karten aus.";
+                : heading ? "Gib title, question (eine neue konkrete zentrale Frage zum PDF-Lernstoff) und cards aus."
+                          : newHeading ? "Gib nur die Karten zur gemeinsamen Frage aus."
+                          : "Zentrale Frage: " + BATCH_QUESTION + "\nGib nur die Karten aus.";
         var prompt = new StringBuilder(task)
                 .append("\nErzeuge Positionen ").append(batch.first()).append(" bis ")
                 .append(batch.first() + batch.size() - 1)
