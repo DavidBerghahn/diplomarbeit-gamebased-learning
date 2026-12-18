@@ -112,6 +112,17 @@ public class Game extends PanacheEntityBase {
     @Transient
     public List<String> tags;
 
+    @JsonProperty(value = "aiDraftId", access = JsonProperty.Access.WRITE_ONLY)
+    @Transient
+    public String aiDraftId;
+
+    @JsonProperty(value = "aiImportedJobIds", access = JsonProperty.Access.WRITE_ONLY)
+    @Transient
+    public List<String> aiImportedJobIds;
+
+    @JsonProperty(value = "currentVersionId", access = JsonProperty.Access.READ_ONLY)
+    public UUID versionForEditor() { return currentVersionId; }
+
     public void prepareCollections() {
         if (branches == null) {
             branches = new ArrayList<>();

@@ -5,7 +5,7 @@
       <h1>
         {{
           editId || editingGame
-            ? 'Clue Jam bearbeiten'
+            ? editorGameLabel + ' bearbeiten'
             : copyLoaded
               ? 'Spiel kopieren'
               : 'Spiel erstellen'
@@ -13,24 +13,30 @@
       </h1>
     </div>
   </header>
-  <ol class="studio-steps" aria-label="Schritte der Spielerstellung">
+  <ol
+    class="studio-steps"
+    [class.studio-steps-short]="legacyEdit"
+    aria-label="Schritte im Spielstudio"
+  >
     @for (item of steps; track item.number) {
       @let done = item.number < step() && (item.number === 1 || canSave);
-      <li>
-        <button
-          type="button"
-          class="studio-step"
-          [attr.aria-current]="step() === item.number ? 'step' : null"
-          [class.step-done]="done"
-          [disabled]="item.number > step() || busy || sourcesBusy"
-          (click)="goToStep(item.number)"
-        >
-          <span class="studio-step-number" aria-hidden="true">{{
-            item.number < step() ? '✓' : item.number
-          }}</span>
-          {{ item.title }}
-        </button>
-      </li>
+      @if (!legacyEdit || item.number !== 2) {
+        <li>
+          <button
+            type="button"
+            class="studio-step"
+            [attr.aria-current]="step() === item.number ? 'step' : null"
+            [class.step-done]="done"
+            [disabled]="item.number > step() || busy || sourcesBusy"
+            (click)="goToStep(item.number)"
+          >
+            <span class="studio-step-number" aria-hidden="true">{{
+              item.number < step() ? '✓' : item.number
+            }}</span>
+            {{ item.title }}
+          </button>
+        </li>
+      }
     }
   </ol>
   <form (ngSubmit)="step() === 3 && submit()" class="creation-layout">
@@ -72,7 +78,7 @@
         }
       </header>
       @if (draftJobs.length) {
-        <section class="panel" aria-labelledby="studio-ai-jobs-title">
+        <section class="panel studio-job-panel" aria-labelledby="studio-ai-jobs-title">
           <h3 id="studio-ai-jobs-title">KI-Aufträge für dieses Spiel</h3>
           @if (aiJobActionError()) {
             <p role="alert" class="submit-error">{{ aiJobActionError() }}</p>
@@ -125,60 +131,62 @@
         </section>
       }
       @if (step() === 1) {
-        <section class="panel">
-          <h3>Spiel und Modus</h3>
-          <div class="game-type-grid">
-            <button
-              type="button"
-              [disabled]="sourcesBusy || !!editId || !!editingGame"
-              [class.selected]="!justOne"
-              [attr.aria-pressed]="!justOne"
-              (click)="selectGameType('smart10')"
-            >
-              <app-icon name="cards" />
-              <span
-                ><strong>Brain 12</strong><small>Eine Frage mit zwölf Karten.</small></span
-              ></button
-            ><button
-              type="button"
-              [disabled]="sourcesBusy || !!editId || !!editingGame"
-              [class.selected]="justOne"
-              [attr.aria-pressed]="justOne"
-              (click)="selectGameType('just-one')"
-            >
-              <app-icon name="clue" />
-              <span
-                ><strong>Clue Jam</strong
-                ><small>Gemeinsam Hinweise geben und Begriffe erraten.</small></span
+        @if (!legacyEdit) {
+          <section class="panel">
+            <h3>Spiel und Modus</h3>
+            <div class="game-type-grid">
+              <button
+                type="button"
+                [disabled]="sourcesBusy || !!editId || !!editingGame"
+                [class.selected]="!justOne"
+                [attr.aria-pressed]="!justOne"
+                (click)="selectGameType('smart10')"
               >
-            </button>
-          </div>
-          @if (!justOne) {
-            <fieldset class="mode-picker">
-              <legend>Modus für manuell angelegte Brain-12-Fragen</legend>
-              @for (mode of brainModes; track mode.value) {
-                <label class="mode-option">
-                  <input
-                    type="radio"
-                    name="mode"
-                    [value]="mode.value"
-                    [ngModel]="smart10Mode"
-                    (ngModelChange)="selectBrainMode($event)"
-                    [disabled]="sourcesBusy"
-                  />
-                  <span
-                    ><strong>{{ mode.label }}</strong
-                    ><small>{{ mode.example }}</small></span
-                  >
-                </label>
-              }
-            </fieldset>
-          }
-          <p class="editor-hint">
-            Beim Wechsel von Spiel oder Modus bleiben deine bisherigen Fragen im offenen Editor
-            erhalten. Wähle die vorherige Auswahl, um sie wieder zu sehen.
-          </p>
-        </section>
+                <app-icon name="cards" />
+                <span
+                  ><strong>Brain 12</strong><small>Eine Frage mit zwölf Karten.</small></span
+                ></button
+              ><button
+                type="button"
+                [disabled]="sourcesBusy || !!editId || !!editingGame"
+                [class.selected]="justOne"
+                [attr.aria-pressed]="justOne"
+                (click)="selectGameType('just-one')"
+              >
+                <app-icon name="clue" />
+                <span
+                  ><strong>Clue Jam</strong
+                  ><small>Gemeinsam Hinweise geben und Begriffe erraten.</small></span
+                >
+              </button>
+            </div>
+            @if (!justOne) {
+              <fieldset class="mode-picker">
+                <legend>Modus für manuell angelegte Brain-12-Fragen</legend>
+                @for (mode of brainModes; track mode.value) {
+                  <label class="mode-option">
+                    <input
+                      type="radio"
+                      name="mode"
+                      [value]="mode.value"
+                      [ngModel]="smart10Mode"
+                      (ngModelChange)="selectBrainMode($event)"
+                      [disabled]="sourcesBusy"
+                    />
+                    <span
+                      ><strong>{{ mode.label }}</strong
+                      ><small>{{ mode.example }}</small></span
+                    >
+                  </label>
+                }
+              </fieldset>
+            }
+            <p class="editor-hint">
+              Beim Wechsel von Spiel oder Modus bleiben deine bisherigen Fragen im offenen Editor
+              erhalten. Wähle die vorherige Auswahl, um sie wieder zu sehen.
+            </p>
+          </section>
+        }
         <section class="panel">
           <h3>Grunddaten</h3>
           <div class="form-grid">
@@ -266,19 +274,11 @@
           @if (supportsAi) {
             <section class="panel ai-panel" aria-labelledby="ai-title">
               <h3 id="ai-title">Mit KI aus PDF erstellen</h3>
-              <p>
-                @if (justOne) {
-                  Die KI schlägt eine Clue-Jam-Karte mit sechs Begriffen aus deinem PDF vor.
-                } @else {
-                  Erstelle aus einem PDF einen oder mehrere Frageblöcke mit je zwölf
-                  Wahr/Falsch-Karten.
-                }
-              </p>
-              <div class="form-grid">
+              <div class="ai-upload">
                 <div class="file-field">
-                  <label for="studio-pdf">PDF-Datei (max. {{ aiMaxPdfMiB }} MiB)</label>
                   <input
                     #pdfInput
+                    aria-label="PDF-Datei"
                     id="studio-pdf"
                     class="file-input"
                     type="file"
@@ -332,23 +332,23 @@
                   }
                 }
               </div>
-              <p>
-                Das PDF darf bis zu 200 Seiten haben. Bei sehr viel Text wähle einen kleineren
-                Seitenbereich. Die PDF-Datei wird nicht gespeichert.
-              </p>
-              <button
-                type="button"
-                class="design-button"
-                (click)="generateAi()"
-                [disabled]="sourcesBusy || !aiFile || aiJobs.activeCount() >= 5"
-              >
-                {{ aiBusy() ? 'Auftrag wird eingereiht …' : 'KI-Auftrag starten' }}
-              </button>
-              <p>
-                <a routerLink="/aiJobs">KI-Aufträge öffnen</a>
-                @if (aiJobs.activeCount()) {
-                  · {{ aiJobs.activeCount() }} von 5 Uploads aktiv
-                }
+              <div class="ai-upload-actions">
+                <button
+                  type="button"
+                  class="design-button"
+                  (click)="generateAi()"
+                  [disabled]="sourcesBusy || !aiFile || aiJobs.activeCount() >= 5"
+                >
+                  {{ aiBusy() ? 'Wird eingereiht …' : 'KI-Auftrag starten' }}
+                </button>
+                <a routerLink="/aiJobs"
+                  >KI-Aufträge{{
+                    aiJobs.activeCount() ? ' · ' + aiJobs.activeCount() + '/5 aktiv' : ''
+                  }}</a
+                >
+              </div>
+              <p class="editor-hint">
+                Max. {{ aiMaxPdfMiB }} MiB und 200 Seiten. Das PDF wird nicht gespeichert.
               </p>
               @if (aiNotice()) {
                 <p role="status">{{ aiNotice() }}</p>
@@ -358,63 +358,64 @@
               }
               @if (aiResult(); as result) {
                 <div class="ai-preview">
-                  <h3 tabindex="-1" data-ai-preview>{{ result.proposal.title }}</h3>
-                  <p>
-                    <strong>{{ result.proposal.question }}</strong>
-                  </p>
-                  <p>{{ result.filename }} · {{ result.seconds.toFixed(1) }} Sekunden</p>
-                  <p>Bitte gleiche die vorgeschlagenen Inhalte mit den Quellen im PDF ab.</p>
-                  @for (warning of result.warnings; track $index) {
-                    <p class="submit-error">{{ warning }}</p>
+                  <div class="ai-preview-heading">
+                    <div>
+                      <h4 tabindex="-1" data-ai-preview>{{ result.proposal.question }}</h4>
+                      <p class="editor-hint">
+                        {{ result.filename }}
+                        @if (proposalPages) {
+                          · Seiten {{ proposalPages }}
+                        }
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      class="design-button"
+                      (click)="importAi()"
+                      [disabled]="aiImported() || aiBusy()"
+                    >
+                      {{ aiImported() ? 'Übernommen' : 'In den Editor übernehmen' }}
+                    </button>
+                  </div>
+                  @if (result.warnings.length) {
+                    <details class="ai-warnings">
+                      <summary>Hinweise ({{ result.warnings.length }})</summary>
+                      @for (warning of result.warnings; track $index) {
+                        <p>{{ warning }}</p>
+                      }
+                    </details>
                   }
-                  <ol class="ai-cards">
+                  <ol class="ai-cards" tabindex="0" aria-label="Vorgeschlagene Karten">
                     @for (card of result.proposal.cards; track card.position) {
                       <li>
-                        <strong>{{ aiCardText(card) }}</strong>
-                        @if (isBrainCard(card)) {
-                          <p>
-                            Lösung: {{ card.answer ? 'Wahr' : 'Falsch' }} · {{ card.explanation }}
-                          </p>
-                        }
                         <details>
-                          <summary>Quelle: PDF-Seite {{ card.source.page }}</summary>
-                          <blockquote>{{ card.source.quote }}</blockquote>
+                          <summary>
+                            <span class="ai-card-title"
+                              >{{ card.position }}. {{ aiCardText(card) }}</span
+                            >
+                            @if (isBrainCard(card)) {
+                              <span class="ai-answer">{{ card.answer ? 'Wahr' : 'Falsch' }}</span>
+                            }
+                            <span class="ai-source">S. {{ card.source.page }}</span>
+                          </summary>
+                          <div class="ai-card-evidence">
+                            @if (isBrainCard(card)) {
+                              <p>{{ card.explanation }}</p>
+                            }
+                            <blockquote>{{ card.source.quote }}</blockquote>
+                          </div>
                         </details>
                       </li>
                     }
                   </ol>
-                  <label class="field"
-                    ><input
-                      type="checkbox"
-                      name="aiReviewed"
-                      [(ngModel)]="aiReviewed"
-                      [disabled]="aiImported()"
-                    />
-                    {{
-                      justOne
-                        ? 'Ich habe alle sechs Begriffe und Quellen geprüft.'
-                        : 'Ich habe alle zwölf Lösungen und Quellen geprüft.'
-                    }}</label
-                  >
-                  <div class="bottom-actions">
+                  <div class="ai-preview-actions">
                     @if (aiImported()) {
-                      <a href="#question-editor">Übernommene Fragen bearbeiten</a>
+                      <button type="button" (click)="focusContent('[data-editor-heading]')">
+                        Zum Frageneditor
+                      </button>
                     }
-                    <button type="button" (click)="downloadAi()">
-                      Quellen-Nachweis herunterladen (JSON)
-                    </button>
-                    <button
-                      type="button"
-                      (click)="importAi()"
-                      [disabled]="!aiReviewed || aiImported()"
-                    >
-                      {{ aiImported() ? 'In den Editor übernommen' : 'In den Editor übernehmen' }}
-                    </button>
+                    <button type="button" (click)="downloadAi()">Quellen als JSON</button>
                   </div>
-                  <p>
-                    Speichere das Spiel nach der Übernahme im Editor. Der JSON-Download enthält die
-                    Belege für deine Unterlagen.
-                  </p>
                 </div>
               }
             </section>
@@ -433,135 +434,141 @@
             </section>
           }
         }
-        <section class="panel">
-          <label
-            >Ausgangspunkt<select
-              name="creationMode"
-              [ngModel]="creationMode"
-              (ngModelChange)="changeCreationMode($event)"
-              [disabled]="sourcesBusy || !!editId || !!editingGame"
-            >
-              <option value="new-questions">KI, manuelle Eingabe oder CSV</option>
-              <option value="reuse-game">Bestehendes Spiel kopieren</option>
-              <option value="reuse-questions">Fragen aus bestehendem Spiel übernehmen</option>
-            </select></label
-          >
-          @if (creationMode !== 'new-questions') {
+        <details class="panel studio-import studio-tools" [open]="creationMode !== 'new-questions'">
+          <summary>Weitere Importoptionen</summary>
+          <div class="studio-tool-fields">
             <label
-              >Spiel<select
-                name="source"
-                [ngModel]="selectedGameId"
-                (ngModelChange)="selectSource($event)"
-                [disabled]="sourcesBusy"
+              >Vorhandene Inhalte<select
+                name="creationMode"
+                [ngModel]="creationMode"
+                (ngModelChange)="changeCreationMode($event)"
+                [disabled]="sourcesBusy || !!editId || !!editingGame"
               >
-                <option value="">Bitte auswählen</option>
-                @for (game of catalog; track game.id) {
-                  @if (game.spiel_typ === (justOne ? 'JustOne' : 'Smart10')) {
-                    <option [value]="game.id">
-                      {{ gameTitleLabel(game.name) }} · {{ game.lehrer }}
-                    </option>
-                  }
-                }
+                <option value="new-questions">Keine Vorlage</option>
+                <option value="reuse-game">Bestehendes Spiel kopieren</option>
+                <option value="reuse-questions">Fragen aus bestehendem Spiel übernehmen</option>
               </select></label
             >
-            @if (!copyLoaded) {
-              <button
-                type="button"
-                (click)="loadLibrary()"
-                [disabled]="!selectedGameId || libraryLoading()"
-              >
-                {{
-                  libraryLoading()
-                    ? 'Lädt …'
-                    : creationMode === 'reuse-game'
-                      ? 'Inhalte für die Kopie laden'
-                      : 'Fragen laden'
-                }}
-              </button>
-            }
-            @if (copyLoaded) {
-              <p>
-                Die Inhalte von „{{ gameTitleLabel(sourceGameName) }}“ sind zur Bearbeitung geladen.
-              </p>
-            }
-            @if (creationMode === 'reuse-questions') {
-              @for (question of library; track $index; let index = $index) {
-                <label class="field"
-                  ><input
-                    type="checkbox"
-                    [checked]="selectedQuestions.has(index)"
-                    (change)="toggleQuestion(index)"
-                  />{{ question.frage }}</label
+            @if (creationMode !== 'new-questions') {
+              <label
+                >Spiel<select
+                  name="source"
+                  [ngModel]="selectedGameId"
+                  (ngModelChange)="selectSource($event)"
+                  [disabled]="sourcesBusy"
                 >
-              }
-              @if (justOne && selectedQuestions.size) {
-                <button type="button" class="design-button" (click)="editSelectedClueCards()">
-                  Ausgewählte Karten im Editor ergänzen
-                </button>
-              }
-            }
-          }
-        </section>
-        @if (usesEditor) {
-          <details class="panel studio-import">
-            <summary>CSV importieren</summary>
-            <p>
-              Importiere mehrere {{ justOne ? 'Kategorien' : 'Fragen' }} aus einer Datei. Wiederhole
-              den Titel in der Spalte <code>question</code> für alle zugehörigen Zeilen und beginne
-              <code>position</code> bei jedem neuen Titel wieder mit 1. Pro
-              {{ justOne ? 'Kategorie sind sechs Begriffe' : 'Frage sind zwölf Karten' }} nötig.
-            </p>
-            @if (!justOne) {
-              <p>
-                Die Spalte <code>mode</code> legt den Fragetyp pro Block fest. Eine Datei darf
-                <code>TRUE_FALSE</code>, <code>FREE_TEXT</code> und <code>ORDERING</code> mischen.
-              </p>
-            }
-            <div class="file-field">
-              <input
-                #csvInput
-                class="file-input"
-                type="file"
-                accept=".csv,text/csv"
-                aria-label="CSV-Datei"
-                [disabled]="sourcesBusy"
-                (change)="readCsv($event)"
-              />
-              <div class="file-actions">
+                  <option value="">Bitte auswählen</option>
+                  @for (game of catalog; track game.id) {
+                    @if (game.spiel_typ === (justOne ? 'JustOne' : 'Smart10')) {
+                      <option [value]="game.id">
+                        {{ gameTitleLabel(game.name) }} · {{ game.lehrer }}
+                      </option>
+                    }
+                  }
+                </select></label
+              >
+              @if (!copyLoaded) {
                 <button
                   type="button"
-                  class="design-button design-button--secondary"
-                  [disabled]="sourcesBusy"
-                  (click)="csvInput.click()"
+                  (click)="loadLibrary()"
+                  [disabled]="!selectedGameId || libraryLoading()"
                 >
-                  <app-icon name="upload" />
                   {{
-                    csvLoading()
-                      ? 'CSV wird importiert …'
-                      : csvFilename
-                        ? 'Andere CSV auswählen'
-                        : 'CSV auswählen'
+                    libraryLoading()
+                      ? 'Lädt …'
+                      : creationMode === 'reuse-game'
+                        ? 'Inhalte für die Kopie laden'
+                        : 'Fragen laden'
                   }}
                 </button>
-                <button
-                  type="button"
-                  class="design-button design-button--secondary"
-                  (click)="downloadTemplate()"
-                >
-                  CSV-Vorlage herunterladen
-                </button>
-              </div>
-              @if (csvFilename) {
-                <span class="file-name">{{ csvFilename }}</span>
               }
-            </div>
-            @if (csvError) {
-              <p role="alert" class="submit-error">{{ csvError }}</p>
+              @if (copyLoaded) {
+                <p>
+                  Die Inhalte von „{{ gameTitleLabel(sourceGameName) }}“ sind zur Bearbeitung
+                  geladen.
+                </p>
+              }
+              @if (creationMode === 'reuse-questions') {
+                @for (question of library; track $index; let index = $index) {
+                  <label class="field"
+                    ><input
+                      type="checkbox"
+                      [checked]="selectedQuestions.has(index)"
+                      (change)="toggleQuestion(index)"
+                    />{{ question.frage }}</label
+                  >
+                }
+                @if (justOne && selectedQuestions.size) {
+                  <button type="button" class="design-button" (click)="editSelectedClueCards()">
+                    Ausgewählte Karten im Editor ergänzen
+                  </button>
+                }
+              }
             }
-            @if (csvMessage) {
-              <p role="status">{{ csvMessage }}</p>
-            }
-          </details>
+          </div>
+          @if (usesEditor) {
+            <details class="studio-import studio-csv">
+              <summary>CSV importieren</summary>
+              <p>
+                Importiere mehrere {{ justOne ? 'Kategorien' : 'Fragen' }} aus einer Datei.
+                Wiederhole den Titel in der Spalte <code>question</code> für alle zugehörigen Zeilen
+                und beginne <code>position</code> bei jedem neuen Titel wieder mit 1. Pro
+                {{ justOne ? 'Kategorie sind sechs Begriffe' : 'Frage sind zwölf Karten' }} nötig.
+              </p>
+              @if (!justOne) {
+                <p>
+                  Die Spalte <code>mode</code> legt den Fragetyp pro Block fest. Eine Datei darf
+                  <code>TRUE_FALSE</code>, <code>FREE_TEXT</code> und <code>ORDERING</code> mischen.
+                </p>
+              }
+              <div class="file-field">
+                <input
+                  #csvInput
+                  class="file-input"
+                  type="file"
+                  accept=".csv,text/csv"
+                  aria-label="CSV-Datei"
+                  [disabled]="sourcesBusy"
+                  (change)="readCsv($event)"
+                />
+                <div class="file-actions">
+                  <button
+                    type="button"
+                    class="design-button design-button--secondary"
+                    [disabled]="sourcesBusy"
+                    (click)="csvInput.click()"
+                  >
+                    <app-icon name="upload" />
+                    {{
+                      csvLoading()
+                        ? 'CSV wird importiert …'
+                        : csvFilename
+                          ? 'Andere CSV auswählen'
+                          : 'CSV auswählen'
+                    }}
+                  </button>
+                  <button
+                    type="button"
+                    class="design-button design-button--secondary"
+                    (click)="downloadTemplate()"
+                  >
+                    CSV-Vorlage herunterladen
+                  </button>
+                </div>
+                @if (csvFilename) {
+                  <span class="file-name">{{ csvFilename }}</span>
+                }
+              </div>
+              @if (csvError) {
+                <p role="alert" class="submit-error">{{ csvError }}</p>
+              }
+              @if (csvMessage) {
+                <p role="status">{{ csvMessage }}</p>
+              }
+            </details>
+          }
+        </details>
+        @if (usesEditor) {
           <div class="studio-editor" id="question-editor">
             <section class="panel question-picker">
               <h2 tabindex="-1" data-editor-heading>
@@ -582,6 +589,9 @@
                           question.frage.trim() || (justOne ? 'Neue Begriffskarte' : 'Neue Frage')
                         }}</strong
                       >
+                      @if (questionOrigin(question); as origin) {
+                        <small class="question-origin" [title]="origin">{{ origin }}</small>
+                      }
                       <small>
                         @if (!justOne) {
                           {{ brainModeLabel(question.typ) }} ·
@@ -628,6 +638,9 @@
                     {{ justOne ? 'Begriffskarte entfernen' : 'Frage entfernen' }}
                   </button>
                 </div>
+                @if (questionOrigin(question); as origin) {
+                  <p class="editor-hint question-origin">{{ origin }}</p>
+                }
                 <label class="field"
                   >{{ justOne ? 'Kategorie' : 'Frage'
                   }}<textarea
@@ -791,7 +804,7 @@
             </div>
             <div>
               <dt>Spiel</dt>
-              <dd>{{ justOne ? 'Clue Jam' : 'Brain 12' }}</dd>
+              <dd>{{ legacyEdit ? editingGame?.spiel_typ : editorGameLabel }}</dd>
             </div>
             @if (subject.trim()) {
               <div>
@@ -812,51 +825,58 @@
               </div>
             }
           </dl>
-          <div class="question-header">
-            <h3>Inhalte</h3>
-            <button type="button" (click)="goToStep(2)" [disabled]="busy">
-              Inhalte bearbeiten
-            </button>
-          </div>
-          @if (contentError) {
-            <button type="button" class="review-issue" (click)="goToStep(2)">
-              {{ contentError }}
-            </button>
+          @if (legacyEdit) {
+            <p class="editor-hint">
+              Für dieses ältere Spielformat kannst du die Grunddaten und die Sichtbarkeit
+              bearbeiten.
+            </p>
           } @else {
-            @if (copyLoaded) {
-              <p>Kopie von {{ gameTitleLabel(sourceGameName) }}</p>
-            }
-            <ul class="review-list">
-              @for (question of reviewQuestions; track question; let index = $index) {
-                <li>
-                  @if (questionComplete(question)) {
-                    <span>
-                      {{ index + 1 }}. {{ question.frage }}
-                      <small>
-                        @if (!justOne) {
-                          {{ brainModeLabel(question.typ) }} ·
-                        }
-                        Vollständig
-                      </small>
-                    </span>
-                  } @else {
-                    <button
-                      type="button"
-                      class="review-issue"
-                      [disabled]="busy"
-                      (click)="usesEditor ? openQuestion(question) : goToStep(2)"
-                    >
-                      {{ index + 1 }}.
-                      {{
-                        question.frage.trim() || (justOne ? 'Kategorie fehlt' : 'Fragetext fehlt')
-                      }}
-                      · {{ completedCards(question) }} von {{ aiItemCount }}
-                      {{ justOne ? 'Begriffen' : 'Karten' }}
-                    </button>
-                  }
-                </li>
+            <div class="question-header">
+              <h3>Inhalte</h3>
+              <button type="button" (click)="goToStep(2)" [disabled]="busy">
+                Inhalte bearbeiten
+              </button>
+            </div>
+            @if (contentError) {
+              <button type="button" class="review-issue" (click)="goToStep(2)">
+                {{ contentError }}
+              </button>
+            } @else {
+              @if (copyLoaded) {
+                <p>Kopie von {{ gameTitleLabel(sourceGameName) }}</p>
               }
-            </ul>
+              <ul class="review-list">
+                @for (question of reviewQuestions; track question; let index = $index) {
+                  <li>
+                    @if (questionComplete(question)) {
+                      <span>
+                        {{ index + 1 }}. {{ question.frage }}
+                        <small>
+                          @if (!justOne) {
+                            {{ brainModeLabel(question.typ) }} ·
+                          }
+                          Vollständig
+                        </small>
+                      </span>
+                    } @else {
+                      <button
+                        type="button"
+                        class="review-issue"
+                        [disabled]="busy"
+                        (click)="usesEditor ? openQuestion(question) : goToStep(2)"
+                      >
+                        {{ index + 1 }}.
+                        {{
+                          question.frage.trim() || (justOne ? 'Kategorie fehlt' : 'Fragetext fehlt')
+                        }}
+                        · {{ completedCards(question) }} von {{ aiItemCount }}
+                        {{ justOne ? 'Begriffen' : 'Karten' }}
+                      </button>
+                    }
+                  </li>
+                }
+              </ul>
+            }
           }
         </section>
         <section class="panel">
@@ -878,7 +898,7 @@
             Spiel erfolgreich gespeichert. <a routerLink="/myGames">Meine Spiele öffnen</a>
           </p>
         }
-        @if (step() > 1) {
+        @if (step() > 1 && !legacyEdit) {
           @let total = reviewQuestions.length;
           @let ready = completedQuestionCount;
           <p class="studio-status">
@@ -911,7 +931,7 @@
               (click)="goToStep(2)"
               [disabled]="busy || (!!editId && !editingGame)"
             >
-              Weiter zu den Inhalten
+              {{ legacyEdit ? 'Weiter zur Prüfung' : 'Weiter zu den Inhalten' }}
             </button>
           } @else if (step() === 2) {
             <button

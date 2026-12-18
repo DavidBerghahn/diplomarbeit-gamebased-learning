@@ -179,6 +179,11 @@ class PdfSmart10StreamHttpTest {
         QuarkusMock.installMockForType(new UserService() {
             @Override public AppUser getOrCreateFromIdentity(AuthenticatedUser identity) { return user; }
         }, UserService.class);
+        user.id = null;
+        user.username = "pdf-bind-" + java.util.UUID.randomUUID();
+        user.externalSubject = user.username;
+        user.displayName = "PDF Bindung";
+        io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(user::persist);
         var input = PdfSmart10BatchTest.input(2, 10, 0, "2");
         var server = new PdfSmart10BatchTest().server(false, false);
         PdfSmart10Service service = ClientProxy.unwrap(generator);
@@ -203,8 +208,46 @@ class PdfSmart10StreamHttpTest {
             var list = mapper.readTree(given().get(path).then().statusCode(200).extract().asString());
             assertFalse(list.get(0).has("result"));
             assertFalse(list.toString().contains("pdfBase64"));
+            assertFalse(job.has("gameId"));
+            assertFalse(job.path("applied").asBoolean());
+            var game = mapper.createObjectNode().put("name", "Mit PDF-Auftrag").put("spiel_typ", "JustOne")
+                    .put("status", "PRIVATE").put("aiDraftId", submission.draftId());
+            game.putArray("aiImportedJobIds").add(id);
+            var options = game.putArray("fragen").addObject().put("typ", "JUST_ONE").put("frage", "Thema")
+                    .putArray("antwortmoeglichkeiten");
+            for (int i = 0; i < 5; i++) options.addObject().put("text", "Wort " + i);
+            given().contentType("application/json").body(game.toString()).post("/api/games").then().statusCode(400);
+            var afterFailure = given().get(detail).then().statusCode(200).extract();
+            assertNull(afterFailure.path("gameId"));
+            assertEquals(false, afterFailure.path("applied"));
+            options.addObject().put("text", "Wort sechs");
+            var created = given().contentType("application/json").body(game.toString()).post("/api/games").then()
+                    .statusCode(201).extract();
+            String gameId = created.path("id");
+            String versionId = created.path("currentVersionId");
+            assertNotNull(versionId);
+            assertEquals(versionId, given().get("/api/games/{id}/editor", gameId)
+                    .then().statusCode(200).extract().path("currentVersionId"));
+            var afterSave = given().get(detail).then().statusCode(200).extract();
+            assertEquals(gameId, afterSave.path("gameId"));
+            assertEquals(true, afterSave.path("applied"));
+            var reloaded = mapper.readTree(given().get(path).then().statusCode(200).extract().asString());
+            assertTrue(reloaded.findValuesAsText("id").contains(id));
+            for (var item : reloaded) {
+                if (id.equals(item.path("id").asText())) {
+                    assertTrue(item.path("applied").asBoolean());
+                    assertTrue(item.path("canReuseSource").asBoolean());
+                }
+            }
+            var followUp = new PdfJobs.Submission(PdfJobs.Kind.CLUE_JAM, "Mein Spiel", submission.draftId(), null, id, null);
+            String childId = given().contentType("application/json").body(followUp).post(path).then()
+                    .statusCode(202).extract().path("id");
+            assertEquals(gameId, given().get(path + "/" + childId).then().statusCode(200).extract().path("gameId"));
+            given().delete(path + "/" + childId).then().statusCode(204);
             var owner = user.id;
             user.id = java.util.UUID.randomUUID();
+            var otherJob = new PdfJobs.Submission(PdfJobs.Kind.CLUE_JAM, "Anderes Spiel", submission.draftId(), input, null, gameId);
+            given().contentType("application/json").body(otherJob).post(path).then().statusCode(403);
             given().get(detail).then().statusCode(404);
             user.id = owner;
             given().delete(detail).then().statusCode(204);

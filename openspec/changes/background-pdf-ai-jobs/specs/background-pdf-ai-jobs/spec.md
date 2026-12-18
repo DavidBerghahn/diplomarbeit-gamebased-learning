@@ -36,3 +36,16 @@ Das System SHALL pro aktivem Lehrkraft- oder Adminkonto bis zu fünf wartende od
 - **WHEN** für denselben Entwurf ein PDF-Auszug bereits akzeptiert wurde
 - **THEN** kann ein weiterer Auftrag denselben Text ohne erneuten Upload verwenden
 - **AND** die Lehrkraft kann alternativ eine andere PDF-Datei in dieselbe Warteschlange einreihen.
+
+#### Scenario: Die Lehrkraft bricht einen eigenen Auftrag ab
+
+- **WHEN** die Lehrkraft einen eigenen wartenden oder laufenden Auftrag abbricht
+- **THEN** verschwindet er aus der Liste und gibt seinen Warteschlangenplatz frei
+- **AND** vorher akzeptierte Folgeaufträge laufen mit ihrer bereits übernommenen Textquelle weiter.
+
+#### Scenario: Ein Spiel mit offenen KI-Aufträgen wird gespeichert
+
+- **WHEN** eine Lehrkraft oder ein Administrator einen eigenen zugeordneten Studioentwurf erfolgreich als Spiel speichert
+- **THEN** referenzieren seine vorhandenen KI-Aufträge das gespeicherte Spiel
+- **AND** der Auftragsreiter bietet „Spiel bearbeiten“ und prüft beim Öffnen die Schreibberechtigung auf das Spiel
+- **AND** ein fehlgeschlagenes Speichern ändert die Zuordnung nicht.

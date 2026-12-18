@@ -91,6 +91,50 @@ public class GameRepository {
         return Optional.of(currentSnapshot(game));
     }
 
+    public Game requireWritableGame(String id, AppUser user) {
+        Game game = findById(id).orElseThrow(jakarta.ws.rs.NotFoundException::new);
+        GameAccess.write(game, user);
+        return game;
+    }
+
+    @Transactional
+    public Optional<Game> updateMetadata(String id, Game input) {
+        Game game = entityManager.find(Game.class, id, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        if (game == null || game.deletedAt != null) return Optional.empty();
+        UUID previous = game.currentVersionId;
+        UUID version = UUID.randomUUID();
+        entityManager.createNativeQuery("insert into game_versions "
+                        + "(id, game_id, version_number, title, description, game_type, created_at) "
+                        + "select ?1, game_id, version_number + 1, ?2, ?3, game_type, ?4 from game_versions where id = ?5")
+                .setParameter(1, version).setParameter(2, input.name).setParameter(3, input.description)
+                .setParameter(4, Instant.now()).setParameter(5, previous).executeUpdate();
+        entityManager.createNativeQuery("insert into game_version_questions (game_version_id, question_version_id, position) "
+                        + "select ?1, question_version_id, position from game_version_questions where game_version_id = ?2")
+                .setParameter(1, version).setParameter(2, previous).executeUpdate();
+        entityManager.createNativeQuery("insert into game_version_branches (game_version_id, position, branch) "
+                        + "select ?1, position, branch from game_version_branches where game_version_id = ?2")
+                .setParameter(1, version).setParameter(2, previous).executeUpdate();
+        if (input.tags == null) {
+            entityManager.createNativeQuery("insert into game_version_tags (game_version_id, tag_id) "
+                            + "select ?1, tag_id from game_version_tags where game_version_id = ?2")
+                    .setParameter(1, version).setParameter(2, previous).executeUpdate();
+        } else {
+            var tags = new java.util.LinkedHashSet<>(input.tags);
+            if (!isBlank(input.subject)) tags.add(input.subject);
+            for (String tag : tags) {
+                if (isBlank(tag)) throw new IllegalArgumentException("Blank tag");
+                addTag(version, tag);
+            }
+        }
+        game.currentVersionId = version;
+        game.name = input.name;
+        game.description = input.description;
+        game.subject = input.subject;
+        game.visibility = input.visibility;
+        entityManager.flush();
+        return Optional.of(currentSnapshot(game));
+    }
+
     private void reconcileQuestions(List<Question> previous, List<Question> incoming, List<Boolean> cardsOmitted) {
         Set<Long> previousIds = new java.util.HashSet<>();
         for (Question question : previous) if (question.id != null) previousIds.add(question.id);

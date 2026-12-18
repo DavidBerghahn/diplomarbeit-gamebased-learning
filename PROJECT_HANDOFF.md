@@ -31,6 +31,8 @@ Quelle ist das von David übergebene Protokoll von Frau Prof. Ivcevic. Die Rück
 
 **KI-Folgeaufträge lokal ergänzt:** Fortschrittsbalken und Abbruch sind im Auftragsreiter und im konkreten Spielentwurf verfügbar. Wartende und laufende Aufträge lassen sich im zugehörigen Entwurf öffnen. Weitere Blöcke können direkt aus demselben bereits ausgelesenen Seitenbereich oder aus einer anderen PDF-Datei in die Warteschlange. Die Folgeaufträge sind lokal geprüft und noch auszurollen.
 
+**Spielbearbeitung und Job-Zuordnung lokal ergänzt:** Lehrkräfte bearbeiten eigene Spiele. Admins können alle Spiele in der Verwaltung bearbeiten. Für Brain 12 und Clue Jam ist der Inhaltseditor verfügbar. Ältere Typen behalten ihre Fragen und Lösungen bei Änderungen der Grunddaten. Bereits gespeicherte Spiele werden aus „KI-Aufträge“ mit „Spiel bearbeiten“ geöffnet. Ungespeicherte Entwürfe behalten ihren eigenen Einstieg.
+
 ## Clue Jam aus PDF und Ganz-PDF-Auswahl (16. Dezember)
 
 - Lokaler Branch `codex/clue-jam-pdf`, Basis `9d259c8`. Der Editor verwendet für Clue Jam und Brain 12 standardmäßig das ganze PDF. „Seitenbereich auswählen“ begrenzt den Auszug bei Bedarf. Die bestehenden Upload-, Text- und Zeitgrenzen gelten weiterhin. Die Datei wird nicht abgelegt.

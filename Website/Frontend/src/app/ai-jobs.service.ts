@@ -10,6 +10,8 @@ export interface AiJob {
   kind: AiJobKind;
   gameTitle: string;
   draftId: string;
+  gameId?: string;
+  applied?: boolean;
   filename: string;
   pages?: string;
   status: AiJobStatus;
@@ -24,6 +26,7 @@ export interface AiJobRequest {
   kind: AiJobKind;
   gameTitle: string;
   draftId: string;
+  gameId?: string;
   sourceJobId?: string;
   input: {
     filename?: string;
@@ -80,7 +83,7 @@ export class AiJobsService {
     try {
       const jobs = await this.api.request<AiJob[]>(this.endpoint);
       if (owner === this.owner && revision === this.revision) {
-        this.jobs.set(jobs);
+        this.jobs.set(jobs.filter((job) => job.status !== 'CANCELLED'));
         this.error.set('');
       }
     } catch (error) {
@@ -112,6 +115,10 @@ export class AiJobsService {
   }
 
   rememberJob(job: AiJob): void {
+    if (job.status === 'CANCELLED') {
+      this.jobs.update((jobs) => jobs.filter((entry) => entry.id !== job.id));
+      return;
+    }
     const listing = { ...job, result: undefined };
     this.jobs.update((jobs) =>
       jobs.some((entry) => entry.id === job.id)
@@ -121,7 +128,7 @@ export class AiJobsService {
   }
 
   isImported(job: AiJob): boolean {
-    return this.drafts.get(job.draftId)?.importedJobs.has(job.id) ?? false;
+    return job.applied === true || (this.drafts.get(job.draftId)?.importedJobs.has(job.id) ?? false);
   }
 
   async remove(id: string): Promise<void> {

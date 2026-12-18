@@ -467,6 +467,57 @@ class ClassroomIntegrationTest {
         assertEquals("Neue Karte 1", copy.questions.getLast().smart10Cards.getFirst().text());
     }
 
+    @Test void administrationPreservesLegacyQuestionsAndServerMetadata() {
+        AppUser owner = user(UserRole.TEACHER);
+        AppUser stranger = user(UserRole.TEACHER);
+        AppUser admin = user(UserRole.ADMIN);
+        admin.username = "it220269";
+        GameResource resource = new GameResource();
+        resource.repository = games;
+        resource.userService = users;
+        resource.mapper = mapper;
+
+        for (AppUser creator : java.util.Arrays.asList(owner, null)) {
+            Game legacy = new Game();
+            legacy.id = UUID.randomUUID().toString();
+            legacy.gameType = "Legacy";
+            legacy.teacher = "Original";
+            legacy.name = "Alt";
+            legacy.visibility = "PRIVATE";
+            legacy.branches = List.of("IT");
+            legacy.playedRounds = 7;
+            Question question = new Question();
+            question.type = "ORDERING";
+            question.text = "Originalfrage";
+            question.orderingItems = List.of("Eins", "Zwei");
+            legacy.questions.add(question);
+            Game saved = games.create(legacy, creator);
+
+            Game edit = new Game();
+            edit.name = "Neue Metadaten";
+            edit.visibility = "PRIVATE";
+            edit.subject = "Fach";
+            edit.tags = List.of("Tag");
+            edit.gameType = "Smart10";
+            edit.teacher = "Manipuliert";
+            resource.authProvider = auth(stranger);
+            assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> resource.update(null, saved.id, edit));
+            resource.authProvider = auth(creator == null ? admin : owner);
+            Game updated = resource.update(null, saved.id, edit);
+            assertEquals("Neue Metadaten", updated.name);
+            assertEquals("Legacy", updated.gameType);
+            assertEquals("Original", updated.teacher);
+            assertEquals(7, updated.playedRounds);
+            assertEquals(saved.ownerId(), updated.ownerId());
+            assertEquals(saved.branches, updated.branches);
+            assertEquals(saved.questions.getFirst().id, updated.questions.getFirst().id);
+            assertEquals(List.of("Eins", "Zwei"), updated.questions.getFirst().orderingItems);
+            resource.authProvider = auth(admin);
+            assertEquals(1, resource.editor(null, saved.id).path("fragen").size());
+            assertEquals("Neue Metadaten", resource.update(null, saved.id, edit).name);
+        }
+    }
+
     private Game inputCopy(Game original) {
         Game input=new Game();input.id=UUID.randomUUID().toString();input.name="Erstellt";input.gameType="Smart10";
         Question q=new Question();q.text=original.questions.getFirst().text;q.type="TRUE_FALSE";

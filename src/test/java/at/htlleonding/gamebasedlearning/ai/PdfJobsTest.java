@@ -27,7 +27,11 @@ class PdfJobsTest {
                 progress.accept(new Progress("GENERATING", 2));
                 started.add(prepared.source().filename());
                 try { permits.acquire(); }
-                catch (InterruptedException error) { cancelled.countDown(); throw error; }
+                catch (InterruptedException error) {
+                    cancelled.countDown();
+                    // Simulate a model result arriving just after the cancellation.
+                    progress.accept(new Progress("VALIDATING", 12));
+                }
                 return new Result(null, prepared.source().filename(), "hash", "stub", 1, List.of(), "source");
             }
         };
@@ -42,16 +46,29 @@ class PdfJobsTest {
             jobs.submit(owner, submission(5));
             assertEquals(429, status(() -> jobs.submit(owner, submission(6))));
             var otherJob = jobs.submit(other, submission(6));
+            jobs.bindDraft(owner, first.draftId(), "eigenes-spiel");
+            jobs.bindDraft(owner, first.draftId(), "anderes-spiel");
+            assertEquals("eigenes-spiel", jobs.get(owner, first.id()).gameId());
+            assertEquals("eigenes-spiel", jobs.get(owner, second.id()).gameId());
+            assertNull(jobs.get(other, otherJob.id()).gameId());
             assertEquals(404, status(() -> jobs.get(other, first.id())));
             assertEquals(404, status(() -> jobs.delete(other, second.id())));
             assertEquals(List.of(otherJob.id()), jobs.list(other).stream().map(PdfJobs.Job::id).toList());
             assertEquals(2, jobs.get(owner, third.id()).queuePosition());
+            for (int i = 0; i < 18; i++) jobs.submit(UUID.randomUUID(), submission(7));
+            var newOwner = UUID.randomUUID();
+            assertEquals(429, status(() -> jobs.submit(newOwner, submission(8))));
             jobs.delete(owner, second.id());
+            jobs.submit(newOwner, submission(8));
+            assertEquals(429, status(() -> jobs.submit(newOwner, submission(9))));
             jobs.delete(owner, first.id());
+            jobs.submit(newOwner, submission(9));
             assertTrue(cancelled.await(5, TimeUnit.SECONDS));
             assertEquals("3.pdf", started.poll(5, TimeUnit.SECONDS));
-            assertEquals(PdfJobs.Status.CANCELLED, jobs.get(owner, first.id()).status());
-            assertEquals(PdfJobs.Status.CANCELLED, jobs.get(owner, second.id()).status());
+            assertEquals(404, status(() -> jobs.get(owner, first.id())));
+            assertEquals(404, status(() -> jobs.get(owner, second.id())));
+            assertFalse(jobs.list(owner).stream().anyMatch(job -> job.id().equals(first.id()) || job.id().equals(second.id())));
+            assertEquals(List.of(otherJob.id()), jobs.list(other).stream().map(PdfJobs.Job::id).toList());
             permits.release();
             assertEquals("4.pdf", started.poll(5, TimeUnit.SECONDS));
             var completed = jobs.get(owner, third.id());
@@ -215,7 +232,7 @@ class PdfJobsTest {
             assertTrue(jobs.get(owner, original.id()).canReuseSource());
             jobs.delete(owner, original.id());
             jobs.delete(owner, followUp.id());
-            assertFalse(jobs.get(owner, followUp.id()).canReuseSource());
+            assertEquals(404, status(() -> jobs.get(owner, followUp.id())));
 
             permits.release();
             var childPrepared = started.poll(5, TimeUnit.SECONDS);

@@ -22,6 +22,7 @@ export interface Question {
 }
 
 export interface Game {
+  currentVersionId?: string;
   spielbar?: boolean;
   startHinweis?: string | null;
   tags?: string[];

@@ -28,13 +28,22 @@
         </div>
         <app-ai-job-progress [job]="job" [imported]="queue.isImported(job)" />
         <div class="job-actions">
-          <a class="design-button" routerLink="/createGame" [queryParams]="{ aiJob: job.id }">
-            {{
-              job.status === 'COMPLETED' && !queue.isImported(job)
-                ? 'Vorschlag prüfen'
-                : 'Spielentwurf öffnen'
-            }}
-          </a>
+          @if (savedGameId(job); as gameId) {
+            <a
+              class="design-button"
+              routerLink="/createGame"
+              [queryParams]="{ editGame: gameId, aiJob: job.id }"
+              >Spiel bearbeiten</a
+            >
+          } @else {
+            <a class="design-button" routerLink="/createGame" [queryParams]="{ aiJob: job.id }">
+              {{
+                job.status === 'COMPLETED' && !queue.isImported(job)
+                  ? 'Vorschlag prüfen'
+                  : 'Spielentwurf öffnen'
+              }}
+            </a>
+          }
           <button
             type="button"
             class="design-button design-button--secondary"

@@ -1,5 +1,6 @@
 package at.htlleonding.gamebasedlearning.games;
 
+import at.htlleonding.gamebasedlearning.ai.PdfJobs;
 import at.htlleonding.gamebasedlearning.auth.AuthProvider;
 import at.htlleonding.gamebasedlearning.auth.AuthenticatedUser;
 import at.htlleonding.gamebasedlearning.users.AppUser;
@@ -51,6 +52,7 @@ public class GameResource {
     UserService userService;
 
     @Inject PublicGameView publicView;
+    @Inject PdfJobs pdfJobs;
 
     @GET
     public List<com.fasterxml.jackson.databind.node.ObjectNode> findAll() {
@@ -89,9 +91,11 @@ public class GameResource {
     public Response create(@Context HttpHeaders headers, Game game) {
         AppUser creator = requireTeacher(headers);
         validate(game);
+        validateJobImport(game.aiDraftId, game.aiImportedJobIds);
         if (game.id == null || game.id.isBlank()) game.id = java.util.UUID.randomUUID().toString();
         game.teacher = creator.displayName;
         Game createdGame = repository.create(game, creator);
+        bindDraft(creator, game.aiDraftId, createdGame.id, game.aiImportedJobIds);
         return Response
                 .created(URI.create("/api/games/" + createdGame.id))
                 .entity(createdGame)
@@ -102,10 +106,35 @@ public class GameResource {
     @Path("/{id}")
     public Game update(@Context HttpHeaders headers, @PathParam("id") String id, Game game) {
         AppUser user = requireTeacher(headers);
-        GameAccess.write(repository.findById(id).orElseThrow(NotFoundException::new), user);
-        if ("Smart10".equals(game.gameType) || "JustOne".equals(game.gameType)) validate(game);
-        return repository.update(id, game)
-                .orElseThrow(NotFoundException::new);
+        Game current = repository.findById(id).orElseThrow(NotFoundException::new);
+        GameAccess.write(current, user);
+        if (game == null) throw new BadRequestException("Spieldaten fehlen.");
+        validateJobImport(game.aiDraftId, game.aiImportedJobIds);
+        game.gameType = current.gameType;
+        game.teacher = current.teacher;
+        game.creationDate = current.creationDate;
+        game.playedRounds = current.playedRounds;
+        Game saved;
+        if ("Smart10".equals(current.gameType) || "JustOne".equals(current.gameType)) {
+            validate(game);
+            saved = repository.update(id, game).orElseThrow(NotFoundException::new);
+        } else {
+            validateMetadata(game);
+            saved = repository.updateMetadata(id, game).orElseThrow(NotFoundException::new);
+        }
+        bindDraft(user, game.aiDraftId, saved.id, game.aiImportedJobIds);
+        return saved;
+    }
+
+    private void bindDraft(AppUser owner, String draftId, String gameId, List<String> imports) {
+        if (draftId != null) pdfJobs.bindDraft(owner.id, draftId, gameId, imports == null ? List.of() : imports);
+    }
+
+    private static void validateJobImport(String draftId, List<String> imports) {
+        PdfJobs.validateDraftId(draftId);
+        if (imports != null && !imports.isEmpty() && (draftId == null || imports.size() > 24
+                || imports.stream().anyMatch(id -> id == null || !id.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))))
+            throw new BadRequestException("Ungültige importierte PDF-Aufträge.");
     }
 
     @DELETE
@@ -187,14 +216,34 @@ public class GameResource {
         GameAccess.read(source, user);
         Game copy = repository.copyDraft(source, UUID.randomUUID().toString(), user);
         JsonNode body = readCopyBody(payload);
+        String draftId = null;
+        List<String> imports = List.of();
         if (body != null && !body.isMissingNode() && !body.isNull()) {
             if (!body.isObject()) throw new BadRequestException("Ungültige Spieldaten für die Kopie.");
+            if (body.hasNonNull("aiDraftId")) {
+                if (!body.path("aiDraftId").isTextual()) throw new BadRequestException("Ungültige Entwurfs-ID.");
+                draftId = body.path("aiDraftId").asText();
+
+            }
+            if (body.hasNonNull("aiImportedJobIds")) {
+                JsonNode ids = body.path("aiImportedJobIds");
+                if (!ids.isArray() || ids.size() > 24)
+                    throw new BadRequestException("Ungültige importierte PDF-Aufträge.");
+                imports = new java.util.ArrayList<>();
+                for (JsonNode jobId : ids) {
+                    if (!jobId.isTextual()) throw new BadRequestException("Ungültige importierte PDF-Aufträge.");
+                    imports.add(jobId.asText());
+                }
+            }
+            validateJobImport(draftId, imports);
             if (!body.isEmpty()) {
                 applyCopyRequest(copy, source, body);
                 validate(copy);
             }
         }
-        return repository.create(copy, user);
+        Game saved = repository.create(copy, user);
+        bindDraft(user, draftId, saved.id, imports);
+        return saved;
     }
 
     private JsonNode readCopyBody(InputStream payload) {
@@ -242,6 +291,14 @@ public class GameResource {
                 question.id = null;
             }
         }
+    }
+
+    private void validateMetadata(Game game) {
+        if (game.name == null || game.name.isBlank() || game.name.length() > 160
+                || game.visibility == null || !List.of("PUBLIC", "PRIVATE", "DRAFT").contains(game.visibility)
+                || (game.description != null && game.description.length() > 2000)
+                || (game.subject != null && game.subject.length() > 120))
+            throw new BadRequestException("Ungültige Spielmetadaten.");
     }
 
     private void validate(Game game) {

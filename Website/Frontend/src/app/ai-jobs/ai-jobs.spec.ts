@@ -31,7 +31,9 @@ describe('KI-Aufträge', () => {
         status: 'RUNNING',
         progress: { stage: 'GENERATING', cards: 4, batch: 1, batches: 3 },
       },
+      { ...base, id: 'saved', gameId: 'saved-game', status: 'COMPLETED' },
       { ...base, id: 'ready', status: 'COMPLETED' },
+      { ...base, id: 'cancelled', status: 'CANCELLED', filename: 'abgebrochen.pdf' },
     ];
     request.mockResolvedValueOnce(jobs);
     await queue.refresh();
@@ -40,6 +42,7 @@ describe('KI-Aufträge', () => {
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
     expect(page.textContent).toContain('2 von 5 Uploads aktiv');
+    expect(page.textContent).not.toContain('abgebrochen.pdf');
     expect(page.textContent).toContain('Wartet · Platz 2');
     expect(page.querySelector('progress')?.getAttribute('value')).toBe('4');
     expect(page.querySelector('a[href="/createGame?aiJob=waiting"]')?.textContent).toContain(
@@ -49,6 +52,12 @@ describe('KI-Aufträge', () => {
     expect(page.querySelector('a[href="/createGame?aiJob=ready"]')?.textContent).toContain(
       'Vorschlag prüfen',
     );
+
+    const gameLink = Array.from(page.querySelectorAll('a')).find((link) =>
+      link.getAttribute('href')?.includes('aiJob=saved'),
+    );
+    expect(gameLink?.getAttribute('href')).toContain('editGame=saved-game');
+    expect(gameLink?.textContent).toContain('Spiel bearbeiten');
 
     const cancel = Array.from(page.querySelectorAll('button')).find((button) =>
       button.textContent?.includes('Abbrechen'),

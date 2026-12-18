@@ -17,14 +17,17 @@ public class PdfJobs {
     enum Status { QUEUED, RUNNING, COMPLETED, FAILED, CANCELLED }
 
     public record Submission(Kind kind, String gameTitle, String draftId, PdfSmart10Service.Input input,
-                             String sourceJobId) {
+                             String sourceJobId, String gameId) {
         public Submission(Kind kind, String gameTitle, String draftId, PdfSmart10Service.Input input) {
-            this(kind, gameTitle, draftId, input, null);
+            this(kind, gameTitle, draftId, input, null, null);
+        }
+        public Submission(Kind kind, String gameTitle, String draftId, PdfSmart10Service.Input input, String sourceJobId) {
+            this(kind, gameTitle, draftId, input, sourceJobId, null);
         }
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Job(String id, Kind kind, String gameTitle, String draftId, String filename, String pages, Status status, boolean canReuseSource,
+    public record Job(String id, Kind kind, String gameTitle, String draftId, String filename, String pages, String gameId, Status status, boolean canReuseSource, boolean applied,
                       Integer queuePosition, PdfSmart10Service.Progress progress,
                       PdfSmart10Service.Result result, String message) { }
 
@@ -40,6 +43,8 @@ public class PdfJobs {
         final String draftId;
         String filename;
         String pages;
+        String gameId;
+        boolean applied;
         Status status = Status.QUEUED;
         PdfSourceCache.Source source;
         PdfSmart10Service.Prepared prepared;
@@ -54,6 +59,7 @@ public class PdfJobs {
             kind = submission.kind();
             gameTitle = submission.gameTitle();
             draftId = submission.draftId();
+            gameId = submission.gameId();
         }
 
         boolean sameDraft(Entry other) {
@@ -90,10 +96,14 @@ public class PdfJobs {
     }
 
     Job submit(UUID owner, Submission submission) {
+        return submit(owner, submission, ignored -> {});
+    }
+
+    Job submit(UUID owner, Submission submission, java.util.function.Consumer<String> authorizeGame) {
         if (submission == null || submission.kind() == null || (submission.input() == null && submission.sourceJobId() == null)
                 || !validLabel(submission.gameTitle(), 160) || !validLabel(submission.draftId(), 160))
             throw PdfSmart10Service.fail(400, "Spieltyp, Spieltitel, Entwurf und PDF-Quelle sind erforderlich.");
-        var entry = reserve(owner, submission);
+        var entry = reserve(owner, submission, authorizeGame);
         try {
             var input = submission.input();
             String pages = submission.sourceJobId() == null ? normalizePages(input.pages()) : entry.pages;
@@ -123,11 +133,30 @@ public class PdfJobs {
         return pages.strip().replaceAll("\\s*([,-])\\s*", "$1");
     }
 
+    public static void validateDraftId(String draftId) {
+        if (draftId != null && !validLabel(draftId, 160))
+            throw PdfSmart10Service.fail(400, "Ungültige Entwurfs-ID.");
+    }
+
+    public void bindDraft(UUID owner, String draftId, String gameId) {
+        bindDraft(owner, draftId, gameId, List.of());
+    }
+
+    public synchronized void bindDraft(UUID owner, String draftId, String gameId, List<String> importedJobIds) {
+        purge();
+        for (Entry entry : entries.values()) {
+            if (!entry.owner.equals(owner)) continue;
+            if (entry.gameId == null && entry.draftId.equals(draftId)) entry.gameId = gameId;
+            if (entry.status == Status.COMPLETED && gameId.equals(entry.gameId)
+                    && importedJobIds.contains(entry.id)) entry.applied = true;
+        }
+    }
+
     private static boolean validLabel(String value, int limit) {
         return value != null && !value.isBlank() && value.length() <= limit;
     }
 
-    private synchronized Entry reserve(UUID owner, Submission submission) {
+    private synchronized Entry reserve(UUID owner, Submission submission, java.util.function.Consumer<String> authorizeGame) {
         purge();
         if (entries.values().stream().filter(entry -> entry.owner.equals(owner) && entry.active()).count() >= PER_OWNER)
             throw PdfSmart10Service.fail(429, "Pro Konto sind höchstens fünf aktive PDF-Aufträge möglich.");
@@ -138,9 +167,13 @@ public class PdfJobs {
             Entry origin = owned(owner, submission.sourceJobId());
             if (!entry.sameDraft(origin) || origin.source == null)
                 throw PdfSmart10Service.fail(404, "PDF-Auftragsquelle nicht gefunden.");
+            if (entry.gameId != null && origin.gameId != null && !entry.gameId.equals(origin.gameId))
+                throw PdfSmart10Service.fail(400, "Quellauftrag und Zielspiel gehören nicht zusammen.");
+            if (entry.gameId == null) entry.gameId = origin.gameId;
             entry.source = origin.source;
             entry.pages = origin.pages;
         }
+        if (entry.gameId != null) authorizeGame.accept(entry.gameId);
         if (entry.kind == Kind.BRAIN_12) {
             for (Entry other : entries.values()) {
                 if (entry.sameDraft(other) && other.status == Status.COMPLETED)
@@ -180,13 +213,12 @@ public class PdfJobs {
 
     synchronized void delete(UUID owner, String id) {
         Entry entry = owned(owner, id);
-        if (!entry.active()) {
-            entries.remove(id);
-            return;
+        entries.remove(id);
+        if (entry.active()) {
+            finish(entry, Status.CANCELLED, null, null);
+            if (entry == running) worker.interrupt();
+            else startDrain();
         }
-        finish(entry, Status.CANCELLED, null, null);
-        if (entry == running) worker.interrupt();
-        else startDrain();
     }
 
     private Entry owned(UUID owner, String id) {
@@ -206,7 +238,7 @@ public class PdfJobs {
                 if (other.status == Status.QUEUED) position++;
             }
         }
-        return new Job(entry.id, entry.kind, entry.gameTitle, entry.draftId, entry.filename, entry.pages, entry.status, entry.source != null, position,
+        return new Job(entry.id, entry.kind, entry.gameTitle, entry.draftId, entry.filename, entry.pages, entry.gameId, entry.status, entry.source != null, entry.applied, position,
                 entry.progress, includeResult ? entry.result : null, entry.message);
     }
 

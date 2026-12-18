@@ -264,7 +264,10 @@ describe('CreateGame', () => {
     const section = fixture.nativeElement.querySelector('.ai-panel') as HTMLElement;
     expect(section.querySelector('h3')?.textContent).toBe('Mit KI aus PDF erstellen');
     expect(section.querySelector('input[type="file"]')).not.toBeNull();
-    expect(section.nextElementSibling?.querySelector('[name="creationMode"]')).not.toBeNull();
+    const options = section.nextElementSibling as HTMLDetailsElement;
+    expect(options.open).toBe(false);
+    expect(options.querySelector('[name="creationMode"]')).not.toBeNull();
+    expect(options.querySelector('input[accept=".csv,text/csv"]')).not.toBeNull();
   });
 
   it('adds a sixth slot when editing an existing Clue Jam game', async () => {
@@ -363,24 +366,21 @@ describe('CreateGame', () => {
       })),
     },
   };
-  it('requires review and imports all twelve cards without saving or overwriting existing questions', () => {
+  it('imports all twelve cards once without saving or overwriting existing questions', () => {
     component.questions[0].frage = 'Vorhandene Frage';
     component.aiResult.set(proposal);
-    component.importAi();
-    expect(component.questions).toHaveLength(1);
-    component.aiReviewed = true;
     component.importAi();
     component.importAi();
     expect(component.questions).toHaveLength(2);
     expect(component.questions[0].frage).toBe('Vorhandene Frage');
     expect(component.questions[1].karten).toHaveLength(12);
     expect(component.questions[1].karten?.[1].loesung).toBe(false);
+    expect(component.questionOrigin(component.questions[1])).toBe(proposal.filename);
     expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
   });
 
   function importProposal(result = proposal): void {
     component.aiResult.set(result);
-    component.aiReviewed = true;
     component.importAi();
   }
 
@@ -405,6 +405,7 @@ describe('CreateGame', () => {
     expect(component.questions).toHaveLength(0);
     component.restoreQuestion(component.removedQuestions()[1]);
     expect(component.questions[0]).toBe(generated);
+    expect(component.questionOrigin(generated)).toBe(proposal.filename);
     expect(TestBed.inject(AiJobsService).jobs()).toEqual([]);
     expect(TestBed.inject(ApiService).request).not.toHaveBeenCalled();
     expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
@@ -766,8 +767,8 @@ describe('CreateGame', () => {
     expect(restored.step()).toBe(2);
     expect(restored.questions).toEqual([original]);
     expect(restored.aiFile).toBeNull();
-    restored.aiReviewed = true;
     restored.importAi();
+    expect(restored.questionOrigin(restored.questions[1])).toBe(proposal.filename + ' · S. 2-3');
     expect(restored.questions.map((question) => question.frage)).toEqual([
       original.frage,
       proposal.proposal.question,
@@ -871,7 +872,7 @@ describe('CreateGame', () => {
     expect(api).toHaveBeenCalledWith('/api/ai/smart10/jobs/first-job', undefined, 'DELETE');
   });
 
-  it.each(['change source', 'save copy'] as const)(
+  it.each(['change source', 'save copy', 'newer saved copy'] as const)(
     'opens a completed job in its own copy draft after %s',
     async (action) => {
       const library = (id: string, questionId: number) => ({
@@ -899,10 +900,15 @@ describe('CreateGame', () => {
       const second = library('Vorlage B', 41);
       const games = TestBed.inject(GameRestService);
       vi.mocked(games.getPublicGames).mockResolvedValue([first, second]);
-      vi.mocked(games.copyGame).mockResolvedValue({
+      const savedGame = {
         ...first,
         id: 'neue-kopie',
-        fragen: first.fragen.map((question) => ({ ...question, id: 700, karten: [] })),
+        currentVersionId: 'v1',
+        fragen: first.fragen.map((question) => ({ ...question, id: 700 })),
+      };
+      vi.mocked(games.copyGame).mockResolvedValue({
+        ...savedGame,
+        fragen: savedGame.fragen.map((question) => ({ ...question, karten: [] })),
       });
 
       const job: AiJob = {
@@ -919,6 +925,9 @@ describe('CreateGame', () => {
           job.draftId = (body as AiJobRequest).draftId;
           return job;
         }
+        if (path === '/api/games/neue-kopie/editor') return action === 'newer saved copy'
+          ? { ...savedGame, currentVersionId: 'v2', name: 'Neue Version' }
+          : savedGame;
         if (path.endsWith('/library')) return path.includes('Vorlage%20A') ? first : second;
         return { ...job, status: 'COMPLETED', result: proposal };
       });
@@ -935,7 +944,10 @@ describe('CreateGame', () => {
       } else {
         expect(editor.canSave).toBe(true);
         await editor.submit();
-        expect(games.copyGame).toHaveBeenCalledWith(first.id, expect.anything());
+        expect(games.copyGame).toHaveBeenCalledWith(
+          first.id,
+          expect.objectContaining({ aiDraftId: job.draftId }),
+        );
       }
       await harness.navigateByUrl('/aiJobs');
       const opened = await harness.navigateByUrl('/createGame?aiJob=copy-job', CreateGame);
@@ -947,7 +959,7 @@ describe('CreateGame', () => {
       } else {
         expect(opened.questions[0].id).toBe(700);
         expect(opened.questions[0].karten).toHaveLength(12);
-        opened.aiReviewed = true;
+        if (action === 'newer saved copy') expect(opened.gameName).toBe('Neue Version');
         opened.importAi();
         await opened.submit();
         expect(games.updateGame).toHaveBeenCalledWith(
@@ -959,6 +971,125 @@ describe('CreateGame', () => {
       }
     },
   );
+
+  it('opens a saved Brain 12 game for an associated job without a browser draft', async () => {
+    const saved: Game = {
+      id: 'gespeichert',
+      spiel_typ: 'Smart10',
+      lehrer: 'Lehrkraft',
+      zweige: [],
+      gespielte_runden: 0,
+      name: 'Bereits gespeichertes Spiel',
+      status: 'PRIVATE',
+      fragen: [
+        {
+          id: 42,
+          typ: 'FREE_TEXT',
+          frage: 'Vorhandene Frage',
+          antwortmoeglichkeiten: [],
+          karten: Array.from({ length: 12 }, (_, i) => ({
+            position: i + 1,
+            text: 'Aufgabe ' + i,
+            loesung: 'Antwort ' + i,
+          })),
+        },
+      ],
+    };
+    const job: AiJob = {
+      id: 'fertig',
+      kind: 'BRAIN_12',
+      draftId: 'neuer-tab',
+      gameId: saved.id,
+      gameTitle: saved.name,
+      filename: 'unterricht.pdf',
+      status: 'COMPLETED',
+      result: proposal,
+    };
+    const api = vi.mocked(TestBed.inject(ApiService).request);
+    api.mockImplementation(async (path) => (path.endsWith('/editor') ? saved : job));
+    const harness = await RouterTestingHarness.create(
+      '/createGame?editGame=gespeichert&aiJob=fertig',
+    );
+    const editor = harness.routeDebugElement!.componentInstance as CreateGame;
+    await vi.waitFor(() => expect(editor.aiResult()).toEqual(proposal));
+    expect(api).toHaveBeenCalledWith('/api/games/gespeichert/editor');
+    expect(editor.gameName).toBe(saved.name);
+    expect(editor.questions[0].karten?.[0].loesung).toBe('Antwort 0');
+    editor.importAi();
+    editor.selectBrainMode('ORDERING');
+    expect(editor.questions.map((question) => question.typ)).toEqual(['FREE_TEXT', 'TRUE_FALSE']);
+    await editor.submit();
+    const games = TestBed.inject(GameRestService);
+    expect(games.createGame).not.toHaveBeenCalled();
+    expect(games.updateGame).toHaveBeenCalledWith(
+      saved.id,
+      expect.objectContaining({
+        aiDraftId: job.draftId,
+        aiImportedJobIds: [job.id],
+        fragen: [
+          expect.objectContaining({ id: 42 }),
+          expect.objectContaining({ typ: 'TRUE_FALSE' }),
+        ],
+      }),
+    );
+  });
+
+  it('opens the saved game without reoffering an applied job after reload', async () => {
+    const saved: Game = {
+      id: 'saved', spiel_typ: 'Smart10', lehrer: 'Lehrkraft',
+      name: 'Gespeichert', zweige: [], gespielte_runden: 0,
+      fragen: [{
+        id: 1, typ: 'TRUE_FALSE', frage: 'Gespeicherte Frage',
+        antwortmoeglichkeiten: [], karten: proposal.proposal.cards.map(card => ({
+          position: card.position, text: card.statement, loesung: card.answer,
+        })),
+      }],
+    };
+    const job: AiJob = {
+      id: 'applied', kind: 'BRAIN_12', draftId: 'draft', gameId: saved.id,
+      gameTitle: saved.name, filename: 'unterricht.pdf',
+      status: 'COMPLETED', applied: true, result: proposal,
+    };
+    vi.mocked(TestBed.inject(ApiService).request).mockImplementation(
+      async path => path.endsWith('/editor') ? saved : job,
+    );
+    const harness = await RouterTestingHarness.create('/createGame?editGame=saved&aiJob=applied');
+    const editor = harness.routeDebugElement!.componentInstance as CreateGame;
+    await vi.waitFor(() => expect(editor.gameName).toBe(saved.name));
+    expect(editor.aiResult()).toBeNull();
+    expect(editor.questions).toHaveLength(1);
+    expect(editor.aiJobs.isImported(job)).toBe(true);
+  });
+
+  it('saves metadata of a legacy game without submitting its questions for replacement', async () => {
+    const legacy: Game = {
+      id: 'alt',
+      spiel_typ: 'Quizbattle',
+      lehrer: 'Lehrkraft',
+      name: 'Alt',
+      zweige: [],
+      status: 'PUBLIC',
+      gespielte_runden: 0,
+      fragen: [
+        { id: 8, typ: 'single_choice', frage: 'Historische Frage', antwortmoeglichkeiten: [] },
+      ],
+    };
+    vi.mocked(TestBed.inject(ApiService).request).mockResolvedValue(legacy);
+    const harness = await RouterTestingHarness.create('/createGame?editGame=alt');
+    const editor = harness.routeDebugElement!.componentInstance as CreateGame;
+    await vi.waitFor(() => expect(editor.legacyEdit).toBe(true));
+    editor.gameName = 'Neuer Titel';
+    editor.goToStep(2);
+    expect(editor.step()).toBe(3);
+    await editor.submit();
+    expect(TestBed.inject(GameRestService).updateGame).toHaveBeenCalledWith('alt', {
+      name: 'Neuer Titel',
+      beschreibung: '',
+      fach: '',
+      tags: [],
+      status: 'PUBLIC',
+    });
+  });
 
   it('includes manually cleared cards in the queued exclusions and blocks their reimport', async () => {
     component.aiFile = new File(['PDF'], 'unterricht.pdf');
@@ -1066,13 +1197,14 @@ describe('CreateGame', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelectorAll('.ai-cards li')).toHaveLength(6);
-    expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain(
-      'PDF-Seite 20',
-    );
+    const closedSource = fixture.nativeElement.querySelector(
+      '.ai-cards details',
+    ) as HTMLDetailsElement;
+    expect(closedSource.open).toBe(false);
+    expect(closedSource.querySelector('blockquote')?.textContent).toContain('Ein Zitat zu');
+    expect(fixture.nativeElement.querySelector('[name="aiReviewed"]')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.ai-preview').textContent).toContain('S. 20');
     expect(fixture.nativeElement.querySelector('.ai-preview').textContent).not.toContain('Lösung:');
-    component.importAi();
-    expect(component.questions).toEqual([existing]);
-    component.aiReviewed = true;
     component.importAi();
     component.importAi();
     expect(component.questions).toHaveLength(2);

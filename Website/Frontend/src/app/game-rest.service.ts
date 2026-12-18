@@ -4,6 +4,8 @@ import { Game, GameStatus } from './model/game.model';
 import { apiErrorMessage } from './api-error';
 
 export interface CreateGameRequest extends Partial<Game> {
+  aiDraftId?: string;
+  aiImportedJobIds?: string[];
   copyFromGameId?: string;
   sourceQuestionIds?: number[];
 }

@@ -15,6 +15,10 @@ export class AiJobs {
   readonly actionError = signal('');
   readonly isActiveJob = isActiveJob;
 
+  savedGameId(job: AiJob): string | undefined {
+    return job.gameId ?? this.queue.getDraft(job.draftId)?.fields.editingGame?.id;
+  }
+
   async remove(job: AiJob): Promise<void> {
     if (this.busy()) return;
     this.busy.set(job.id);

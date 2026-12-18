@@ -2,6 +2,7 @@ package at.htlleonding.gamebasedlearning.ai;
 
 import at.htlleonding.gamebasedlearning.auth.AuthProvider;
 import at.htlleonding.gamebasedlearning.users.*;
+import at.htlleonding.gamebasedlearning.games.GameRepository;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.*;
@@ -25,6 +26,7 @@ public class PdfSmart10Resource {
     @Inject UserService users;
     @Inject PdfSmart10Service generator;
     @Inject PdfJobs jobs;
+    @Inject GameRepository games;
     @POST
     @Path("/smart10")
     public PdfSmart10Service.Result generate(@Context HttpHeaders headers,PdfSmart10Service.Input input) {
@@ -50,7 +52,9 @@ public class PdfSmart10Resource {
     @Blocking
     public Response submitJob(@Context HttpHeaders headers, @Context HttpServerResponse response, PdfJobs.Submission submission) {
         response.putHeader("Cache-Control", "no-store");
-        return Response.accepted(jobs.submit(authorize(headers).id, submission)).build();
+        AppUser user = authorize(headers);
+        return Response.accepted(jobs.submit(user.id, submission,
+                id -> games.requireWritableGame(id, user))).build();
     }
 
     @GET

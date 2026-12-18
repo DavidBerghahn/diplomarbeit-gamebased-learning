@@ -125,6 +125,8 @@ export interface JobDraft {
   activeDraft: string;
   selectedQuestion?: Question;
   originals: WeakMap<Question, Question>;
+  origins: WeakMap<Question, string>;
+  importedQuestions: WeakMap<Question, string>;
   cleared: WeakMap<Question, Map<number, Smart10Card>>;
   importedJobs: Set<string>;
 }
@@ -143,7 +145,9 @@ export class CreateGame implements OnInit {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
   editingGame: Game | null = null;
-  readonly editId = this.route.snapshot.queryParamMap.get('editClueJam');
+  readonly editId =
+    this.route.snapshot.queryParamMap.get('editGame') ??
+    this.route.snapshot.queryParamMap.get('editClueJam');
   private readonly destroyRef = inject(DestroyRef);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -177,6 +181,8 @@ export class CreateGame implements OnInit {
   private drafts = new Map<string, EditorDraft>();
   private activeDraft = 'smart10:TRUE_FALSE';
   private aiOriginals = new WeakMap<Question, Question>();
+  private questionOrigins = new WeakMap<Question, string>();
+  private questionJobs = new WeakMap<Question, string>();
   private clearedCards = new WeakMap<Question, Map<number, Smart10Card>>();
   private readonly questionKeys = new WeakMap<Question, number>();
   private nextQuestionKey = 0;
@@ -198,7 +204,6 @@ export class CreateGame implements OnInit {
   readonly aiBusy = signal(false);
   readonly aiError = signal('');
   readonly aiResult = signal<AiProposal | AiClueProposal | null>(null);
-  aiReviewed = false;
   readonly aiImported = signal(false);
   readonly aiNotice = signal('');
   readonly cancellingAiJob = signal<string | null>(null);
@@ -206,6 +211,7 @@ export class CreateGame implements OnInit {
   readonly isActiveJob = isActiveJob;
   private jobDraftId: string | null = null;
   private reviewedJobId: string | null = null;
+  proposalPages?: string;
   private importedJobs = new Set<string>();
 
   get activeQuestion(): Question | undefined {
@@ -220,8 +226,12 @@ export class CreateGame implements OnInit {
       : this.questions;
   }
 
+  get legacyEdit(): boolean {
+    return !!this.editingGame && !['Smart10', 'JustOne'].includes(this.editingGame.spiel_typ);
+  }
+
   get usesEditor(): boolean {
-    return this.creationMode === 'new-questions' || this.copyLoaded;
+    return !this.legacyEdit && (this.creationMode === 'new-questions' || this.copyLoaded);
   }
 
   get copyLoaded(): boolean {
@@ -233,6 +243,7 @@ export class CreateGame implements OnInit {
   }
 
   get contentError(): string {
+    if (this.legacyEdit) return '';
     if (this.creationMode === 'reuse-game' && !this.copyLoaded)
       return 'Wähle ein Spiel aus und lade seine Inhalte zum Kopieren.';
     if (!this.reviewQuestions.length)
@@ -318,6 +329,7 @@ export class CreateGame implements OnInit {
   }
 
   goToStep(step: StudioStep, focusTarget = '[data-step-heading]'): void {
+    if (step === 2 && this.legacyEdit) step = this.step() === 3 ? 1 : 3;
     if (this.busy || this.sourcesBusy || (this.editId && !this.editingGame)) return;
     if (step > 1 && this.setupError) {
       this.stepError = this.setupError;
@@ -391,7 +403,7 @@ export class CreateGame implements OnInit {
     return (
       !this.setupError &&
       !this.contentError &&
-      this.reviewQuestions.every((q) => this.questionComplete(q))
+      (this.legacyEdit || this.reviewQuestions.every((q) => this.questionComplete(q)))
     );
   }
 
@@ -432,7 +444,12 @@ export class CreateGame implements OnInit {
   }
 
   get draftJobs(): AiJob[] {
-    return this.aiJobs.jobs().filter((job) => job.draftId === this.jobDraftId);
+    return this.aiJobs
+      .jobs()
+      .filter(
+        (job) =>
+          job.draftId === this.jobDraftId || (!!job.gameId && job.gameId === this.editingGame?.id),
+      );
   }
 
   async cancelAiJob(id: string): Promise<void> {
@@ -491,6 +508,8 @@ export class CreateGame implements OnInit {
       activeDraft: this.activeDraft,
       selectedQuestion: this.selectedQuestion,
       originals: this.aiOriginals,
+      origins: this.questionOrigins,
+      importedQuestions: this.questionJobs,
       cleared: this.clearedCards,
       importedJobs: this.importedJobs,
     });
@@ -513,10 +532,15 @@ export class CreateGame implements OnInit {
       draft.fields.creationMode = 'new-questions';
       draft.fields.selectedGameId = '';
       draft.fields.loadedCopyId = '';
-      draft.fields.questions = game.fragen.map((savedQuestion, index) => ({
-        ...savedQuestion,
-        karten: currentQuestions[index]?.karten ?? savedQuestion.karten,
-      }));
+      draft.fields.questions = game.fragen.map((savedQuestion, index) => {
+        const previous = currentQuestions[index];
+        const question = { ...savedQuestion, karten: previous?.karten ?? savedQuestion.karten };
+        const origin = previous && this.questionOrigins.get(previous);
+        if (origin) draft.origins.set(question, origin);
+        const jobId = previous && this.questionJobs.get(previous);
+        if (jobId) draft.importedQuestions.set(question, jobId);
+        return question;
+      });
       draft.removed = [];
       draft.selectedQuestion = draft.fields.questions[0];
       draft.drafts = new Map();
@@ -536,23 +560,41 @@ export class CreateGame implements OnInit {
       const clueJam = job.kind === 'CLUE_JAM';
       if (job.result && (job.result.proposal.kind === 'CLUE_JAM') !== clueJam)
         throw new Error('Der KI-Vorschlag passt nicht zum ausgewählten Spiel.');
+      const draft = this.aiJobs.getDraft(job.draftId);
+      const target = job.gameId ?? draft?.fields.editingGame?.id;
+      if (this.editId && this.editId !== target)
+        throw new Error('Der KI-Auftrag gehört zu einem anderen Spiel.');
+      const alreadyEditingTarget = !!target && this.editingGame?.id === target;
+      const game = target && !alreadyEditingTarget ? await this.requestEditorGame(target) : null;
+      if (this.destroyRef.destroyed) return;
       const sameDraft = this.jobDraftId === job.draftId;
       this.aiJobs.rememberJob(job);
-      const draft = this.aiJobs.getDraft(job.draftId);
-      if (draft && !sameDraft) {
-        Object.assign(this, draft.fields);
-        this.removedQuestions.set(draft.removed);
-        this.drafts = draft.drafts;
-        this.activeDraft = draft.activeDraft;
-        this.selectedQuestion = draft.selectedQuestion;
-        this.aiOriginals = draft.originals;
-        this.clearedCards = draft.cleared;
-        this.importedJobs = draft.importedJobs;
-      } else if (!sameDraft) {
-        this.selectGameType(clueJam ? 'just-one' : 'smart10');
-        this.gameName = job.gameTitle || job.result?.proposal.title || 'Neues Spiel';
-        this.isPublic = false;
+      if (!sameDraft && !alreadyEditingTarget) {
+        const currentDraft = draft && (!target || (
+          game?.currentVersionId && draft.fields.editingGame?.id === target &&
+          draft.fields.editingGame.currentVersionId === game.currentVersionId
+        ));
+        if (draft && currentDraft) {
+          Object.assign(this, draft.fields);
+          this.removedQuestions.set(draft.removed);
+          this.drafts = draft.drafts;
+          this.activeDraft = draft.activeDraft;
+          this.selectedQuestion = draft.selectedQuestion;
+          this.aiOriginals = draft.originals;
+          this.questionOrigins = draft.origins;
+          this.questionJobs = draft.importedQuestions;
+          this.clearedCards = draft.cleared;
+          this.importedJobs = draft.importedJobs;
+        } else if (game) {
+          this.populateEditor(game);
+        } else {
+          this.selectGameType(clueJam ? 'just-one' : 'smart10');
+          this.gameName = job.gameTitle || job.result?.proposal.title || 'Neues Spiel';
+          this.isPublic = false;
+        }
       }
+      if (target && (this.legacyEdit || this.justOne !== clueJam))
+        throw new Error('Der KI-Auftrag passt nicht zum gespeicherten Spiel.');
       if (this.justOne !== clueJam) {
         // The job belongs to a game-type draft other than the one open on departure.
         this.selectGameType(clueJam ? 'just-one' : 'smart10');
@@ -566,8 +608,9 @@ export class CreateGame implements OnInit {
       }
       this.step.set(2);
       this.resetAiPreview();
-      if (job.status === 'COMPLETED' && job.result && !this.importedJobs.has(id)) {
+      if (job.status === 'COMPLETED' && job.result && !job.applied && !this.importedJobs.has(id)) {
         this.reviewedJobId = id;
+        this.proposalPages = job.pages;
         this.aiResult.set(job.result);
         afterNextRender(() => this.focusContent('[data-ai-preview]'), { injector: this.injector });
       }
@@ -645,11 +688,11 @@ export class CreateGame implements OnInit {
 
   resetAiPreview(): void {
     this.aiResult.set(null);
-    this.aiReviewed = false;
     this.aiImported.set(false);
     this.aiError.set('');
     this.aiNotice.set('');
     this.reviewedJobId = null;
+    this.proposalPages = undefined;
   }
 
   async generateAi(sourceJobId?: string): Promise<void> {
@@ -665,7 +708,9 @@ export class CreateGame implements OnInit {
       return;
     }
 
-    this.jobDraftId ??= crypto.randomUUID();
+    const source = sourceJobId ? this.draftJobs.find((job) => job.id === sourceJobId) : undefined;
+    this.jobDraftId =
+      source?.draftId ?? this.jobDraftId ?? this.draftJobs[0]?.draftId ?? crypto.randomUUID();
     const draftId = this.jobDraftId;
     this.rememberJobDraft();
     this.aiBusy.set(true);
@@ -690,6 +735,7 @@ export class CreateGame implements OnInit {
         kind: this.justOne ? 'CLUE_JAM' : 'BRAIN_12',
         gameTitle: this.gameName.trim() || 'Neues Spiel',
         draftId,
+        ...(this.editingGame ? { gameId: this.editingGame.id } : {}),
         ...(sourceJobId ? { sourceJobId } : {}),
         input,
       });
@@ -711,7 +757,6 @@ export class CreateGame implements OnInit {
     const result = this.aiResult();
     if (
       !result ||
-      !this.aiReviewed ||
       this.aiImported() ||
       this.aiBusy() ||
       !this.supportsAi ||
@@ -747,6 +792,10 @@ export class CreateGame implements OnInit {
             })),
           };
     this.aiOriginals.set(question, structuredClone(question));
+    this.questionOrigins.set(
+      question,
+      this.proposalPages ? result.filename + ' · S. ' + this.proposalPages : result.filename,
+    );
     this.questions.push(question);
     this.selectedQuestion = question;
     if (!this.gameName.trim()) this.gameName = proposal.title;
@@ -754,12 +803,17 @@ export class CreateGame implements OnInit {
     if (this.reviewedJobId) {
       const jobId = this.reviewedJobId;
       this.importedJobs.add(jobId);
+      this.questionJobs.set(question, jobId);
       this.reviewedJobId = null;
       this.rememberJobDraft();
     }
     this.submitted = false;
     this.saved = null;
   }
+  questionOrigin(question: Question): string | undefined {
+    return this.questionOrigins.get(question);
+  }
+
   downloadAi(): void {
     const result = this.aiResult();
     if (!result) return;
@@ -784,7 +838,7 @@ export class CreateGame implements OnInit {
       return;
     }
     if (this.editId) {
-      await this.loadClueJamForEdit(this.editId);
+      await this.loadGameForEdit(this.editId);
       return;
     }
     this.newQuestion();
@@ -821,25 +875,40 @@ export class CreateGame implements OnInit {
     this.changeDetector.markForCheck();
   }
 
-  private async loadClueJamForEdit(id: string): Promise<void> {
+  private requestEditorGame(id: string): Promise<Game> {
+    return this.api.request<Game>('/api/games/' + encodeURIComponent(id) + '/editor');
+  }
+
+  private async loadGameForEdit(id: string): Promise<void> {
     this.busy = true;
     try {
-      const game = await this.api.request<Game>('/api/games/' + encodeURIComponent(id) + '/editor');
-      if (game.spiel_typ !== 'JustOne') throw new Error('Das Spiel ist kein Clue-Jam-Spiel.');
-      this.selectGameType('just-one');
-      this.editingGame = game;
-      this.gameName = game.name;
-      this.description = game.beschreibung ?? '';
-      this.subject = game.fach ?? '';
-      this.tags = game.tags?.join(', ') ?? '';
-      this.isPublic = game.status === 'PUBLIC';
-      this.questions = game.fragen.map((question) => this.withClueJamWordSlots(question));
+      const game = await this.requestEditorGame(id);
+      if (!this.destroyRef.destroyed) this.populateEditor(game);
     } catch (error) {
       this.saveError =
         error instanceof Error ? error.message : 'Spiel konnte nicht geladen werden.';
     } finally {
       this.busy = false;
+      if (!this.destroyRef.destroyed) this.changeDetector.markForCheck();
     }
+  }
+
+  private populateEditor(game: Game): void {
+    this.selectGameType(game.spiel_typ === 'JustOne' ? 'just-one' : 'smart10');
+    this.editingGame = game;
+    this.gameName = game.name;
+    this.description = game.beschreibung ?? '';
+    this.subject = game.fach ?? '';
+    this.tags = game.tags?.join(', ') ?? '';
+    this.isPublic = game.status === 'PUBLIC';
+    this.questions = this.justOne
+      ? game.fragen.map((question) => this.withClueJamWordSlots(question))
+      : game.fragen;
+    this.selectedQuestion = this.questions[0];
+  }
+
+  get editorGameLabel(): string {
+    return this.legacyEdit ? 'Spiel' : this.justOne ? 'Clue Jam' : 'Brain 12';
   }
 
   private withClueJamWordSlots(question: Question): Question {
@@ -892,12 +961,13 @@ export class CreateGame implements OnInit {
                   : '',
           })),
     };
+    this.questionOrigins.set(question, 'Manuell');
     this.questions.push(question);
     this.selectedQuestion = question;
   }
   changeMode(): void {
     if (this.aiBusy()) return;
-    if (this.copyLoaded) {
+    if (this.copyLoaded || this.editingGame) {
       this.clearAiSelection();
       return;
     }
@@ -1064,6 +1134,7 @@ export class CreateGame implements OnInit {
     try {
       if (file.size > 2_000_000) throw new Error('CSV-Datei ist größer als 2 MB.');
       const parsed = parseGameCsv(await file.text(), this.justOne);
+      for (const question of parsed) this.questionOrigins.set(question, 'CSV-Import');
       this.questions = [...this.questions.filter((q) => this.hasQuestionContent(q)), ...parsed];
       this.selectedQuestion = parsed[0];
       const unit = this.justOne
@@ -1106,51 +1177,42 @@ export class CreateGame implements OnInit {
     this.busy = true;
     this.saveError = '';
     this.submitted = false;
+    const aiDraftId = this.jobDraftId ?? undefined;
+    const aiImportedJobIds = [...new Set(this.reviewQuestions
+      .map(question => this.questionJobs.get(question))
+      .filter((id): id is string => !!id))];
+    const fields = {
+      ...(aiDraftId ? { aiDraftId, aiImportedJobIds } : {}),
+      name: this.gameName,
+      beschreibung: this.description,
+      fach: this.subject,
+      tags: this.selectedTags,
+    };
     try {
       if (this.editingGame) {
         this.saved = await this.games.updateGame(this.editingGame.id, {
-          ...this.editingGame,
-          name: this.gameName,
-          beschreibung: this.description,
-          fach: this.subject,
+          ...(this.legacyEdit ? {} : { ...this.editingGame, fragen: this.questions }),
+          ...fields,
           status: this.isPublic
             ? 'PUBLIC'
             : this.editingGame.status === 'DRAFT'
               ? 'DRAFT'
               : 'PRIVATE',
-          tags: this.tags
-            .split(',')
-            .map((tag) => tag.trim())
-            .filter(Boolean),
-          fragen: this.questions,
         });
       } else if (this.copyLoaded) {
         this.saved = await this.games.copyGame(this.loadedCopyId, {
-          name: this.gameName,
-          beschreibung: this.description,
-          fach: this.subject,
-          tags: this.tags
-            .split(',')
-            .map((tag) => tag.trim())
-            .filter(Boolean),
+          ...fields,
           status: this.isPublic ? 'PUBLIC' : 'PRIVATE',
           fragen: this.questions,
         });
       } else {
-        const questions = this.reviewQuestions;
         this.saved = await this.games.createGame({
+          ...fields,
           id: crypto.randomUUID(),
           spiel_typ: this.justOne ? 'JustOne' : 'Smart10',
-          name: this.gameName,
-          beschreibung: this.description,
-          fach: this.subject,
           zweige: [],
           status: this.isPublic ? 'PUBLIC' : 'PRIVATE',
-          tags: this.tags
-            .split(',')
-            .map((tag) => tag.trim())
-            .filter(Boolean),
-          fragen: questions.map((q) => ({
+          fragen: this.reviewQuestions.map((q) => ({
             ...q,
             id: undefined,
             karten: q.karten?.map((c) => ({ ...c, id: undefined })),
@@ -1158,7 +1220,10 @@ export class CreateGame implements OnInit {
         });
       }
       this.submitted = true;
-      if (this.saved) this.keepJobsWithSavedGame(this.saved);
+      if (this.saved) {
+        this.keepJobsWithSavedGame(this.saved);
+        if (aiDraftId) void this.aiJobs.refresh();
+      }
       await this.router.navigate(
         ['/myGames'],
         this.editingGame ? {} : { info: { gameCreated: true } },

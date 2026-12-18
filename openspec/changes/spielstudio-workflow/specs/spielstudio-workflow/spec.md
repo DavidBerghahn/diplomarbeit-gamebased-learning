@@ -56,3 +56,22 @@ Das Spielstudio SHALL Spieltyp und Brain-12-Modi mit Beispielen anzeigen, Fäche
 #### Scenario: Inhalte importieren
 - **WHEN** eine Lehrkraft eine PDF- oder CSV-Datei auswählt
 - **THEN** zeigt das Spielstudio den Dateinamen bei der einheitlich gestalteten Auswahl. Ein erfolgreicher CSV-Import meldet die Anzahl der hinzugefügten Inhalte.
+
+#### Scenario: Vorschläge kompakt prüfen und übernehmen
+
+- **WHEN** eine Lehrkraft einen fertigen PDF-Vorschlag öffnet
+- **THEN** zeigt das Spielstudio eine kompakte Liste mit Aussagen, Kurzlösungen und Seitenangaben
+- **AND** Begründungen und Zitate lassen sich je Karte ausklappen
+- **AND** die Lehrkraft kann den Vorschlag direkt übernehmen.
+
+#### Scenario: Die Herkunft eines Frageblocks bleibt erkennbar
+
+- **WHEN** die Lehrkraft im offenen Entwurf übernommene Fragen zusammen mit manuellen und CSV-Fragen bearbeitet
+- **THEN** zeigt die Fragenliste den PDF-Dateinamen und gegebenenfalls den Seitenbereich am jeweiligen Block
+- **AND** CSV und die Auswahl vorhandener Inhalte sind unter „Weitere Importoptionen“ erreichbar.
+
+#### Scenario: Gespeichertes Spiel bearbeiten
+
+- **WHEN** eine Lehrkraft eines ihrer Spiele oder ein Administrator ein beliebiges Spiel in der Verwaltung öffnet
+- **THEN** bietet das Spielstudio bei Brain 12 und Clue Jam die Bearbeitung der gespeicherten Fragen und Grunddaten an
+- **AND** bei älteren Spielformaten bearbeitet es die Grunddaten und Sichtbarkeit unter Erhalt der Fragen und Lösungen.
