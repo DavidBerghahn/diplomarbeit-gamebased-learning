@@ -1083,6 +1083,7 @@ describe('CreateGame', () => {
     expect(editor.step()).toBe(3);
     await editor.submit();
     expect(TestBed.inject(GameRestService).updateGame).toHaveBeenCalledWith('alt', {
+      metadataOnly: true,
       name: 'Neuer Titel',
       beschreibung: '',
       fach: '',

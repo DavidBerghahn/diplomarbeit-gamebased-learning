@@ -1191,7 +1191,7 @@ export class CreateGame implements OnInit {
     try {
       if (this.editingGame) {
         this.saved = await this.games.updateGame(this.editingGame.id, {
-          ...(this.legacyEdit ? {} : { ...this.editingGame, fragen: this.questions }),
+          ...(this.legacyEdit ? { metadataOnly: true } : { ...this.editingGame, fragen: this.questions }),
           ...fields,
           status: this.isPublic
             ? 'PUBLIC'

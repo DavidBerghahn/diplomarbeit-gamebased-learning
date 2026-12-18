@@ -120,6 +120,10 @@ public class Game extends PanacheEntityBase {
     @Transient
     public List<String> aiImportedJobIds;
 
+    @JsonProperty(value = "metadataOnly", access = JsonProperty.Access.WRITE_ONLY)
+    @Transient
+    public boolean metadataOnly;
+
     @JsonProperty(value = "currentVersionId", access = JsonProperty.Access.READ_ONLY)
     public UUID versionForEditor() { return currentVersionId; }
 

@@ -115,12 +115,13 @@ public class GameResource {
         game.creationDate = current.creationDate;
         game.playedRounds = current.playedRounds;
         Game saved;
-        if ("Smart10".equals(current.gameType) || "JustOne".equals(current.gameType)) {
-            validate(game);
-            saved = repository.update(id, game).orElseThrow(NotFoundException::new);
-        } else {
+        boolean modernType = "Smart10".equals(current.gameType) || "JustOne".equals(current.gameType);
+        if (!modernType && game.metadataOnly) {
             validateMetadata(game);
             saved = repository.updateMetadata(id, game).orElseThrow(NotFoundException::new);
+        } else {
+            if (modernType) validate(game);
+            saved = repository.update(id, game).orElseThrow(NotFoundException::new);
         }
         bindDraft(user, game.aiDraftId, saved.id, game.aiImportedJobIds);
         return saved;

@@ -494,6 +494,7 @@ class ClassroomIntegrationTest {
             Game saved = games.create(legacy, creator);
 
             Game edit = new Game();
+            edit.metadataOnly = true;
             edit.name = "Neue Metadaten";
             edit.visibility = "PRIVATE";
             edit.subject = "Fach";

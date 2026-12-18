@@ -6,6 +6,7 @@ import { apiErrorMessage } from './api-error';
 export interface CreateGameRequest extends Partial<Game> {
   aiDraftId?: string;
   aiImportedJobIds?: string[];
+  metadataOnly?: boolean;
   copyFromGameId?: string;
   sourceQuestionIds?: number[];
 }
