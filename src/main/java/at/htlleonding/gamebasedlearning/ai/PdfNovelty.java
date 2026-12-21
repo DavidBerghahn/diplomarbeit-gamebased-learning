@@ -34,6 +34,17 @@ record PdfNovelty(PdfNovelty.Index questions, PdfNovelty.Index statements) {
         return new PdfNovelty(questions.withEarlier(earlierQuestions), statements.withEarlier(earlierStatements));
     }
 
+    boolean excludesWord(String word) { return statements.contains(canonical(word)); }
+
+    void validateClue(String question, JsonNode cards) {
+        if (question != null && questions.contains(canonical(question)))
+            throw new PdfSmart10Service.InvalidProposal("Die KI konnte kein neues Kartenthema erzeugen.");
+        for (JsonNode card : cards) {
+            if (excludesWord(card.path("word").asText()))
+                throw new PdfSmart10Service.InvalidProposal("Die KI konnte keine sechs neuen Begriffe erzeugen.");
+        }
+    }
+
     boolean hasQuestions() { return !questions.exact.isEmpty(); }
 
     String addPromptContext(String prompt, List<String> accepted, int availableBytes) {

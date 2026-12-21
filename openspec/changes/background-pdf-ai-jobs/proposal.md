@@ -5,7 +5,7 @@ Lehrkräfte sollen PDF-Inhalte erzeugen lassen und währenddessen andere Seiten 
 ## What Changes
 
 - Ein gemeinsamer Reiter „KI-Aufträge“ zeigt wartende, laufende, fertige und fehlgeschlagene Aufträge der angemeldeten Lehrkraft.
-- Pro Lehrkraft sind bis zu fünf aktive PDF-Aufträge zulässig. Die Modellaufrufe laufen der Reihe nach.
+- Pro Lehrkraft sind bis zu fünf aktive PDF-Uploads zulässig. Bis zu fünf Blöcke je Dokument werden nacheinander erzeugt; eine Einreichung umfasst insgesamt höchstens 200 Dokumentseiten.
 - Fertige Vorschläge lassen sich zur Prüfung im Spielstudio öffnen.
 
 ## Capabilities
@@ -16,4 +16,4 @@ Lehrkräfte sollen PDF-Inhalte erzeugen lassen und währenddessen andere Seiten 
 
 ## Impact
 
-Angular-Navigation, Spielstudio und Quarkus-KI-API. Jeder Auftrag verarbeitet einen PDF-Auszug. Das bisherige Uploadlimit und die vorhandene Zahl an Karten pro Auftrag gelten weiter. Die PDF-Datei wird nicht abgelegt.
+Angular-Navigation, Spielstudio und Quarkus-KI-API. Jeder Block verarbeitet einen PDF-Auszug. Das bestehende Dateigrößenlimit und die Zahl an Karten pro Block gelten weiter. Die PDF-Datei wird nicht abgelegt.

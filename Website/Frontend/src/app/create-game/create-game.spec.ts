@@ -696,6 +696,104 @@ describe('CreateGame', () => {
     ).toBe('Aussage 1');
     expect(fixture.nativeElement.querySelectorAll('.restore-question-button')).toHaveLength(1);
   });
+  it('queues several PDFs as one batch with independent block counts and ranges', async () => {
+    const first = new File(['PDF A'], 'a.pdf');
+    const second = new File(['PDF B'], 'b.pdf');
+    component.chooseAiPdf({ target: { files: [first, second] } } as unknown as Event);
+    expect(component.aiSelections).toHaveLength(2);
+    component.aiSelections[0].questionCount = 3;
+    component.aiSelections[1].questionCount = 2;
+    component.aiSelections[1].pageScope = 'range';
+    component.aiSelections[1].pages = '2-4';
+    expect(component.aiTotalQuestions).toBe(5);
+    const api = vi.mocked(TestBed.inject(ApiService).request);
+    const jobs: AiJob[] = Array.from({ length: 5 }, (_, index) => ({
+      id: 'block-' + index, kind: 'BRAIN_12', draftId: 'draft',
+      gameTitle: 'Spiel', filename: index < 3 ? first.name : second.name,
+      uploadId: index < 3 ? 'upload-a' : 'upload-b',
+      blockNumber: index < 3 ? index + 1 : index - 2,
+      blockCount: index < 3 ? 3 : 2, status: 'QUEUED',
+    }));
+    api.mockResolvedValueOnce({ sourceId: 'source-a', pageCount: 40 })
+      .mockResolvedValueOnce({ sourceId: 'source-b', pageCount: 100 })
+      .mockResolvedValueOnce(jobs);
+    await component.generateAi();
+    expect(api.mock.calls[0]).toEqual(['/api/ai/smart10/jobs/sources', {
+      filename: 'a.pdf', pdfBase64: 'UERGIEE=',
+    }]);
+    expect(api.mock.calls[1]).toEqual(['/api/ai/smart10/jobs/sources', {
+      filename: 'b.pdf', pdfBase64: 'UERGIEI=', pages: '2-4',
+    }]);
+    expect(api.mock.calls[2]).toEqual(['/api/ai/smart10/jobs/batch', expect.objectContaining({
+      kind: 'BRAIN_12',
+      sources: [{ sourceId: 'source-a', questionCount: 3 }, { sourceId: 'source-b', questionCount: 2 }],
+    })]);
+    expect(component.aiJobs.activeCount()).toBe(2);
+    expect(component.aiJobs.uploadGroups().map(group => group.jobs.length)).toEqual([3, 2]);
+    expect(component.aiSelections).toHaveLength(0);
+    expect(component.aiNotice()).toContain('5 Blöcke');
+  });
+
+  it('continues preparing and queuing PDFs when the teacher navigates to AI jobs', async () => {
+    const harness = await RouterTestingHarness.create('/createGame');
+    const editor = harness.routeDebugElement!.componentInstance as CreateGame;
+    editor.gameName = 'Mehrere PDFs';
+    editor.chooseAiPdf({ target: { files: [
+      new File(['PDF A'], 'a.pdf'), new File(['PDF B'], 'b.pdf'),
+    ] } } as unknown as Event);
+    editor.aiSelections[0].questionCount = 2;
+    const api = vi.mocked(TestBed.inject(ApiService).request);
+    let resolveFirst!: (source: { sourceId: string; pageCount: number }) => void;
+    const waiting = new Promise<{ sourceId: string; pageCount: number }>(
+      resolve => { resolveFirst = resolve; },
+    );
+    let stages = 0;
+    api.mockImplementation(async (path, body) => {
+      if (path.endsWith('/sources')) {
+        return ++stages === 1 ? waiting : { sourceId: 'b', pageCount: 20 };
+      }
+      if (path.endsWith('/batch')) {
+        const batch = body as { draftId: string };
+        return [
+          { id: 'a1', uploadId: 'a', blockNumber: 1, blockCount: 2, kind: 'BRAIN_12',
+            gameTitle: 'Mehrere PDFs', draftId: batch.draftId, filename: 'a.pdf', status: 'QUEUED' },
+          { id: 'a2', uploadId: 'a', blockNumber: 2, blockCount: 2, kind: 'BRAIN_12',
+            gameTitle: 'Mehrere PDFs', draftId: batch.draftId, filename: 'a.pdf', status: 'QUEUED' },
+          { id: 'b1', uploadId: 'b', blockNumber: 1, blockCount: 1, kind: 'BRAIN_12',
+            gameTitle: 'Mehrere PDFs', draftId: batch.draftId, filename: 'b.pdf', status: 'QUEUED' },
+        ];
+      }
+      return [];
+    });
+    const running = editor.generateAi();
+    await vi.waitFor(() => expect(stages).toBe(1));
+    await harness.navigateByUrl('/aiJobs');
+    expect(harness.routeNativeElement?.textContent).toContain('werden eingelesen');
+    resolveFirst({ sourceId: 'a', pageCount: 40 });
+    await running;
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('2 von 5 Uploads aktiv');
+    expect(harness.routeNativeElement?.querySelectorAll('.job-group')).toHaveLength(2);
+    expect(harness.routeNativeElement?.textContent).toContain('Block 2/2');
+  });
+
+  it('rejects a combined page count over 200 and releases staged sources without creating jobs', async () => {
+    component.chooseAiPdf({ target: { files: [
+      new File(['PDF A'], 'a.pdf'), new File(['PDF B'], 'b.pdf'),
+    ] } } as unknown as Event);
+    const api = vi.mocked(TestBed.inject(ApiService).request);
+    api.mockResolvedValueOnce({ sourceId: 'source-a', pageCount: 101 })
+      .mockResolvedValueOnce({ sourceId: 'source-b', pageCount: 100 })
+      .mockResolvedValue(undefined);
+    await component.generateAi();
+    expect(component.aiError()).toContain('200 Seiten');
+    expect(api.mock.calls.some(([path]) => path.endsWith('/batch'))).toBe(false);
+    expect(api).toHaveBeenCalledWith('/api/ai/smart10/jobs/sources/source-a', undefined, 'DELETE');
+    expect(api).toHaveBeenCalledWith('/api/ai/smart10/jobs/sources/source-b', undefined, 'DELETE');
+    expect(component.aiJobs.activeCount()).toBe(0);
+    expect(component.aiSelections).toHaveLength(2);
+  });
+
   it('keeps content on generation failure and rejects oversized PDFs', async () => {
     const file = new File(['PDF'], 'unterricht.pdf', { type: 'application/pdf' });
     component.chooseAiPdf({ target: { files: [file] } } as unknown as Event);
@@ -1191,9 +1289,26 @@ describe('CreateGame', () => {
       '/api/ai/smart10/jobs',
       expect.objectContaining({
         kind: 'CLUE_JAM',
-        input: { filename: 'unterricht.pdf', pdfBase64: 'UERG' },
+        input: {
+          filename: 'unterricht.pdf', pdfBase64: 'UERG',
+          exclude: {
+            questions: ['Vorhandene Karte'],
+            statements: Array.from({ length: 6 }, (_, index) => 'Begriff ' + index),
+          },
+        },
       }),
     );
+    component.aiResult.set({
+      ...clueProposal,
+      proposal: {
+        ...clueProposal.proposal,
+        cards: clueProposal.proposal.cards.map((card, index) =>
+          index === 0 ? { ...card, word: 'Begriff 0' } : card),
+      },
+    });
+    component.importAi();
+    expect(component.aiError()).toContain('bereits verwendetes');
+    expect(component.questions).toHaveLength(1);
     component.aiResult.set(clueProposal);
     fixture.detectChanges();
     await fixture.whenStable();

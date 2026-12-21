@@ -11,6 +11,9 @@ export interface AiJob {
   gameTitle: string;
   draftId: string;
   gameId?: string;
+  uploadId?: string;
+  blockNumber?: number;
+  blockCount?: number;
   applied?: boolean;
   filename: string;
   pages?: string;
@@ -37,6 +40,26 @@ export interface AiJobRequest {
   };
 }
 
+export interface AiPdfSelection {
+  file: File;
+  questionCount: number;
+  pageScope: 'all' | 'range';
+  pages: string;
+}
+
+export type AiBatchRequest = Pick<AiJobRequest, 'kind' | 'gameTitle' | 'draftId' | 'gameId'> & {
+  exclude?: AiJobRequest['input']['exclude'];
+};
+
+export async function readPdfBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(',')[1]);
+    reader.onerror = () => reject(new Error('PDF konnte nicht gelesen werden.'));
+    reader.readAsDataURL(file);
+  });
+}
+
 export function isActiveJob(job: AiJob): boolean {
   return job.status === 'QUEUED' || job.status === 'RUNNING';
 }
@@ -53,7 +76,34 @@ export class AiJobsService {
   readonly jobs = signal<AiJob[]>([]);
   readonly loaded = signal(false);
   readonly error = signal('');
-  readonly activeCount = computed(() => this.jobs().filter(isActiveJob).length);
+  private readonly pendingUploads = signal(0);
+  readonly preparingCount = this.pendingUploads.asReadonly();
+  readonly batchError = signal('');
+  private readonly preparingDrafts = signal<ReadonlySet<string>>(new Set());
+
+  isPreparingDraft(draftId: string | null): boolean {
+    return !!draftId && this.preparingDrafts().has(draftId);
+  }
+  readonly activeCount = computed(() =>
+    new Set(this.jobs().filter(isActiveJob).map(job => job.uploadId ?? job.id)).size
+    + this.pendingUploads(),
+  );
+
+  readonly uploadGroups = computed(() => this.groupJobs(this.jobs()));
+
+  groupJobs(jobs: AiJob[]): { id: string; jobs: AiJob[]; reuseJobId?: string }[] {
+    const groups = new Map<string, AiJob[]>();
+    for (const job of jobs) {
+      const id = job.uploadId ?? job.id;
+      const group = groups.get(id) ?? [];
+      group.push(job);
+      groups.set(id, group);
+    }
+    return Array.from(groups, ([id, group]) => ({
+      id, jobs: group.sort((a, b) => (a.blockNumber ?? 1) - (b.blockNumber ?? 1)),
+      reuseJobId: group.find(job => job.canReuseSource)?.id,
+    }));
+  }
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearInterval(this.polling));
@@ -69,6 +119,9 @@ export class AiJobsService {
     this.loaded.set(false);
     this.error.set('');
     this.drafts.clear();
+    this.pendingUploads.set(0);
+    this.preparingDrafts.set(new Set());
+    this.batchError.set('');
     if (ownerId) {
       void this.refresh();
       this.polling = setInterval(() => void this.refresh(), 3_000);
@@ -108,6 +161,64 @@ export class AiJobsService {
       this.jobs.update((jobs) => [job, ...jobs.filter((other) => other.id !== job.id)]);
     }
     return job;
+  }
+
+  async submitBatch(request: AiBatchRequest, selections: AiPdfSelection[]): Promise<AiJob[]> {
+    if (this.isPreparingDraft(request.draftId)) throw new Error('Die PDFs dieses Entwurfs werden bereits eingelesen.');
+    if (this.activeCount() + selections.length > 5)
+      throw new Error('Pro Konto sind höchstens fünf aktive PDF-Uploads möglich.');
+    const owner = this.owner;
+    const sourceIds: string[] = [];
+    const sources: { sourceId: string; questionCount: number }[] = [];
+    this.pendingUploads.update(count => count + selections.length);
+    this.preparingDrafts.update(drafts => new Set([...drafts, request.draftId]));
+    this.batchError.set('');
+    let accepted = false;
+    try {
+      let pageCount = 0;
+      for (const selection of selections) {
+        if (owner !== this.owner) throw new Error('Die Anmeldung hat sich geändert.');
+        const pdfBase64 = await readPdfBase64(selection.file);
+        if (owner !== this.owner) throw new Error('Die Anmeldung hat sich geändert.');
+        const source = await this.api.request<{ sourceId: string; pageCount: number }>(
+          this.endpoint + '/sources', {
+            filename: selection.file.name, pdfBase64,
+            ...(selection.pageScope === 'range' ? { pages: selection.pages.trim() } : {}),
+          },
+        );
+        sourceIds.push(source.sourceId);
+        pageCount += source.pageCount;
+        if (pageCount > 200) throw new Error('Die ausgewählten PDFs dürfen zusammen höchstens 200 Seiten enthalten.');
+        sources.push({ sourceId: source.sourceId, questionCount: selection.questionCount });
+      }
+      if (owner !== this.owner) throw new Error('Die Anmeldung hat sich geändert.');
+      const jobs = await this.api.request<AiJob[]>(this.endpoint + '/batch', { ...request, sources });
+      accepted = true;
+      if (owner === this.owner) {
+        this.revision++;
+        const ids = new Set(jobs.map(job => job.id));
+        this.jobs.update(previous => [...jobs, ...previous.filter(job => !ids.has(job.id))]);
+      }
+      return jobs;
+    } catch (error) {
+      if (owner === this.owner)
+        this.batchError.set(error instanceof Error ? error.message : 'Die PDFs konnten nicht eingereiht werden.');
+      throw error;
+    } finally {
+      if (owner === this.owner) {
+        this.pendingUploads.update(count => Math.max(0, count - selections.length));
+        this.preparingDrafts.update(drafts => {
+          const remaining = new Set(drafts);
+          remaining.delete(request.draftId);
+          return remaining;
+        });
+        if (!accepted) {
+          await Promise.allSettled(sourceIds.map(id =>
+            this.api.request<void>(this.endpoint + '/sources/' + encodeURIComponent(id), undefined, 'DELETE'),
+          ));
+        }
+      }
+    }
   }
 
   detail(id: string): Promise<AiJob> {

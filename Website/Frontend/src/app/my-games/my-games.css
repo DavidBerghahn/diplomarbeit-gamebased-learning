@@ -90,3 +90,121 @@
   font-size: 1.25rem;
   cursor: pointer;
 }
+
+.card-top-right {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-left: auto;
+}
+
+.card-actions {
+  position: relative;
+}
+
+.card-menu-trigger {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 0.4rem;
+  color: var(--app-ink);
+  background: transparent;
+  cursor: pointer;
+}
+
+.card-menu-trigger:hover,
+.card-menu-trigger[aria-expanded='true'] {
+  background: rgb(255 255 255 / 55%);
+}
+
+.menu-dots {
+  display: grid;
+  gap: 3px;
+}
+
+.menu-dots i {
+  display: block;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.card-menu {
+  position: absolute;
+  z-index: 3;
+  top: calc(100% + 0.25rem);
+  right: 0;
+  min-width: 10.5rem;
+  padding: 0.3rem;
+  border: 1px solid var(--app-border);
+  border-radius: 0.5rem;
+  background: var(--app-paper);
+  box-shadow: 0 8px 24px rgb(15 40 65 / 14%);
+}
+
+.card-menu a,
+.card-menu button {
+  display: block;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--app-ink);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.card-menu a:hover,
+.card-menu button:hover,
+.card-menu a:focus-visible,
+.card-menu button:focus-visible {
+  background: var(--tile-paper);
+}
+
+.card-menu .delete-action {
+  margin-top: 0.2rem;
+  border-top: 1px solid var(--app-border);
+  color: #a52e24;
+}
+
+.delete-dialog {
+  width: min(27rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-paper);
+  color: var(--app-ink);
+}
+
+.delete-dialog::backdrop {
+  background: rgb(15 35 55 / 42%);
+}
+
+.delete-dialog h2 {
+  margin: 0 0 0.75rem;
+}
+
+.delete-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.delete-confirm {
+  background: #a52e24;
+  border-color: #a52e24;
+  color: white;
+}
+
+.action-error {
+  color: #a52e24;
+}

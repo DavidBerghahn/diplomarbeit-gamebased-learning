@@ -75,3 +75,9 @@ Das Spielstudio SHALL Spieltyp und Brain-12-Modi mit Beispielen anzeigen, Fäche
 - **WHEN** eine Lehrkraft eines ihrer Spiele oder ein Administrator ein beliebiges Spiel in der Verwaltung öffnet
 - **THEN** bietet das Spielstudio bei Brain 12 und Clue Jam die Bearbeitung der gespeicherten Fragen und Grunddaten an
 - **AND** bei älteren Spielformaten bearbeitet es die Grunddaten und Sichtbarkeit unter Erhalt der Fragen und Lösungen.
+
+#### Scenario: Spielaktionen aus dem Kartenmenü aufrufen
+
+- **WHEN** eine berechtigte Person das Drei-Punkte-Menü einer Karte in „Meine Spiele“ öffnet
+- **THEN** sind Bearbeiten, gegebenenfalls Kopieren, Sichtbarkeitswechsel und Löschen erreichbar
+- **AND** nach bestätigtem Löschen verschwindet das Spiel aus der Bibliothek, während abgeschlossene Runden und deren Punkte erhalten bleiben.

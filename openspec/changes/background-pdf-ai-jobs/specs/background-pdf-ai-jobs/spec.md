@@ -2,7 +2,7 @@
 
 ### Requirement: Lehrkräfte können PDF-Aufträge im Hintergrund verfolgen
 
-Das System SHALL pro aktivem Lehrkraft- oder Adminkonto bis zu fünf wartende oder laufende PDF-Aufträge zulassen und Modellaufrufe nacheinander ausführen.
+Das System SHALL pro aktivem Lehrkraft- oder Adminkonto bis zu fünf aktive PDF-Uploads (mit wartenden oder laufenden Blöcken) zulassen und Modellaufrufe nacheinander ausführen.
 
 #### Scenario: Die Lehrkraft wechselt die Seite
 
@@ -11,7 +11,7 @@ Das System SHALL pro aktivem Lehrkraft- oder Adminkonto bis zu fünf wartende od
 
 #### Scenario: Fünf Aufträge sind aktiv
 
-- **WHEN** dieselbe Lehrkraft bereits fünf Uploads, wartende oder laufende Aufträge hat
+- **WHEN** dieselbe Lehrkraft bereits fünf aktive PDF-Uploads hat
 - **THEN** weist der Server den weiteren Auftrag ab, bis ein Platz frei wird.
 
 #### Scenario: Auftragsgrenzen und PDF-Aufbewahrung
@@ -40,7 +40,7 @@ Das System SHALL pro aktivem Lehrkraft- oder Adminkonto bis zu fünf wartende od
 #### Scenario: Die Lehrkraft bricht einen eigenen Auftrag ab
 
 - **WHEN** die Lehrkraft einen eigenen wartenden oder laufenden Auftrag abbricht
-- **THEN** verschwindet er aus der Liste und gibt seinen Warteschlangenplatz frei
+- **THEN** verschwindet er aus der Liste; der Uploadplatz wird frei, sobald kein Block dieses PDFs mehr aktiv ist
 - **AND** vorher akzeptierte Folgeaufträge laufen mit ihrer bereits übernommenen Textquelle weiter.
 
 #### Scenario: Ein Spiel mit offenen KI-Aufträgen wird gespeichert
@@ -49,3 +49,25 @@ Das System SHALL pro aktivem Lehrkraft- oder Adminkonto bis zu fünf wartende od
 - **THEN** referenzieren seine vorhandenen KI-Aufträge das gespeicherte Spiel
 - **AND** der Auftragsreiter bietet „Spiel bearbeiten“ und prüft beim Öffnen die Schreibberechtigung auf das Spiel
 - **AND** ein fehlgeschlagenes Speichern ändert die Zuordnung nicht.
+
+### Requirement: Mehrfach-PDF-Aufträge und wählbare Blockanzahl
+
+Das System SHALL pro Einreichung bis zu fünf PDF-Dokumente mit jeweils bis zu 10 MiB und insgesamt höchstens 200 tatsächlichen Dokumentseiten akzeptieren. Pro Dokument SHALL eine Anzahl von eins bis fünf Frageblöcken auswählbar sein. Ausschließlich ausgelesener Text und erforderliche Herkunftsdaten dürfen vorübergehend im RAM gehalten werden.
+
+#### Scenario: Mehrere Dokumente einreihen
+
+- **WHEN** eine berechtigte Person zwei PDFs auswählt und drei beziehungsweise zwei Blöcke anfordert
+- **THEN** werden nach erfolgreicher Gesamtprüfung fünf einzelne FIFO-Aufträge mit zwei gemeinsamen Upload-IDs angelegt
+- **AND** die fünf Blöcke sind einzeln überprüfbar und die beiden PDFs belegen zwei der maximal fünf aktiven Uploadplätze.
+
+#### Scenario: Seitenlimit oder Kapazität überschritten
+
+- **WHEN** die tatsächliche Seitensumme über 200 oder die aktive Uploadkapazität über fünf liegt
+- **THEN** wird die Einreichung als Ganzes abgelehnt
+- **AND** kein Block dieser Einreichung beginnt mit der Generierung.
+
+#### Scenario: Vorbereitung und Navigation
+
+- **WHEN** die Person während der Vorbereitung oder Generierung innerhalb der Anwendung navigiert
+- **THEN** zeigt der gemeinsame Auftragsreiter die laufende Vorbereitung beziehungsweise die gruppierten Aufträge an
+- **AND** der zugehörige Entwurf und die einzelnen Ergebnisse bleiben nach Annahme erreichbar.

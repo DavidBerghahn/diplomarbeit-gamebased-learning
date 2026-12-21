@@ -15,7 +15,7 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
 import { ApiService } from '../api.service';
-import { AiJob, AiJobsService, isActiveJob } from '../ai-jobs.service';
+import { AiJob, AiJobsService, AiPdfSelection, isActiveJob, readPdfBase64 } from '../ai-jobs.service';
 import { AiJobProgress } from '../ai-jobs/ai-job-progress';
 import { Game, Question, Smart10Mode } from '../model/game.model';
 import { CLUE_JAM_WORD_COUNT, parseGameCsv, csvTemplate } from '../game-csv';
@@ -156,7 +156,7 @@ export class CreateGame implements OnInit {
   readonly libraryLoading = signal(false);
 
   get sourcesBusy(): boolean {
-    return this.aiBusy() || this.csvLoading() || this.libraryLoading();
+    return this.aiBusy() || this.csvLoading() || this.libraryLoading() || this.aiJobs.isPreparingDraft(this.jobDraftId);
   }
   selectedGameType: 'smart10' | 'just-one' = 'smart10';
   smart10Mode: Smart10Mode = 'TRUE_FALSE';
@@ -198,9 +198,48 @@ export class CreateGame implements OnInit {
   library: Question[] = [];
   selectedQuestions = new Set<number>();
   readonly aiMaxPdfMiB = 10;
-  aiFile: File | null = null;
-  aiPageScope: 'all' | 'range' = 'all';
-  aiPages = '';
+  readonly aiQuestionCounts = [1, 2, 3, 4, 5];
+  aiSelections: AiPdfSelection[] = [];
+  private defaultPageScope: 'all' | 'range' = 'all';
+  private defaultPages = '';
+
+  get aiFile(): File | null {
+    return this.aiSelections[0]?.file ?? null;
+  }
+
+  set aiFile(file: File | null) {
+    this.aiSelections = file ? [{
+      file, questionCount: 1, pageScope: this.defaultPageScope, pages: this.defaultPages,
+    }] : [];
+  }
+
+  get aiPageScope(): 'all' | 'range' {
+    return this.aiSelections[0]?.pageScope ?? this.defaultPageScope;
+  }
+
+  set aiPageScope(scope: 'all' | 'range') {
+    if (this.aiSelections[0]) this.aiSelections[0].pageScope = scope;
+    else this.defaultPageScope = scope;
+  }
+
+  get aiPages(): string {
+    return this.aiSelections[0]?.pages ?? this.defaultPages;
+  }
+
+  set aiPages(pages: string) {
+    if (this.aiSelections[0]) this.aiSelections[0].pages = pages;
+    else this.defaultPages = pages;
+  }
+
+  get aiTotalQuestions(): number {
+    return this.aiSelections.reduce((total, selection) => total + selection.questionCount, 0);
+  }
+
+  get canQueuePdfSelections(): boolean {
+    return this.aiSelections.length > 0 &&
+      this.aiSelections.length + this.aiJobs.activeCount() <= 5 &&
+      this.aiSelections.every(selection => selection.pageScope !== 'range' || !!selection.pages.trim());
+  }
   readonly aiBusy = signal(false);
   readonly aiError = signal('');
   readonly aiResult = signal<AiProposal | AiClueProposal | null>(null);
@@ -401,6 +440,7 @@ export class CreateGame implements OnInit {
 
   get canSave(): boolean {
     return (
+      !this.sourcesBusy &&
       !this.setupError &&
       !this.contentError &&
       (this.legacyEdit || this.reviewQuestions.every((q) => this.questionComplete(q)))
@@ -626,20 +666,34 @@ export class CreateGame implements OnInit {
   chooseAiPdf(event: Event): void {
     if (this.aiBusy()) return;
     const input = event.target as HTMLInputElement;
-    this.aiFile = input.files?.[0] ?? null;
+    const files = Array.from(input.files ?? []);
     input.value = '';
+    if (!files.length) return;
     this.resetAiPreview();
-    if (
-      this.aiFile &&
-      (!this.aiFile.name.toLowerCase().endsWith('.pdf') ||
-        this.aiFile.size > this.aiMaxPdfMiB * 1024 * 1024)
-    ) {
-      this.aiFile = null;
-      this.aiError.set(`Bitte eine PDF-Datei mit höchstens ${this.aiMaxPdfMiB} MiB auswählen.`);
+    this.aiSelections = [];
+    if (files.length > 5) {
+      this.aiError.set('Bitte höchstens fünf PDFs gleichzeitig auswählen.');
+      return;
     }
+    if (files.some(file => !file.name.toLowerCase().endsWith('.pdf') ||
+          file.size > this.aiMaxPdfMiB * 1024 * 1024)) {
+      this.aiError.set(`Bitte nur PDF-Dateien mit höchstens ${this.aiMaxPdfMiB} MiB pro Datei auswählen.`);
+      return;
+    }
+    this.defaultPages = '';
+    this.defaultPageScope = 'all';
+    this.aiSelections = files.map(file => ({ file, questionCount: 1, pageScope: 'all', pages: '' }));
   }
+
+  removeAiPdf(selection: AiPdfSelection): void {
+    this.aiSelections = this.aiSelections.filter(item => item !== selection);
+    this.aiError.set('');
+  }
+
   clearAiSelection(): void {
     this.aiFile = null;
+    this.defaultPageScope = 'all';
+    this.defaultPages = '';
     this.resetAiPreview();
   }
 
@@ -647,7 +701,7 @@ export class CreateGame implements OnInit {
     this.resetAiPreview();
   }
 
-  private brainExclusions(): { questions: string[]; statements: string[] } {
+  private contentExclusions(): { questions: string[]; statements: string[] } {
     const texts = (entries: string[]) => [
       ...new Set(entries.map((text) => text.trim()).filter(Boolean)),
     ];
@@ -659,7 +713,9 @@ export class CreateGame implements OnInit {
     return {
       questions: texts(all.map((question) => question.frage)),
       statements: texts([
-        ...all.flatMap((question) => question.karten?.map((card) => card.text) ?? []),
+        ...all.flatMap(question => this.justOne
+          ? question.antwortmoeglichkeiten.map(word => word.text)
+          : question.karten?.map(card => card.text) ?? []),
         ...current.flatMap((question) =>
           Array.from(this.clearedCards.get(question)?.values() ?? [], (card) => card.text),
         ),
@@ -667,19 +723,19 @@ export class CreateGame implements OnInit {
     };
   }
 
-  private repeatsBrainContent(proposal: AiProposal['proposal']): boolean {
+  private repeatsAiContent(proposal: AiProposal['proposal'] | AiClueProposal['proposal']): boolean {
     const normalize = (text: string) =>
       text
         .normalize('NFKC')
         .toLowerCase()
         .replace(/[\p{P}\p{Z}\s]+/gu, ' ')
         .trim();
-    const exclude = this.brainExclusions();
+    const exclude = this.contentExclusions();
     const question = normalize(proposal.question);
     if (exclude.questions.some((previous) => normalize(previous) === question)) return true;
     const statements = new Set(exclude.statements.map(normalize));
     for (const card of proposal.cards) {
-      const statement = normalize(card.statement);
+      const statement = normalize('word' in card ? card.word : card.statement);
       if (statements.has(statement)) return true;
       statements.add(statement);
     }
@@ -701,13 +757,18 @@ export class CreateGame implements OnInit {
     this.aiNotice.set('');
     const file = this.aiFile;
     const pages = this.aiPageSelection;
-    if (!sourceJobId && (!file || pages === '')) {
+    const selections = this.aiSelections.map(selection => ({ ...selection }));
+    if (!sourceJobId && (!file || selections.some(selection => selection.pageScope === 'range' && !selection.pages.trim()))) {
       this.aiError.set(
-        pages === '' ? 'Bitte einen Seitenbereich angeben.' : 'Bitte ein PDF auswählen.',
+        file ? 'Bitte für jedes PDF mit Seitenbereich die Seiten angeben.' : 'Bitte ein PDF auswählen.',
       );
       return;
     }
 
+    if (!sourceJobId && selections.length + this.aiJobs.activeCount() > 5) {
+      this.aiError.set('Pro Konto sind höchstens fünf aktive PDF-Uploads möglich.');
+      return;
+    }
     const source = sourceJobId ? this.draftJobs.find((job) => job.id === sourceJobId) : undefined;
     this.jobDraftId =
       source?.draftId ?? this.jobDraftId ?? this.draftJobs[0]?.draftId ?? crypto.randomUUID();
@@ -715,35 +776,34 @@ export class CreateGame implements OnInit {
     this.rememberJobDraft();
     this.aiBusy.set(true);
     try {
-      const exclude = this.justOne ? undefined : this.brainExclusions();
-      const input = {
-        ...(sourceJobId
-          ? {}
-          : {
-              filename: file!.name,
-              pdfBase64: await new Promise<string>((resolve, reject) => {
-                const reader = new FileReader();
-                reader.onload = () => resolve(String(reader.result).split(',')[1]);
-                reader.onerror = () => reject(new Error('PDF konnte nicht gelesen werden.'));
-                reader.readAsDataURL(file!);
-              }),
-              ...(pages === undefined ? {} : { pages }),
-            }),
-        ...(exclude && (exclude.questions.length || exclude.statements.length) ? { exclude } : {}),
-      };
-      await this.aiJobs.submit({
-        kind: this.justOne ? 'CLUE_JAM' : 'BRAIN_12',
+      const exclude = this.contentExclusions();
+      const request = {
+        kind: this.justOne ? 'CLUE_JAM' as const : 'BRAIN_12' as const,
         gameTitle: this.gameName.trim() || 'Neues Spiel',
         draftId,
         ...(this.editingGame ? { gameId: this.editingGame.id } : {}),
-        ...(sourceJobId ? { sourceJobId } : {}),
-        input,
-      });
+      };
+      const exclusionFields = exclude && (exclude.questions.length || exclude.statements.length)
+        ? { exclude } : {};
+      const multi = !sourceJobId && (selections.length > 1 || selections[0].questionCount > 1);
+      if (multi) {
+        await this.aiJobs.submitBatch({ ...request, ...exclusionFields }, selections);
+      } else {
+        const input = {
+          ...(sourceJobId ? {} : {
+            filename: file!.name,
+            pdfBase64: await readPdfBase64(file!),
+            ...(pages === undefined ? {} : { pages }),
+          }),
+          ...exclusionFields,
+        };
+        await this.aiJobs.submit({ ...request, ...(sourceJobId ? { sourceJobId } : {}), input });
+      }
       if (!this.destroyRef.destroyed) {
-        if (!sourceJobId && this.aiFile === file) this.aiFile = null;
-        this.aiNotice.set(
-          'Auftrag eingereiht. Du kannst im Spielstudio bleiben oder die App weiterverwenden.',
-        );
+        if (!sourceJobId) this.aiSelections = [];
+        this.aiNotice.set(multi
+          ? `${selections.reduce((total, pdf) => total + pdf.questionCount, 0)} Blöcke eingereiht. Du kannst die App weiterverwenden.`
+          : 'Auftrag eingereiht. Du kannst im Spielstudio bleiben oder die App weiterverwenden.');
       }
     } catch (error) {
       this.aiError.set(
@@ -765,8 +825,10 @@ export class CreateGame implements OnInit {
     )
       return;
     const proposal = result.proposal;
-    if (proposal.kind !== 'CLUE_JAM' && this.repeatsBrainContent(proposal)) {
-      this.aiError.set('Der Vorschlag enthält eine bereits verwendete Frage oder Aussage.');
+    if (this.repeatsAiContent(proposal)) {
+      this.aiError.set(this.justOne
+        ? 'Der Vorschlag enthält ein bereits verwendetes Thema oder einen Begriff.'
+        : 'Der Vorschlag enthält eine bereits verwendete Frage oder Aussage.');
       return;
     }
     this.questions = this.questions.filter((q) => this.hasQuestionContent(q));
@@ -1178,9 +1240,10 @@ export class CreateGame implements OnInit {
     this.saveError = '';
     this.submitted = false;
     const aiDraftId = this.jobDraftId ?? undefined;
+    const availableJobIds = new Set(this.aiJobs.jobs().filter(job => !job.applied).map(job => job.id));
     const aiImportedJobIds = [...new Set(this.reviewQuestions
       .map(question => this.questionJobs.get(question))
-      .filter((id): id is string => !!id))];
+      .filter((id): id is string => !!id && availableJobIds.has(id)))];
     const fields = {
       ...(aiDraftId ? { aiDraftId, aiImportedJobIds } : {}),
       name: this.gameName,

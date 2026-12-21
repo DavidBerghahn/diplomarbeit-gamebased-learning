@@ -191,6 +191,21 @@ class PdfSmart10StreamHttpTest {
         String path = "/api/ai/smart10/jobs";
         try {
             service.baseUrl = PdfSmart10ProgressTest.url(server);
+            var staged = given().contentType("application/json").body(input).post(path + "/sources").then()
+                    .statusCode(200).header("Cache-Control", "no-store").extract();
+            String stagedId = staged.path("sourceId");
+            assertEquals(2, (Integer) staged.path("pageCount"));
+            var stagedBatch = new PdfJobs.BatchSubmission(PdfJobs.Kind.CLUE_JAM, "Mehrere Karten", "staged-draft",
+                    null, java.util.List.of(new PdfJobs.BlockSource(stagedId, 2)), null);
+            var enqueued = mapper.readTree(given().contentType("application/json").body(stagedBatch).post(path + "/batch")
+                    .then().statusCode(202).extract().asString());
+            assertEquals(2, enqueued.size());
+            assertEquals(enqueued.get(0).path("uploadId"), enqueued.get(1).path("uploadId"));
+            assertEquals(1, enqueued.get(0).path("blockNumber").asInt());
+            assertEquals(2, enqueued.get(1).path("blockNumber").asInt());
+            given().delete(path + "/sources/" + stagedId).then().statusCode(404);
+            for (var item : enqueued)
+                given().delete(path + "/" + item.path("id").asText()).then().statusCode(204);
             var submission = new PdfJobs.Submission(PdfJobs.Kind.CLUE_JAM, "Mein Spiel", "draft-1", input);
             String id = given().contentType("application/json").body(submission).post(path).then()
                     .statusCode(202).header("Cache-Control", "no-store").extract().path("id");

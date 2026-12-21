@@ -31,19 +31,48 @@ p {
   display: grid;
   gap: 0.75rem;
 }
-.job-list li {
+.job-group {
   display: grid;
-  align-items: center;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) auto;
-  gap: 1rem;
+  gap: 0.5rem;
   background: var(--app-paper);
   border: 1px solid var(--app-border);
   border-radius: var(--app-radius);
   padding: 1rem;
 }
+.job-group-header {
+  display: block;
+}
+.job-group-header p {
+  color: var(--app-muted);
+  font-size: 0.88rem;
+}
+.job-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--app-border);
+}
+.job-row app-ai-job-progress {
+  flex: 1 1 10rem;
+}
+.block-label {
+  font-size: 0.85rem;
+  color: var(--app-muted);
+  font-weight: 700;
+}
+.job-actions {
+  gap: 0.5rem;
+}
+.job-actions .design-button {
+  min-height: 2rem;
+  padding: 0.35rem 0.7rem;
+  font-size: 0.85rem;
+}
 @media (max-width: 760px) {
-  .job-list li {
-    grid-template-columns: minmax(0, 1fr);
+  .job-row {
+    align-items: flex-start;
   }
   .job-actions {
     justify-content: flex-start;

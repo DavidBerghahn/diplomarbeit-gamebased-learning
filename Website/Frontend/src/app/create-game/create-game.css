@@ -745,3 +745,84 @@ button:disabled {
   flex-wrap: wrap;
   gap: 0.5rem;
 }
+
+.ai-pdf-selections {
+  display: grid;
+  gap: 0.4rem;
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0.75rem;
+}
+.ai-pdf-selections li {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) 5rem minmax(10rem, 0.8fr) minmax(0, auto);
+  align-items: end;
+  gap: 0.5rem;
+  padding: 0.55rem 0.65rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+}
+.ai-pdf-heading {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-width: 0;
+}
+.ai-pdf-heading .file-name {
+  font-weight: 600;
+  color: var(--app-ink);
+}
+.ai-pdf-selections .field {
+  margin: 0;
+  font-size: 0.8rem;
+}
+.pdf-remove {
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: var(--app-muted);
+  cursor: pointer;
+  font-size: 1.2rem;
+  padding: 0.15rem 0.4rem;
+}
+.pdf-remove:hover {
+  background: var(--app-paper);
+  color: var(--app-ink);
+}
+@media (max-width: 780px) {
+  .ai-pdf-selections li {
+    grid-template-columns: minmax(4rem, 0.4fr) minmax(0, 1fr);
+  }
+  .ai-pdf-heading {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+  }
+}
+
+
+.studio-ai-jobs .studio-job-group {
+  display: grid;
+  gap: 0.4rem;
+}
+.studio-job-group-title {
+  color: var(--app-ink);
+  overflow-wrap: anywhere;
+}
+.studio-job-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--app-border);
+}
+.studio-job-row > div:first-child {
+  min-width: 0;
+  flex: 1 1 9rem;
+}
+.studio-job-row .design-button {
+  padding: 0.35rem 0.6rem;
+  font-size: 0.85rem;
+  min-height: 2rem;
+}

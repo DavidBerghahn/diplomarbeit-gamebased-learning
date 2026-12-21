@@ -57,7 +57,7 @@
                   Prüfe die übernommenen Inhalte. Du kannst sie bearbeiten oder weitere hinzufügen.
                 </p>
               } @else if (usesEditor) {
-                <p>Erstelle Inhalte aus einem PDF, importiere sie oder gib sie selbst ein.</p>
+                <p>Erstelle Inhalte aus PDFs, importiere sie oder gib sie selbst ein.</p>
               } @else {
                 <p>Wähle ein vorhandenes Spiel und lade die Inhalte, die du übernehmen möchtest.</p>
               }
@@ -84,17 +84,21 @@
             <p role="alert" class="submit-error">{{ aiJobActionError() }}</p>
           }
           <ul class="studio-ai-jobs">
-            @for (job of draftJobs; track job.id) {
-              <li>
+            @for (group of aiJobs.groupJobs(draftJobs); track group.id) {
+              @let first = group.jobs[0];
+              <li class="studio-job-group">
+                <div class="studio-job-group-title">
+                  <strong>{{ first.filename }}</strong>
+                  @if (first.pages) { <span> · Seiten {{ first.pages }}</span> }
+                </div>
+                @for (job of group.jobs; track job.id) {
+                <div class="studio-job-row">
                 <div>
-                  <strong>{{ job.filename }}</strong>
-                  @if (job.pages) {
-                    <span> · Seiten {{ job.pages }}</span>
-                  }
+                  @if ((job.blockCount ?? 1) > 1) { <span>Block {{ job.blockNumber }}/{{ job.blockCount }}</span> }
                   <app-ai-job-progress [job]="job" [imported]="aiJobs.isImported(job)" />
                 </div>
                 <div class="studio-ai-job-actions">
-                  @if (step() === 2 && supportsAi && usesEditor && job.canReuseSource) {
+                  @if (step() === 2 && supportsAi && usesEditor && group.reuseJobId === job.id) {
                     <button
                       type="button"
                       class="design-button design-button--secondary"
@@ -125,6 +129,8 @@
                     </button>
                   }
                 </div>
+                </div>
+                }
               </li>
             }
           </ul>
@@ -276,70 +282,67 @@
               <h3 id="ai-title">Mit KI aus PDF erstellen</h3>
               <div class="ai-upload">
                 <div class="file-field">
-                  <input
-                    #pdfInput
-                    aria-label="PDF-Datei"
-                    id="studio-pdf"
-                    class="file-input"
-                    type="file"
-                    accept=".pdf,application/pdf"
-                    [disabled]="sourcesBusy"
-                    (change)="chooseAiPdf($event)"
-                  />
-                  <button
-                    type="button"
-                    class="design-button design-button--secondary"
-                    [disabled]="sourcesBusy"
-                    (click)="pdfInput.click()"
-                  >
+                  <input #pdfInput aria-label="PDF-Dateien" id="studio-pdf" class="file-input"
+                    type="file" accept=".pdf,application/pdf" multiple [disabled]="sourcesBusy"
+                    (change)="chooseAiPdf($event)" />
+                  <button type="button" class="design-button design-button--secondary"
+                    [disabled]="sourcesBusy" (click)="pdfInput.click()">
                     <app-icon name="upload" />
-                    {{
-                      aiFile
-                        ? 'PDF wechseln'
-                        : draftJobs.length
-                          ? 'Anderes PDF auswählen'
-                          : 'PDF auswählen'
-                    }}
+                    {{ aiSelections.length ? 'PDF-Auswahl ändern' : 'PDFs auswählen' }}
                   </button>
-                  @if (aiFile) {
-                    <span class="file-name">{{ aiFile.name }}</span>
-                  }
                 </div>
-                @if (aiFile) {
-                  <label class="field">
-                    PDF-Seiten
-                    <select
-                      name="aiPageScope"
-                      [(ngModel)]="aiPageScope"
-                      (ngModelChange)="changeAiPages()"
-                      [disabled]="aiBusy()"
-                    >
-                      <option value="all">Ganzes PDF</option>
-                      <option value="range">Seitenbereich auswählen</option>
-                    </select>
-                  </label>
-                  @if (aiPageScope === 'range') {
-                    <label class="field">
-                      Seitenbereich
-                      <input
-                        name="aiPages"
-                        [(ngModel)]="aiPages"
-                        (ngModelChange)="changeAiPages()"
-                        [disabled]="aiBusy()"
-                        placeholder="1-5 oder 1,3"
-                      />
-                    </label>
-                  }
+                @if (aiSelections.length) {
+                  <span class="editor-hint">{{ aiSelections.length }} PDF{{ aiSelections.length === 1 ? '' : 's' }} · {{ aiTotalQuestions }} {{ aiTotalQuestions === 1 ? 'Block' : 'Blöcke' }}</span>
                 }
               </div>
+              @if (aiSelections.length) {
+                <ul class="ai-pdf-selections" aria-label="Ausgewählte PDFs">
+                  @for (selection of aiSelections; track selection.file; let index = $index) {
+                    <li>
+                      <div class="ai-pdf-heading">
+                        <span class="file-name">{{ selection.file.name }}</span>
+                        <button type="button" class="pdf-remove" [disabled]="sourcesBusy"
+                          [attr.aria-label]="'PDF entfernen: ' + selection.file.name"
+                          (click)="removeAiPdf(selection)">×</button>
+                      </div>
+                      <label class="field">
+                        Blöcke
+                        <select [name]="'aiQuestionCount-' + index" [(ngModel)]="selection.questionCount" [disabled]="aiBusy()">
+                          @for (count of aiQuestionCounts; track count) {
+                            <option [ngValue]="count">{{ count }}</option>
+                          }
+                        </select>
+                      </label>
+                      <label class="field">
+                        PDF-Seiten
+                        <select [name]="index === 0 ? 'aiPageScope' : 'aiPageScope-' + index"
+                          [attr.name]="index === 0 ? 'aiPageScope' : 'aiPageScope-' + index"
+                          [(ngModel)]="selection.pageScope" (ngModelChange)="changeAiPages()" [disabled]="aiBusy()">
+                          <option value="all">Ganzes PDF</option>
+                          <option value="range">Seitenbereich auswählen</option>
+                        </select>
+                      </label>
+                      @if (selection.pageScope === 'range') {
+                        <label class="field">
+                          Seitenbereich
+                          <input [name]="index === 0 ? 'aiPages' : 'aiPages-' + index"
+                            [attr.name]="index === 0 ? 'aiPages' : 'aiPages-' + index"
+                            [(ngModel)]="selection.pages" (ngModelChange)="changeAiPages()"
+                            [disabled]="aiBusy()" placeholder="1-5 oder 1,3" />
+                        </label>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
               <div class="ai-upload-actions">
                 <button
                   type="button"
                   class="design-button"
                   (click)="generateAi()"
-                  [disabled]="sourcesBusy || !aiFile || aiJobs.activeCount() >= 5"
+                  [disabled]="sourcesBusy || !canQueuePdfSelections"
                 >
-                  {{ aiBusy() ? 'Wird eingereiht …' : 'KI-Auftrag starten' }}
+                  {{ aiBusy() ? 'PDFs werden eingelesen …' : 'KI-Auftrag starten' }}
                 </button>
                 <a routerLink="/aiJobs"
                   >KI-Aufträge{{
@@ -348,7 +351,7 @@
                 >
               </div>
               <p class="editor-hint">
-                Max. {{ aiMaxPdfMiB }} MiB und 200 Seiten. Das PDF wird nicht gespeichert.
+                Max. {{ aiMaxPdfMiB }} MiB je PDF, insgesamt 200 Seiten und fünf aktive PDFs. Die PDFs werden nicht gespeichert.
               </p>
               @if (aiNotice()) {
                 <p role="status">{{ aiNotice() }}</p>

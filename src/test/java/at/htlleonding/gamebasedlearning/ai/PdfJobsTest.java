@@ -55,7 +55,7 @@ class PdfJobsTest {
             assertEquals(404, status(() -> jobs.delete(other, second.id())));
             assertEquals(List.of(otherJob.id()), jobs.list(other).stream().map(PdfJobs.Job::id).toList());
             assertEquals(2, jobs.get(owner, third.id()).queuePosition());
-            for (int i = 0; i < 18; i++) jobs.submit(UUID.randomUUID(), submission(7));
+            for (int i = 0; i < PdfJobs.CAPACITY - 6; i++) jobs.submit(UUID.randomUUID(), submission(7));
             var newOwner = UUID.randomUUID();
             assertEquals(429, status(() -> jobs.submit(newOwner, submission(8))));
             jobs.delete(owner, second.id());
@@ -249,6 +249,162 @@ class PdfJobsTest {
             jobs.close();
             jobs.generator.close();
         }
+    }
+
+    @Test
+    void batchCountsDocumentsAndEnqueuesAllBlocksAtomicallyInOrder() throws Exception {
+        var jobs = new PdfJobs();
+        var started = new LinkedBlockingQueue<String>();
+        var permissions = new Semaphore(0);
+        jobs.generator = new PdfSmart10Service() {
+            @Override Result runJob(Prepared prepared, Consumer<Progress> progress, boolean clueJam, UUID owner)
+                    throws InterruptedException {
+                progress.accept(new Progress("GENERATING", 1));
+                started.add(prepared.source().filename());
+                permissions.acquire();
+                return new Result(null, prepared.source().filename(), "hash", "stub", 1, List.of());
+            }
+        };
+        // Use the real preparation path so document page counts are checked even for a one-page selection.
+        jobs.generator.enabled = true;
+        var owner = UUID.randomUUID();
+        try {
+            var a = jobs.stage(owner, PdfSmart10BatchTest.input(120, 10, 119, "120"));
+            var b = jobs.stage(owner, PdfSmart10BatchTest.input(81, 10, 80, "81"));
+            assertEquals(120, a.pageCount());
+            assertEquals(81, b.pageCount());
+            var invalid = batch(a.sourceId(), 1, b.sourceId(), 1);
+            assertEquals(400, status(() -> jobs.submitBatch(owner, invalid, ignored -> {})));
+            assertTrue(jobs.list(owner).isEmpty());
+            assertEquals(404, status(() -> jobs.submitBatch(UUID.randomUUID(), invalid, ignored -> {})));
+            assertEquals(400, status(() -> jobs.submitBatch(owner, batch(a.sourceId(), 6), ignored -> {})));
+            jobs.deleteStage(owner, b.sourceId());
+            var c = jobs.stage(owner, PdfSmart10BatchTest.input(80, 10, 79, "80"));
+            var accepted = jobs.submitBatch(owner, batch(a.sourceId(), 5, c.sourceId(), 5), ignored -> {});
+            assertEquals(10, accepted.size());
+            assertEquals(2, accepted.stream().map(PdfJobs.Job::uploadId).distinct().count());
+            assertEquals(List.of(1, 2, 3, 4, 5, 1, 2, 3, 4, 5),
+                    accepted.stream().map(PdfJobs.Job::blockNumber).toList());
+            assertTrue(accepted.stream().allMatch(job -> job.blockCount() == 5));
+            assertEquals("120", accepted.getFirst().pages());
+            assertEquals("80", accepted.getLast().pages());
+            assertEquals(404, status(() -> jobs.deleteStage(owner, a.sourceId())));
+            assertNotNull(started.poll(5, TimeUnit.SECONDS));
+            for (int i = 0; i < 3; i++)
+                jobs.submit(owner, new PdfJobs.Submission(PdfJobs.Kind.BRAIN_12, "Spiel", "Entwurf",
+                        null, accepted.getFirst().id()));
+            assertEquals(429, status(() -> jobs.submit(owner, new PdfJobs.Submission(
+                    PdfJobs.Kind.BRAIN_12, "Spiel", "Entwurf", null, accepted.getFirst().id()))));
+            for (int i = 0; i < 10; i++) {
+                permissions.release();
+                if (i < 9) assertNotNull(started.poll(5, TimeUnit.SECONDS));
+            }
+        } finally {
+            jobs.close();
+            jobs.generator.close();
+        }
+    }
+
+    @Test
+    void reservesOneCommonUploadLimitAndReplacesStageAtFullCapacity() throws Exception {
+        var jobs = new PdfJobs();
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var jobsRunning = new CountDownLatch(1);
+        jobs.generator = new PdfSmart10Service() {
+            @Override Prepared prepare(Input input, UUID owner) {
+                if (input.filename().equals("6.pdf")) {
+                    entered.countDown();
+                    try { release.await(); }
+                    catch (InterruptedException error) { Thread.currentThread().interrupt(); throw fail(503, "Abbruch"); }
+                }
+                return new Prepared(new PdfSourceCache.Source(input.filename(), "hash",
+                        Map.of(2, "Text from physical page two"), List.of()), null, PdfNovelty.empty());
+            }
+
+            @Override Result runJob(Prepared prepared, Consumer<Progress> progress, boolean clueJam, UUID owner)
+                    throws InterruptedException {
+                progress.accept(new Progress("GENERATING", 1));
+                jobsRunning.countDown();
+                new CountDownLatch(1).await();
+                throw new AssertionError();
+            }
+        };
+        var owner = UUID.randomUUID();
+        try (var uploads = Executors.newVirtualThreadPerTaskExecutor()) {
+            try {
+                for (int i = 1; i <= 4; i++) jobs.submit(owner, submission(i));
+                assertTrue(jobsRunning.await(5, TimeUnit.SECONDS));
+                var upload = uploads.submit(() -> jobs.stage(owner, submission(6).input()));
+                assertTrue(entered.await(5, TimeUnit.SECONDS));
+                assertEquals(429, status(() -> jobs.submit(owner, submission(7))));
+                assertEquals(429, status(() -> jobs.stage(owner, submission(7).input())));
+                release.countDown();
+                var staged = upload.get(5, TimeUnit.SECONDS);
+                assertEquals(429, status(() -> jobs.submit(owner, submission(7))));
+                assertEquals(429, status(() -> jobs.stage(owner, submission(7).input())));
+                var accepted = jobs.submitBatch(owner, batch(staged.sourceId(), 5), ignored -> {});
+                assertEquals(5, accepted.size());
+                assertEquals(9, jobs.list(owner).size());
+                assertEquals(429, status(() -> jobs.stage(owner, submission(7).input())));
+                for (var job : accepted) jobs.delete(owner, job.id());
+                var replacement = jobs.stage(owner, submission(7).input());
+                jobs.deleteStage(owner, replacement.sourceId());
+                assertNotNull(jobs.submit(owner, submission(8)));
+            } finally { release.countDown(); }
+        } finally {
+            jobs.close();
+            jobs.generator.close();
+        }
+    }
+
+    @Test
+    void clueJamPreservesCallerExclusionsForAllSubmissionPaths() throws Exception {
+        var jobs = new PdfJobs();
+        var started = new LinkedBlockingQueue<PdfSmart10Service.Prepared>();
+        var permissions = new Semaphore(0);
+        jobs.generator = new PdfSmart10Service() {
+            @Override Prepared prepare(Input input, UUID owner) {
+                return new Prepared(new PdfSourceCache.Source(input.filename(), "hash",
+                        Map.of(2, "Text from physical page two"), List.of()), null, PdfNovelty.empty());
+            }
+
+            @Override Result runJob(Prepared prepared, Consumer<Progress> progress, boolean clueJam, UUID owner)
+                    throws InterruptedException {
+                started.add(prepared);
+                permissions.acquire();
+                return new Result(null, prepared.source().filename(), "hash", "stub", 1, List.of());
+            }
+        };
+        var owner = UUID.randomUUID();
+        var exclusions = new PdfSmart10Service.Exclude(List.of("Manuelles Thema"), List.of("Router"));
+        var input = new PdfSmart10Service.Input("first.pdf", "base64-not-stored", null, null, exclusions);
+        try {
+            var first = jobs.submit(owner, new PdfJobs.Submission(PdfJobs.Kind.CLUE_JAM, "Spiel", "Entwurf", input));
+            assertTrue(Objects.requireNonNull(started.poll(5, TimeUnit.SECONDS)).exclusions().excludesWord("router"));
+            jobs.submit(owner, new PdfJobs.Submission(PdfJobs.Kind.CLUE_JAM, "Spiel", "Entwurf",
+                    new PdfSmart10Service.Input(null, null, null, null, exclusions), first.id()));
+            var staged = jobs.stage(owner, input);
+            jobs.submitBatch(owner, new PdfJobs.BatchSubmission(PdfJobs.Kind.CLUE_JAM, "Spiel", "Entwurf", null,
+                    List.of(new PdfJobs.BlockSource(staged.sourceId(), 1)), exclusions), ignored -> {});
+            for (int i = 0; i < 2; i++) {
+                permissions.release();
+                var prepared = Objects.requireNonNull(started.poll(5, TimeUnit.SECONDS));
+                assertTrue(prepared.exclusions().excludesWord("ROUTER"));
+                assertTrue(prepared.exclusions().hasQuestions());
+            }
+        } finally {
+            jobs.close();
+            jobs.generator.close();
+        }
+    }
+
+    private static PdfJobs.BatchSubmission batch(String first, int firstCount, Object... rest) {
+        var sources = new ArrayList<PdfJobs.BlockSource>();
+        sources.add(new PdfJobs.BlockSource(first, firstCount));
+        for (int i = 0; i < rest.length; i += 2)
+            sources.add(new PdfJobs.BlockSource((String) rest[i], (Integer) rest[i + 1]));
+        return new PdfJobs.BatchSubmission(PdfJobs.Kind.BRAIN_12, "Spiel", "Entwurf", null, sources, null);
     }
 
     private static PdfJobs.Submission submission(int number) {

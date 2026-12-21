@@ -11,6 +11,10 @@ import { Game, GameStatus } from '../model/game.model';
   imports: [DatePipe, RouterLink, AppIcon],
   templateUrl: './my-games.html',
   styleUrl: './my-games.css',
+  host: {
+    '(document:click)': 'closeMenuOutside($event)',
+    '(document:keydown.escape)': 'closeMenuOnEscape()',
+  },
 })
 export class MyGames implements OnInit {
   readonly gameTitleLabel = gameTitleLabel;
@@ -24,6 +28,12 @@ export class MyGames implements OnInit {
   readonly games = signal<Game[]>([]);
   readonly loading = signal(true);
   readonly error = signal('');
+  readonly actionError = signal('');
+  readonly openMenuId = signal<string | null>(null);
+  readonly deleteTarget = signal<Game | null>(null);
+  readonly deleteError = signal('');
+  readonly busyGameId = signal<string | null>(null);
+  private menuTrigger: HTMLButtonElement | null = null;
   readonly sections = computed(() => {
     const games = this.games();
     return [
@@ -66,16 +76,68 @@ export class MyGames implements OnInit {
     }
   }
 
+  toggleMenu(game: Game, event: MouseEvent): void {
+    this.menuTrigger = event.currentTarget as HTMLButtonElement;
+    this.openMenuId.update(id => id === game.id ? null : game.id);
+  }
+
+  closeMenuOutside(event: MouseEvent): void {
+    if (!(event.target instanceof Element) || !event.target.closest('.card-actions')) {
+      this.openMenuId.set(null);
+    }
+  }
+
+  closeMenuOnEscape(): void {
+    if (this.openMenuId()) {
+      this.openMenuId.set(null);
+      this.menuTrigger?.focus();
+    }
+  }
+
+  requestDelete(game: Game, dialog: HTMLDialogElement): void {
+    this.openMenuId.set(null);
+    this.deleteTarget.set(game);
+    this.deleteError.set('');
+    dialog.showModal();
+  }
+
+  cancelDelete(dialog: HTMLDialogElement): void {
+    if (!this.busyGameId()) dialog.close();
+  }
+
+  async confirmDelete(dialog: HTMLDialogElement): Promise<void> {
+    const game = this.deleteTarget();
+    if (!game || this.busyGameId()) return;
+    this.busyGameId.set(game.id);
+    this.deleteError.set('');
+    try {
+      await this.gameRestService.deleteGame(game.id);
+      this.games.update(games => games.filter(entry => entry.id !== game.id));
+      dialog.close();
+      this.deleteTarget.set(null);
+    } catch (error) {
+      this.deleteError.set(error instanceof Error ? error.message : 'Das Spiel konnte nicht gelöscht werden.');
+    } finally {
+      this.busyGameId.set(null);
+    }
+  }
+
   async changeStatus(game: Game, status: GameStatus): Promise<void> {
+    if (this.busyGameId()) return;
+    this.openMenuId.set(null);
+    this.actionError.set('');
+    this.busyGameId.set(game.id);
     try {
       const updated = await this.gameRestService.updateStatus(game.id, status);
       this.games.update((games) =>
         games.map((entry) => (entry.id === updated.id ? updated : entry)),
       );
     } catch (error) {
-      this.error.set(
+      this.actionError.set(
         error instanceof Error ? error.message : 'Der Spielstatus konnte nicht geändert werden.',
       );
+    } finally {
+      this.busyGameId.set(null);
     }
   }
 }

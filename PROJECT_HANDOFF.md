@@ -33,6 +33,9 @@ Quelle ist das von David übergebene Protokoll von Frau Prof. Ivcevic. Die Rück
 
 **Spielbearbeitung und Job-Zuordnung lokal ergänzt:** Lehrkräfte bearbeiten eigene Spiele. Admins können alle Spiele in der Verwaltung bearbeiten. Für Brain 12 und Clue Jam ist der Inhaltseditor verfügbar. Ältere Typen behalten ihre Fragen und Lösungen bei Änderungen der Grunddaten. Bereits gespeicherte Spiele werden aus „KI-Aufträge“ mit „Spiel bearbeiten“ geöffnet. Ungespeicherte Entwürfe behalten ihren eigenen Einstieg.
 
+**Mehrfach-PDF-Aufträge und Blockanzahl lokal ergänzt (21. Dezember):** Pro Einreichung sind bis zu fünf PDFs mit jeweils einem bis fünf Blöcken möglich. Das Backend ermittelt die tatsächliche Seitensumme (höchstens 200 Seiten) und übernimmt alle Blöcke atomar in die FIFO-Warteschlange. Dateien werden einzeln übertragen (10 MiB pro PDF); vorhandenes Textlimit je ausgewähltem Auszug bleibt erhalten. Nur ausgelesener Text und Herkunftsangaben liegen im RAM. Die fünf aktiven Uploadplätze gelten gemeinsam für Vorbereitung und laufende PDF-Gruppen. Studio und KI-Aufträge zeigen gruppierte PDFs mit einzeln prüfbaren Blöcken. Die Vorbereitung läuft auch beim Seitenwechsel weiter. Brain 12 und Clue Jam berücksichtigen bereits vorhandene Inhalte. Frontendtests, Backendtests für Batch, Kapazität und Duplikate sowie unabhängiger Nachreview erfolgreich. Noch kein Push oder Rollout dieses Stands. Ein Test der echten KI auf LeoCloud steht aus.
+
+
 ## Clue Jam aus PDF und Ganz-PDF-Auswahl (16. Dezember)
 
 - Lokaler Branch `codex/clue-jam-pdf`, Basis `9d259c8`. Der Editor verwendet für Clue Jam und Brain 12 standardmäßig das ganze PDF. „Seitenbereich auswählen“ begrenzt den Auszug bei Bedarf. Die bestehenden Upload-, Text- und Zeitgrenzen gelten weiterhin. Die Datei wird nicht abgelegt.

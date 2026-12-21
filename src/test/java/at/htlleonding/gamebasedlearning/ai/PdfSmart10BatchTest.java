@@ -298,6 +298,28 @@ class PdfSmart10BatchTest {
         }
     }
 
+    @Test
+    void clueJamFollowUpExcludesBegriffeAndTheme() throws Exception {
+        var service = fixtures.service();
+        var server = server(false, false);
+        service.baseUrl = PdfSmart10ProgressTest.url(server);
+        try {
+            var upload = input(2, 20, 0, "2");
+            var first = service.generateClueJam(upload, null);
+            var words = first.proposal().path("cards").findValuesAsText("word");
+            var previous = new PdfSmart10Service.Exclude(
+                    java.util.List.of(first.proposal().path("question").asText()), words);
+            var prepared = service.prepare(upload, null);
+            var next = service.runJob(new PdfSmart10Service.Prepared(prepared.source(), null,
+                    PdfNovelty.from(previous)), null, true, java.util.UUID.randomUUID());
+            assertNotEquals(first.proposal().path("question"), next.proposal().path("question"));
+            assertTrue(java.util.Collections.disjoint(words, next.proposal().path("cards").findValuesAsText("word")));
+        } finally {
+            server.stop(0);
+            service.close();
+        }
+    }
+
     private HttpServer server(boolean alwaysInvalid) throws Exception {
         return server(alwaysInvalid, true);
     }

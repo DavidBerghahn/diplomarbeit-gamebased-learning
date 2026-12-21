@@ -133,7 +133,7 @@ public class GameResource {
 
     private static void validateJobImport(String draftId, List<String> imports) {
         PdfJobs.validateDraftId(draftId);
-        if (imports != null && !imports.isEmpty() && (draftId == null || imports.size() > 24
+        if (imports != null && !imports.isEmpty() && (draftId == null || imports.size() > PdfJobs.CAPACITY
                 || imports.stream().anyMatch(id -> id == null || !id.matches("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}"))))
             throw new BadRequestException("Ungültige importierte PDF-Aufträge.");
     }
@@ -228,7 +228,7 @@ public class GameResource {
             }
             if (body.hasNonNull("aiImportedJobIds")) {
                 JsonNode ids = body.path("aiImportedJobIds");
-                if (!ids.isArray() || ids.size() > 24)
+                if (!ids.isArray() || ids.size() > PdfJobs.CAPACITY)
                     throw new BadRequestException("Ungültige importierte PDF-Aufträge.");
                 imports = new java.util.ArrayList<>();
                 for (JsonNode jobId : ids) {

@@ -92,7 +92,7 @@ public class PdfSmart10Service {
 
     private record SourcePassage(int id, int page, String quote) { }
 
-    private record Extraction(Map<Integer,String> pages, List<Integer> skipped) { }
+    private record Extraction(Map<Integer,String> pages, List<Integer> skipped, int pageCount) { }
 
     record Batch(Map<Integer,String> pages, int first, int size) { }
 
@@ -222,7 +222,7 @@ public class PdfSmart10Service {
                 case SINGLE, AUTO -> sourced ? planBatches(pages, totalCards) : List.of(new Batch(pages, 1, CARDS));
             };
             boolean multiple = batches.size() > 1;
-            boolean newHeading = !clueJam && (reuse || exclusions.hasQuestions());
+            boolean newHeading = exclusions.hasQuestions() || (!clueJam && reuse);
             boolean heading = !sourced || (clueJam && !multiple) || newHeading;
             List<Map<Integer,SourcePassage>> batchSources = new ArrayList<>();
             for (int i = 0; i < batches.size(); i++) {
@@ -230,7 +230,7 @@ public class PdfSmart10Service {
                 batchSources.add(sources);
             }
             List<Map<String,SourcePassage>> clueCandidates = clueJam
-                    ? clueCandidates(batches, batchSources) : List.of();
+                    ? clueCandidates(batches, batchSources, exclusions) : List.of();
             for (int i = 0; sourced && i < batches.size(); i++) {
                 var candidates = clueJam ? clueCandidates.get(i).keySet() : Set.<String>of();
                 // The retry prompt is the longer variant. Check all batches before contacting Ollama.
@@ -244,7 +244,7 @@ public class PdfSmart10Service {
             ObjectNode proposal = mapper.createObjectNode();
             if (clueJam) {
                 proposal.put("kind", "CLUE_JAM");
-                if (multiple) proposal.put("title", CLUE_BATCH_TITLE).put("question", CLUE_BATCH_THEME);
+                if (multiple && !newHeading) proposal.put("title", CLUE_BATCH_TITLE).put("question", CLUE_BATCH_THEME);
             } else if (sourced && !newHeading) proposal.put("title", BATCH_TITLE).put("question", BATCH_QUESTION);
             ArrayNode cards = proposal.putArray("cards");
             Set<String> statements = new HashSet<>();
@@ -272,7 +272,7 @@ public class PdfSmart10Service {
                         String questionContext = "\nGemeinsame Frage: " + proposal.path("question").asText() + "\n";
                         instructions = questionContext + instructions;
                     }
-                    if (owner != null) instructions = exclusions.addPromptContext(instructions, acceptedStatements,
+                    if (owner != null || clueJam) instructions = exclusions.addPromptContext(instructions, acceptedStatements,
                             CONTEXT - OUTPUT - 512 - bytes(systemPrompt) - bytes(instructions));
                     try {
                         var raw = request(endpoint, format, systemPrompt, instructions, start, attempt,
@@ -288,7 +288,8 @@ public class PdfSmart10Service {
                         if (clueJam) validateClueCards(batchCards, batch.pages(), batch.first(), batch.size(), candidateStatements);
                         else validateCards(batchCards, batch.pages(), batch.first(), batch.size(),
                                 candidateStatements, new ArrayList<>(), sourced);
-                        if (owner != null) exclusions.validate(batchHeading ? raw.path("question").asText() : null,
+                        if (clueJam) exclusions.validateClue(batchHeading ? raw.path("question").asText() : null, batchCards);
+                        else if (owner != null) exclusions.validate(batchHeading ? raw.path("question").asText() : null,
                                 batchCards, acceptedStatements);
                         if (batchHeading) {
                             proposal.set("title", raw.path("title"));
@@ -311,6 +312,7 @@ public class PdfSmart10Service {
             if (clueJam) {
                 validateHeading(proposal);
                 validateClueCards(cards, pages, 1, CLUE_CARDS, new HashSet<>());
+                exclusions.validateClue(proposal.path("question").asText(), cards);
                 warnings = new ArrayList<>();
             } else {
                 warnings = validate(proposal, pages);
@@ -340,7 +342,7 @@ public class PdfSmart10Service {
         var extraction = extractSelection(data, input.pages());
         return new PdfSourceCache.Source(input.filename(),
                 sha256(data),
-                extraction.pages(), extraction.skipped());
+                extraction.pages(), extraction.skipped(), extraction.pageCount());
     }
 
     private static String sha256(byte[] data) {
@@ -380,7 +382,8 @@ public class PdfSmart10Service {
                                       boolean clueJam, boolean heading, boolean newHeading, Set<String> candidates) {
         String task = clueJam
                 ? (heading ? "Gib title (Spieltitel), question (kurzes gemeinsames Kartenthema) und cards aus."
-                           : "Kartenthema: " + CLUE_BATCH_THEME + ". Gib nur cards aus.")
+                           : newHeading ? "Gib nur cards zum gemeinsamen Kartenthema aus."
+                                        : "Kartenthema: " + CLUE_BATCH_THEME + ". Gib nur cards aus.")
                 : heading ? "Gib title, question (eine neue konkrete zentrale Frage zum PDF-Lernstoff) und cards aus."
                           : newHeading ? "Gib nur die Karten zur gemeinsamen Frage aus."
                           : "Zentrale Frage: " + BATCH_QUESTION + "\nGib nur die Karten aus.";
@@ -404,7 +407,7 @@ public class PdfSmart10Service {
     }
 
     private static List<Map<String,SourcePassage>> clueCandidates(
-            List<Batch> batches, List<Map<Integer,SourcePassage>> sources) {
+            List<Batch> batches, List<Map<Integer,SourcePassage>> sources, PdfNovelty exclusions) {
         List<Map<String,SourcePassage>> available = new ArrayList<>();
         List<Map<String,SourcePassage>> selected = new ArrayList<>();
         for (var passages : sources) {
@@ -415,7 +418,7 @@ public class PdfSmart10Service {
                 while (matcher.find()) {
                     String word = matcher.group();
                     String canonical = word.toLowerCase(Locale.ROOT);
-                    if (word.length() < 3 || word.length() > MAX_WORD_CHARS || COMMON_WORDS.contains(canonical)
+                    if (exclusions.excludesWord(word) || word.length() < 3 || word.length() > MAX_WORD_CHARS || COMMON_WORDS.contains(canonical)
                             || !CLUE_WORD.matcher(word).matches() || !containsClueWord(passage.quote(), canonical)) continue;
                     // Uppercase terms are often German nouns. Keep other written terms as a fallback.
                     var pool = Character.isUpperCase(word.codePointAt(0)) ? preferred : fallback;
@@ -830,7 +833,7 @@ public class PdfSmart10Service {
             }
             if (pages.isEmpty())
                 throw fail(400, "Die ausgewählten PDF-Seiten enthalten keinen ausreichend auslesbaren Text. Scans werden nicht per OCR ausgewertet.");
-            return new Extraction(pages, skipped);
+            return new Extraction(pages, skipped, pdf.getNumberOfPages());
         } catch(WebApplicationException | CancellationException error) { throw error; }
         catch(IOException|RuntimeException error) { throw fail(400,"Das PDF ist beschädigt, verschlüsselt oder nicht lesbar."); }
     }

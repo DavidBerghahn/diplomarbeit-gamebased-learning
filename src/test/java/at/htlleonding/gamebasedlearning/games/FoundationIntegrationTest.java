@@ -279,6 +279,13 @@ class FoundationIntegrationTest {
                 List.of(new CompletedRoundStore.Participant(first.id, null, 10, 1, now, List.of())));
         assertThrows(IllegalArgumentException.class, () -> rounds.save(aborted));
         assertEquals(0L, count("select count(*) from game_sessions where completion_key = ?1", aborted.completionKey()));
+
+        assertTrue(games.delete(game.id));
+        assertTrue(games.findById(game.id).isEmpty());
+        assertEquals(100L, rounds.totalPoints(first.id));
+        assertEquals(50L, rounds.totalPoints(second.id));
+        assertEquals(1L, count("select count(*) from game_sessions where id = ?1", saved));
+        assertEquals(2L, count("select count(*) from session_participants where session_id = ?1", saved));
     }
 
     @Test

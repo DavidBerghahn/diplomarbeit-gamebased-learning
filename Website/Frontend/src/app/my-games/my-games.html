@@ -17,6 +17,10 @@
     </div>
   }
 
+  @if (actionError()) {
+    <p class="state-card action-error" role="alert">{{ actionError() }}</p>
+  }
+
   @if (loading()) {
     <p role="status">Meine Spiele werden geladen …</p>
   } @else if (error()) {
@@ -41,9 +45,35 @@
             >
               <div class="card-top">
                 <span class="status-badge">{{ section.label }}</span>
-                <span>{{
-                  game.aenderungsdatum || game.erstellungsdatum | date: 'dd.MM.yyyy'
-                }}</span>
+                <div class="card-top-right">
+                  <span>{{ game.aenderungsdatum || game.erstellungsdatum | date: 'dd.MM.yyyy' }}</span>
+                  <div class="card-actions">
+                    <button
+                      type="button"
+                      class="card-menu-trigger"
+                      [attr.aria-label]="'Optionen für ' + game.name"
+                      [attr.aria-expanded]="openMenuId() === game.id"
+                      [disabled]="busyGameId() !== null"
+                      (click)="toggleMenu(game, $event)"
+                    >
+                      <span class="menu-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                    </button>
+                    @if (openMenuId() === game.id) {
+                      <div class="card-menu">
+                        <a routerLink="/createGame" [queryParams]="{ editGame: game.id }">Bearbeiten</a>
+                        @if (game.spiel_typ === 'JustOne' || game.spiel_typ === 'Smart10') {
+                          <a routerLink="/createGame" [queryParams]="{ copyGame: game.id }">Kopieren</a>
+                        }
+                        <button type="button" (click)="changeStatus(game, section.status === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC')">
+                          {{ section.status === 'PUBLIC' ? 'Privat stellen' : 'Veröffentlichen' }}
+                        </button>
+                        <button type="button" class="delete-action" (click)="requestDelete(game, deleteDialog)">
+                          Löschen
+                        </button>
+                      </div>
+                    }
+                  </div>
+                </div>
               </div>
               <div>
                 <span class="game-format"
@@ -59,28 +89,6 @@
                 {{ game.fach || 'Kein Fach' }} · {{ game.fragen.length }}
                 {{ game.fragen.length === 1 ? 'Frage' : 'Fragen' }}
               </div>
-              <a
-                class="design-button design-button--secondary"
-                routerLink="/createGame"
-                [queryParams]="{ editGame: game.id }"
-                >Bearbeiten</a
-              >
-              @if (game.spiel_typ === 'JustOne' || game.spiel_typ === 'Smart10') {
-                <a
-                  class="design-button design-button--secondary"
-                  routerLink="/createGame"
-                  [queryParams]="{ copyGame: game.id }"
-                  >Kopieren</a
-                >
-              }
-              <button
-                type="button"
-                class="design-button"
-                [class.design-button--secondary]="section.status === 'PUBLIC'"
-                (click)="changeStatus(game, section.status === 'PUBLIC' ? 'PRIVATE' : 'PUBLIC')"
-              >
-                {{ section.status === 'PUBLIC' ? 'Privat stellen' : 'Veröffentlichen' }}
-              </button>
             </article>
           } @empty {
             <p class="empty">Keine Spiele in dieser Kategorie.</p>
@@ -89,4 +97,20 @@
       </section>
     }
   }
+  <dialog #deleteDialog class="delete-dialog" aria-labelledby="delete-title"
+    (cancel)="busyGameId() && $event.preventDefault()">
+    <h2 id="delete-title">Spiel löschen?</h2>
+    <p>„{{ deleteTarget()?.name }}“ wird aus der Spielbibliothek entfernt. Bisherige Spielergebnisse und Punkte bleiben erhalten.</p>
+    @if (deleteError()) {
+      <p class="action-error" role="alert">{{ deleteError() }}</p>
+    }
+    <div class="delete-dialog-actions">
+      <button type="button" class="design-button design-button--secondary" autofocus
+        [disabled]="busyGameId() !== null" (click)="cancelDelete(deleteDialog)">Abbrechen</button>
+      <button type="button" class="design-button delete-confirm"
+        [disabled]="busyGameId() !== null" (click)="confirmDelete(deleteDialog)">
+        {{ busyGameId() ? 'Wird gelöscht …' : 'Löschen' }}
+      </button>
+    </div>
+  </dialog>
 </main>

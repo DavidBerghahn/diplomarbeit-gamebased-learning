@@ -6,26 +6,35 @@
     </div>
     <a class="design-button" routerLink="/createGame">Spielstudio öffnen</a>
   </header>
-  @if (queue.error() || actionError()) {
-    <p role="alert">{{ actionError() || queue.error() }}</p>
+  @if (queue.error() || actionError() || queue.batchError()) {
+    <p role="alert">{{ actionError() || queue.error() || queue.batchError() }}</p>
+  }
+  @if (queue.preparingCount()) {
+    <p role="status">{{ queue.preparingCount() }} PDF(s) werden eingelesen …</p>
   }
   @if (!queue.loaded() && !queue.jobs().length) {
     <p role="status">KI-Aufträge werden geladen …</p>
-  } @else if (!queue.jobs().length && !queue.error()) {
+  } @else if (!queue.jobs().length && !queue.error() && !queue.preparingCount()) {
     <p>Du hast keine KI-Aufträge. Starte die Generierung mit einem PDF im Spielstudio.</p>
   }
   <ul class="job-list" aria-label="Deine KI-Aufträge">
-    @for (job of queue.jobs(); track job.id) {
-      <li>
-        <div>
-          <h2>{{ job.filename }}</h2>
+    @for (group of queue.uploadGroups(); track group.id) {
+      <li class="job-group">
+        @let first = group.jobs[0];
+        <header class="job-group-header">
+          <h2>{{ first.filename }}</h2>
           <p>
-            {{ job.kind === 'CLUE_JAM' ? 'Clue Jam' : 'Brain 12' }} · {{ job.gameTitle }}
-            @if (job.pages) {
-              · Seiten {{ job.pages }}
+            {{ first.kind === 'CLUE_JAM' ? 'Clue Jam' : 'Brain 12' }} · {{ first.gameTitle }}
+            @if (first.pages) {
+              · Seiten {{ first.pages }}
             }
           </p>
-        </div>
+        </header>
+        @for (job of group.jobs; track job.id) {
+          <div class="job-row">
+            @if ((job.blockCount ?? 1) > 1) {
+              <span class="block-label">Block {{ job.blockNumber }}/{{ job.blockCount }}</span>
+            }
         <app-ai-job-progress [job]="job" [imported]="queue.isImported(job)" />
         <div class="job-actions">
           @if (savedGameId(job); as gameId) {
@@ -53,6 +62,8 @@
             {{ isActiveJob(job) ? 'Abbrechen' : 'Entfernen' }}
           </button>
         </div>
+          </div>
+        }
       </li>
     }
   </ul>

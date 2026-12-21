@@ -7,7 +7,10 @@ final class PdfSourceCache {
     private static final int CAPACITY = 64;
     private static final long TTL = Duration.ofMinutes(30).toNanos();
 
-    record Source(String filename, String sha256, Map<Integer,String> pages, List<Integer> skipped) {
+    record Source(String filename, String sha256, Map<Integer,String> pages, List<Integer> skipped, int pageCount) {
+        Source(String filename, String sha256, Map<Integer,String> pages, List<Integer> skipped) {
+            this(filename, sha256, pages, skipped, pages.size() + skipped.size());
+        }
         Source {
             pages = Collections.unmodifiableMap(new LinkedHashMap<>(pages));
             skipped = List.copyOf(skipped);

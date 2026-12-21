@@ -57,6 +57,34 @@ public class PdfSmart10Resource {
                 id -> games.requireWritableGame(id, user))).build();
     }
 
+    @POST
+    @Path("/smart10/jobs/sources")
+    @Blocking
+    public PdfJobs.StagedSource stageJobSource(@Context HttpHeaders headers, @Context HttpServerResponse response,
+                                                PdfSmart10Service.Input input) {
+        response.putHeader("Cache-Control", "no-store");
+        return jobs.stage(authorize(headers).id, input);
+    }
+
+    @DELETE
+    @Path("/smart10/jobs/sources/{sourceId}")
+    @Blocking
+    public void deleteJobSource(@Context HttpHeaders headers, @Context HttpServerResponse response,
+                                @PathParam("sourceId") String sourceId) {
+        response.putHeader("Cache-Control", "no-store");
+        jobs.deleteStage(authorize(headers).id, sourceId);
+    }
+
+    @POST
+    @Path("/smart10/jobs/batch")
+    @Blocking
+    public Response submitBatch(@Context HttpHeaders headers, @Context HttpServerResponse response,
+                                PdfJobs.BatchSubmission submission) {
+        response.putHeader("Cache-Control", "no-store");
+        AppUser user = authorize(headers);
+        return Response.accepted(jobs.submitBatch(user.id, submission, id -> games.requireWritableGame(id, user))).build();
+    }
+
     @GET
     @Path("/smart10/jobs")
     @Blocking

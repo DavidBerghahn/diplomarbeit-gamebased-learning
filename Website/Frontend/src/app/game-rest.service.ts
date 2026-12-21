@@ -45,6 +45,10 @@ export class GameRestService {
     });
   }
 
+  deleteGame(id: string): Promise<void> {
+    return this.request<void>(`/api/games/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
   copyGame(id: string, changes: Partial<CreateGameRequest> = {}): Promise<Game> {
     return this.request<Game>(`/api/games/${encodeURIComponent(id)}/copy`, {
       method: 'POST',
