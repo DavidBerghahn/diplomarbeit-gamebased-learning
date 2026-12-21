@@ -1,23 +1,23 @@
 <main class="design-page jobs-page">
   <header>
     <div>
-      <h1>KI-Aufträge</h1>
-      <p>{{ queue.activeCount() }} von 5 Uploads aktiv</p>
+      <h1>KI-Generierung</h1>
+      <p>{{ queue.activeCount() }} von 5 PDFs in Bearbeitung</p>
     </div>
-    <a class="design-button" routerLink="/createGame">Spielstudio öffnen</a>
+    <a class="design-button" routerLink="/createGame">Spiel erstellen</a>
   </header>
   @if (queue.error() || actionError() || queue.batchError()) {
     <p role="alert">{{ actionError() || queue.error() || queue.batchError() }}</p>
   }
   @if (queue.preparingCount()) {
-    <p role="status">{{ queue.preparingCount() }} PDF(s) werden eingelesen …</p>
+    <p role="status">{{ queue.preparingCount() }} {{ queue.preparingCount() === 1 ? 'PDF wird' : 'PDFs werden' }} eingelesen …</p>
   }
   @if (!queue.loaded() && !queue.jobs().length) {
-    <p role="status">KI-Aufträge werden geladen …</p>
+    <p role="status">KI-Generierungen werden geladen …</p>
   } @else if (!queue.jobs().length && !queue.error() && !queue.preparingCount()) {
-    <p>Du hast keine KI-Aufträge. Starte die Generierung mit einem PDF im Spielstudio.</p>
+    <p>Hier erscheinen die mit KI erstellten Karten. Wähle beim Erstellen eines Spiels ein PDF aus.</p>
   }
-  <ul class="job-list" aria-label="Deine KI-Aufträge">
+  <ul class="job-list" aria-label="Deine mit KI erstellten Karten">
     @for (group of queue.uploadGroups(); track group.id) {
       <li class="job-group">
         @let first = group.jobs[0];
@@ -33,7 +33,7 @@
         @for (job of group.jobs; track job.id) {
           <div class="job-row">
             @if ((job.blockCount ?? 1) > 1) {
-              <span class="block-label">Block {{ job.blockNumber }}/{{ job.blockCount }}</span>
+              <span class="block-label">{{ job.kind === 'CLUE_JAM' ? 'Begriffskarte' : 'Fragekarte' }} {{ job.blockNumber }} von {{ job.blockCount }}</span>
             }
         <app-ai-job-progress [job]="job" [imported]="queue.isImported(job)" />
         <div class="job-actions">
@@ -48,8 +48,8 @@
             <a class="design-button" routerLink="/createGame" [queryParams]="{ aiJob: job.id }">
               {{
                 job.status === 'COMPLETED' && !queue.isImported(job)
-                  ? 'Vorschlag prüfen'
-                  : 'Spielentwurf öffnen'
+                  ? 'Erstellt – prüfen'
+                  : 'Spiel weiterbearbeiten'
               }}
             </a>
           }

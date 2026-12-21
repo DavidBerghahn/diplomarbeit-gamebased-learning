@@ -142,7 +142,7 @@ export class AiJobsService {
     } catch (error) {
       if (owner === this.owner && revision === this.revision) {
         this.error.set(
-          error instanceof Error ? error.message : 'KI-Aufträge konnten nicht geladen werden.',
+          error instanceof Error ? error.message : 'Die KI-Erstellungen konnten nicht geladen werden.',
         );
       }
     } finally {
@@ -164,9 +164,9 @@ export class AiJobsService {
   }
 
   async submitBatch(request: AiBatchRequest, selections: AiPdfSelection[]): Promise<AiJob[]> {
-    if (this.isPreparingDraft(request.draftId)) throw new Error('Die PDFs dieses Entwurfs werden bereits eingelesen.');
+    if (this.isPreparingDraft(request.draftId)) throw new Error('Die PDFs für dieses Spiel werden bereits eingelesen.');
     if (this.activeCount() + selections.length > 5)
-      throw new Error('Pro Konto sind höchstens fünf aktive PDF-Uploads möglich.');
+      throw new Error('Du kannst die KI für höchstens fünf PDFs gleichzeitig verwenden.');
     const owner = this.owner;
     const sourceIds: string[] = [];
     const sources: { sourceId: string; questionCount: number }[] = [];
@@ -202,7 +202,7 @@ export class AiJobsService {
       return jobs;
     } catch (error) {
       if (owner === this.owner)
-        this.batchError.set(error instanceof Error ? error.message : 'Die PDFs konnten nicht eingereiht werden.');
+        this.batchError.set(error instanceof Error ? error.message : 'Die KI-Erstellung aus den PDFs konnte nicht gestartet werden.');
       throw error;
     } finally {
       if (owner === this.owner) {

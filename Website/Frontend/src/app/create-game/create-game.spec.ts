@@ -65,7 +65,7 @@ describe('CreateGame', () => {
     subject.dispatchEvent(new Event('input'));
     await fixture.whenStable();
 
-    view.querySelector<HTMLButtonElement>('[aria-label="Tag Python hinzufügen"]')!.click();
+    view.querySelector<HTMLButtonElement>('[aria-label="Schlagwort Python hinzufügen"]')!.click();
     await fixture.whenStable();
     const custom = view.querySelector<HTMLInputElement>('input[name="tagDraft"]')!;
     custom.value = 'python, Schulprojekt';
@@ -77,7 +77,7 @@ describe('CreateGame', () => {
     component.goToStep(2);
     component.goToStep(1);
     await fixture.whenStable();
-    view.querySelector<HTMLButtonElement>('[aria-label="Tag Python entfernen"]')!.click();
+    view.querySelector<HTMLButtonElement>('[aria-label="Schlagwort Python entfernen"]')!.click();
     await fixture.whenStable();
     expect(component.selectedTags).toEqual(['Schulprojekt']);
   });
@@ -107,17 +107,17 @@ describe('CreateGame', () => {
     expect(element.querySelector('[aria-current="step"]')?.textContent).toContain(
       'Inhalte hinzufügen',
     );
-    await click('Zum Frageneditor');
+    await click('Zu meinen Fragekarten');
     expect(element.ownerDocument.activeElement).toBe(
       element.querySelector('[data-editor-heading]'),
     );
     fillFirstBrainQuestion(component);
-    await click('Frage hinzufügen');
+    await click('Fragekarte hinzufügen');
     const incomplete = component.questions[1];
     await click('Weiter zur Prüfung');
 
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
-    expect(element.querySelector('.studio-status')?.textContent).toContain('1 Eintrag ist');
+    expect(element.querySelector('.studio-status')?.textContent).toContain('1 Karte ist');
     element.querySelector<HTMLButtonElement>('.review-issue')!.click();
     await fixture.whenStable();
     expect(component.step()).toBe(2);
@@ -138,7 +138,7 @@ describe('CreateGame', () => {
     await click('Weiter zur Prüfung');
     expect(element.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
     expect(element.querySelector('.studio-status')?.textContent?.replace(/\s+/g, ' ')).toContain(
-      '2 von 2 Fragen vollständig',
+      '2 von 2 Fragekarten vollständig',
     );
   });
 
@@ -262,7 +262,7 @@ describe('CreateGame', () => {
   it('exposes PDF generation as the first content tool with the upload visible', () => {
     openContents();
     const section = fixture.nativeElement.querySelector('.ai-panel') as HTMLElement;
-    expect(section.querySelector('h3')?.textContent).toBe('Mit KI aus PDF erstellen');
+    expect(section.querySelector('h3')?.textContent).toBe('Mit KI Fragekarten aus PDFs erstellen');
     expect(section.querySelector('input[type="file"]')).not.toBeNull();
     const options = section.nextElementSibling as HTMLDetailsElement;
     expect(options.open).toBe(false);
@@ -540,7 +540,7 @@ describe('CreateGame', () => {
         files: [{ name: 'brain12-gemischt.csv', size: csv.length, text: async () => csv }],
       },
     } as unknown as Event);
-    expect(component.csvMessage).toContain('3 Fragen hinzugefügt');
+    expect(component.csvMessage).toContain('3 Fragekarten hinzugefügt');
     expect(component.questions.map((question) => question.typ)).toEqual([
       'TRUE_FALSE',
       'FREE_TEXT',
@@ -566,7 +566,7 @@ describe('CreateGame', () => {
     fixture.detectChanges();
     const review = fixture.nativeElement.querySelector('.review-list') as HTMLElement;
     expect(review.textContent).toContain('Wahr oder falsch');
-    expect(review.textContent).toContain('Konkrete Antwort / Zuordnung');
+    expect(review.textContent).toContain('Konkrete Antwort');
     expect(review.textContent).toContain('Reihenfolge');
     expect(component.canSave).toBe(true);
     await component.submit();
@@ -594,7 +594,7 @@ describe('CreateGame', () => {
     expect(component.questions.slice(1).map((question) => question.karten?.length)).toEqual([
       12, 12,
     ]);
-    expect(component.csvMessage).toContain('2 Fragen hinzugefügt');
+    expect(component.csvMessage).toContain('2 Fragekarten hinzugefügt');
     expect(component.removedQuestions()).toHaveLength(1);
     question.karten![0].text = '';
     component.restoreCard(question, question.karten![0]);
@@ -731,7 +731,7 @@ describe('CreateGame', () => {
     expect(component.aiJobs.activeCount()).toBe(2);
     expect(component.aiJobs.uploadGroups().map(group => group.jobs.length)).toEqual([3, 2]);
     expect(component.aiSelections).toHaveLength(0);
-    expect(component.aiNotice()).toContain('5 Blöcke');
+    expect(component.aiNotice()).toContain('5 Fragekarten');
   });
 
   it('continues preparing and queuing PDFs when the teacher navigates to AI jobs', async () => {
@@ -772,9 +772,9 @@ describe('CreateGame', () => {
     resolveFirst({ sourceId: 'a', pageCount: 40 });
     await running;
     harness.detectChanges();
-    expect(harness.routeNativeElement?.textContent).toContain('2 von 5 Uploads aktiv');
+    expect(harness.routeNativeElement?.textContent).toContain('2 von 5 PDFs in Bearbeitung');
     expect(harness.routeNativeElement?.querySelectorAll('.job-group')).toHaveLength(2);
-    expect(harness.routeNativeElement?.textContent).toContain('Block 2/2');
+    expect(harness.routeNativeElement?.textContent).toContain('Fragekarte 2 von 2');
   });
 
   it('rejects a combined page count over 200 and releases staged sources without creating jobs', async () => {
@@ -931,7 +931,7 @@ describe('CreateGame', () => {
     editor.aiFile = new File(['PDF'], 'eins.pdf');
     await editor.generateAi();
     await harness.navigateByUrl('/aiJobs');
-    expect(harness.routeNativeElement?.textContent).toContain('Spielentwurf öffnen');
+    expect(harness.routeNativeElement?.textContent).toContain('Spiel weiterbearbeiten');
     expect(harness.routeNativeElement?.querySelector('progress')?.getAttribute('value')).toBe('4');
 
     const resumed = await harness.navigateByUrl('/createGame?aiJob=first-job', CreateGame);
@@ -944,7 +944,7 @@ describe('CreateGame', () => {
     expect(harness.routeNativeElement?.textContent).toContain('Seiten 3-5');
     expect(harness.routeNativeElement?.querySelector('progress')?.getAttribute('value')).toBe('4');
     expect(harness.routeNativeElement?.textContent).toContain(
-      'Weiteren Block aus diesem PDF einreihen',
+      'Weitere Fragekarte aus diesem PDF erstellen',
     );
 
     await resumed.generateAi('first-job');
@@ -1389,7 +1389,7 @@ describe('CreateGame', () => {
       expect(component.questions.every((card) => card.antwortmoeglichkeiten.length === 6)).toBe(
         true,
       );
-      expect(component.csvMessage).toContain('2 Kategorien hinzugefügt');
+      expect(component.csvMessage).toContain('2 Begriffskarten hinzugefügt');
       expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
     } finally {
       download.mockRestore();

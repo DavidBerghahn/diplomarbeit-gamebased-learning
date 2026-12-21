@@ -68,7 +68,7 @@ Das Spielstudio SHALL Spieltyp und Brain-12-Modi mit Beispielen anzeigen, Fäche
 
 - **WHEN** die Lehrkraft im offenen Entwurf übernommene Fragen zusammen mit manuellen und CSV-Fragen bearbeitet
 - **THEN** zeigt die Fragenliste den PDF-Dateinamen und gegebenenfalls den Seitenbereich am jeweiligen Block
-- **AND** CSV und die Auswahl vorhandener Inhalte sind unter „Weitere Importoptionen“ erreichbar.
+- **AND** CSV und die Auswahl vorhandener Inhalte sind unter „Vorhandene Karten oder Dateien verwenden“ erreichbar.
 
 #### Scenario: Gespeichertes Spiel bearbeiten
 

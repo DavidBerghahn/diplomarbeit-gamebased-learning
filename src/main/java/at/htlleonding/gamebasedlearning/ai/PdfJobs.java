@@ -117,7 +117,7 @@ public class PdfJobs {
     Job submit(UUID owner, Submission submission, java.util.function.Consumer<String> authorizeGame) {
         if (submission == null || submission.kind() == null || (submission.input() == null && submission.sourceJobId() == null)
                 || !validLabel(submission.gameTitle(), 160) || !validLabel(submission.draftId(), 160))
-            throw PdfSmart10Service.fail(400, "Spieltyp, Spieltitel, Entwurf und PDF-Quelle sind erforderlich.");
+            throw PdfSmart10Service.fail(400, "Wähle ein PDF aus und gib deinem Spiel einen Titel.");
         var entry = reserve(owner, submission, authorizeGame);
         try {
             var input = submission.input();
@@ -153,7 +153,7 @@ public class PdfJobs {
             int preparing = preparingStages.getOrDefault(owner, 0);
             if (usedUploads(owner) >= PER_OWNER
                     || stages.size() + preparingStages.values().stream().mapToInt(Integer::intValue).sum() >= STAGE_CAPACITY)
-                throw PdfSmart10Service.fail(429, "Pro Konto sind höchstens fünf aktive PDF-Uploads möglich.");
+                throw PdfSmart10Service.fail(429, "Du kannst die KI für höchstens fünf PDFs gleichzeitig verwenden.");
             preparingStages.put(owner, preparing + 1);
         }
         boolean reserved = true;
@@ -186,7 +186,7 @@ public class PdfJobs {
     private Stage requireStage(UUID owner, String id) {
         Stage stage = stages.get(id);
         if (stage == null || !stage.owner().equals(owner) || System.nanoTime() - stage.createdAt() >= RESULT_TTL)
-            throw PdfSmart10Service.fail(404, "Vorbereitete PDF-Quelle nicht gefunden.");
+            throw PdfSmart10Service.fail(404, "Das eingelesene PDF ist nicht mehr verfügbar. Bitte wähle es erneut aus.");
         return stage;
     }
 
@@ -195,7 +195,7 @@ public class PdfJobs {
         if (batch == null || batch.kind() == null || !validLabel(batch.gameTitle(), 160)
                 || !validLabel(batch.draftId(), 160) || batch.sources() == null
                 || batch.sources().isEmpty() || batch.sources().size() > PER_OWNER)
-            throw PdfSmart10Service.fail(400, "Bitte ein bis fünf PDF-Quellen auswählen.");
+            throw PdfSmart10Service.fail(400, "Bitte ein bis fünf PDFs auswählen.");
         int pageCount = 0;
         int blocks = 0;
         Set<String> used = new HashSet<>();
@@ -203,7 +203,7 @@ public class PdfJobs {
         for (BlockSource selection : batch.sources()) {
             if (selection == null || selection.sourceId() == null || !used.add(selection.sourceId())
                     || selection.questionCount() < 1 || selection.questionCount() > 5)
-                throw PdfSmart10Service.fail(400, "Pro PDF sind ein bis fünf Blöcke möglich.");
+                throw PdfSmart10Service.fail(400, "Pro PDF können ein bis fünf Karten erstellt werden.");
             Stage stage = requireStage(owner, selection.sourceId());
             preparedSources.add(stage);
             pageCount += stage.source().pageCount();
@@ -250,9 +250,9 @@ public class PdfJobs {
 
     private void requireCapacity(UUID owner, int uploads, int blocks) {
         if (usedUploads(owner) + uploads > PER_OWNER)
-            throw PdfSmart10Service.fail(429, "Pro Konto sind höchstens fünf aktive PDF-Uploads möglich.");
+            throw PdfSmart10Service.fail(429, "Du kannst die KI für höchstens fünf PDFs gleichzeitig verwenden.");
         if (entries.size() + blocks > CAPACITY)
-            throw PdfSmart10Service.fail(429, "Die PDF-Warteschlange ist voll. Bitte abgeschlossene Aufträge entfernen oder später erneut versuchen.");
+            throw PdfSmart10Service.fail(429, "Die KI ist gerade ausgelastet. Entferne abgeschlossene Erstellungen oder versuche es später erneut.");
     }
 
     private static String normalizePages(String pages) {
@@ -262,7 +262,7 @@ public class PdfJobs {
 
     public static void validateDraftId(String draftId) {
         if (draftId != null && !validLabel(draftId, 160))
-            throw PdfSmart10Service.fail(400, "Ungültige Entwurfs-ID.");
+            throw PdfSmart10Service.fail(400, "Das Spiel konnte nicht zugeordnet werden. Bitte öffne es erneut.");
     }
 
     public void bindDraft(UUID owner, String draftId, String gameId) {
@@ -290,9 +290,9 @@ public class PdfJobs {
         if (submission.sourceJobId() != null) {
             Entry origin = owned(owner, submission.sourceJobId());
             if (!entry.sameDraft(origin) || origin.source == null)
-                throw PdfSmart10Service.fail(404, "PDF-Auftragsquelle nicht gefunden.");
+                throw PdfSmart10Service.fail(404, "Das eingelesene PDF ist nicht mehr verfügbar. Bitte wähle es erneut aus.");
             if (entry.gameId != null && origin.gameId != null && !entry.gameId.equals(origin.gameId))
-                throw PdfSmart10Service.fail(400, "Quellauftrag und Zielspiel gehören nicht zusammen.");
+                throw PdfSmart10Service.fail(400, "Dieses PDF gehört zu einem anderen Spiel.");
             if (entry.gameId == null) entry.gameId = origin.gameId;
             entry.source = origin.source;
             entry.pages = origin.pages;
@@ -314,7 +314,7 @@ public class PdfJobs {
         var input = submission.input();
         if (input != null && (input.filename() != null || input.pdfBase64() != null
                 || input.pages() != null || input.sourceId() != null))
-            throw PdfSmart10Service.fail(400, "Zu einer PDF-Auftragsquelle bitte keinen Upload oder Seitenbereich angeben.");
+            throw PdfSmart10Service.fail(400, "Für weitere Karten aus demselben PDF wird der bisherige Seitenbereich verwendet.");
         var exclusions = input != null ? input.exclude() : null;
         return new PdfSmart10Service.Prepared(source, null, PdfNovelty.from(exclusions));
     }
@@ -351,7 +351,7 @@ public class PdfJobs {
         purge();
         Entry entry = entries.get(id);
         if (entry == null || !entry.owner.equals(owner) || entry.filename == null)
-            throw PdfSmart10Service.fail(404, "PDF-Auftrag nicht gefunden.");
+            throw PdfSmart10Service.fail(404, "Diese KI-Erstellung ist nicht mehr verfügbar.");
         return entry;
     }
 

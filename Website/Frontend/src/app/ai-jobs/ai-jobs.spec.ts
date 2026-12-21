@@ -4,7 +4,7 @@ import { AiJob, AiJobsService } from '../ai-jobs.service';
 import { ApiService } from '../api.service';
 import { AiJobs } from './ai-jobs';
 
-describe('KI-Aufträge', () => {
+describe('KI-Generierung', () => {
   const request = vi.fn();
   const base = {
     gameTitle: 'Netzwerke',
@@ -41,16 +41,16 @@ describe('KI-Aufträge', () => {
     const fixture = TestBed.createComponent(AiJobs);
     fixture.detectChanges();
     const page = fixture.nativeElement as HTMLElement;
-    expect(page.textContent).toContain('2 von 5 Uploads aktiv');
+    expect(page.textContent).toContain('2 von 5 PDFs in Bearbeitung');
     expect(page.textContent).not.toContain('abgebrochen.pdf');
-    expect(page.textContent).toContain('Wartet · Platz 2');
+    expect(page.textContent).toContain('Wartet auf KI · Platz 2');
     expect(page.querySelector('progress')?.getAttribute('value')).toBe('4');
     expect(page.querySelector('a[href="/createGame?aiJob=waiting"]')?.textContent).toContain(
-      'Spielentwurf öffnen',
+      'Spiel weiterbearbeiten',
     );
     expect(page.textContent?.replace(/\s+/g, ' ')).toContain('Abschnitt 1 von 3 · 4 von 12');
     expect(page.querySelector('a[href="/createGame?aiJob=ready"]')?.textContent).toContain(
-      'Vorschlag prüfen',
+      'Erstellt – prüfen',
     );
 
     const gameLink = Array.from(page.querySelectorAll('a')).find((link) =>

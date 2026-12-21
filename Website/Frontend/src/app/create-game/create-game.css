@@ -755,7 +755,7 @@ button:disabled {
 }
 .ai-pdf-selections li {
   display: grid;
-  grid-template-columns: minmax(9rem, 1fr) 5rem minmax(10rem, 0.8fr) minmax(0, auto);
+  grid-template-columns: minmax(9rem, 1fr) minmax(8rem, 0.7fr) minmax(10rem, 0.8fr) minmax(0, auto);
   align-items: end;
   gap: 0.5rem;
   padding: 0.55rem 0.65rem;

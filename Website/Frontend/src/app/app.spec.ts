@@ -75,7 +75,7 @@ describe('App', () => {
       } else {
         expect(games.nextElementSibling).toBe(myGames);
         expect(myGames.classList.contains('subnav-link')).toBe(true);
-        expect(jobs.textContent).toContain('KI-Aufträge');
+        expect(jobs.textContent).toContain('KI-Generierung');
       }
       if (role === 'ADMIN') {
         TestBed.inject(AdminViewService).select('STUDENT');

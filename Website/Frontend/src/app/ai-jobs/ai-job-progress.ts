@@ -10,7 +10,7 @@ import type { AiJob } from '../ai-jobs.service';
         <progress
           [max]="total()"
           [attr.value]="cards()"
-          [attr.aria-label]="'Fortschritt für ' + entry.filename"
+          [attr.aria-label]="'Erstellung aus ' + entry.filename"
         ></progress>
         @if (cards() !== null) {
           <p>
@@ -58,13 +58,13 @@ export class AiJobProgress {
     const job = this.job();
     switch (job.status) {
       case 'QUEUED':
-        return job.queuePosition ? 'Wartet · Platz ' + job.queuePosition : 'Wartet';
+        return job.queuePosition ? 'Wartet auf KI · Platz ' + job.queuePosition : 'Wartet auf KI';
       case 'RUNNING':
         return 'Wird erstellt';
       case 'COMPLETED':
-        return this.imported() ? 'Übernommen' : 'Vorschlag fertig';
+        return this.imported() ? 'Zum Spiel hinzugefügt' : 'Bereit zur Prüfung';
       case 'FAILED':
-        return 'Fehlgeschlagen';
+        return 'Erstellung fehlgeschlagen';
       case 'CANCELLED':
         return 'Abgebrochen';
     }

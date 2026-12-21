@@ -27,7 +27,7 @@ export class AiJobs {
       await this.queue.remove(job.id);
     } catch (error) {
       this.actionError.set(
-        error instanceof Error ? error.message : 'Der Auftrag konnte nicht geändert werden.',
+        error instanceof Error ? error.message : 'Die KI-Erstellung konnte nicht entfernt oder abgebrochen werden.',
       );
     } finally {
       this.busy.set(null);

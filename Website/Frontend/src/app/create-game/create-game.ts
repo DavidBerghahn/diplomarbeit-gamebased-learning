@@ -231,6 +231,12 @@ export class CreateGame implements OnInit {
     else this.defaultPages = pages;
   }
 
+  aiCardCountLabel(count: number): string {
+    return this.justOne
+      ? (count === 1 ? 'Begriffskarte' : 'Begriffskarten')
+      : (count === 1 ? 'Fragekarte' : 'Fragekarten');
+  }
+
   get aiTotalQuestions(): number {
     return this.aiSelections.reduce((total, selection) => total + selection.questionCount, 0);
   }
@@ -288,7 +294,7 @@ export class CreateGame implements OnInit {
     if (!this.reviewQuestions.length)
       return this.justOne
         ? 'Füge mindestens eine Begriffskarte hinzu.'
-        : 'Füge mindestens eine Frage hinzu.';
+        : 'Füge mindestens eine Fragekarte hinzu.';
     return '';
   }
 
@@ -304,7 +310,7 @@ export class CreateGame implements OnInit {
     },
     {
       value: 'FREE_TEXT',
-      label: 'Konkrete Antwort / Zuordnung',
+      label: 'Konkrete Antwort',
       example: '„Aus welchem Land stammt Python?“ → Niederlande',
     },
     {
@@ -500,7 +506,7 @@ export class CreateGame implements OnInit {
       await this.aiJobs.remove(id);
     } catch (error) {
       this.aiJobActionError.set(
-        error instanceof Error ? error.message : 'Der Auftrag konnte nicht abgebrochen werden.',
+        error instanceof Error ? error.message : 'Die KI-Erstellung konnte nicht abgebrochen werden.',
       );
     } finally {
       this.cancellingAiJob.set(null);
@@ -599,11 +605,11 @@ export class CreateGame implements OnInit {
       if (this.destroyRef.destroyed) return;
       const clueJam = job.kind === 'CLUE_JAM';
       if (job.result && (job.result.proposal.kind === 'CLUE_JAM') !== clueJam)
-        throw new Error('Der KI-Vorschlag passt nicht zum ausgewählten Spiel.');
+        throw new Error('Die erstellte Karte passt nicht zum ausgewählten Spieltyp.');
       const draft = this.aiJobs.getDraft(job.draftId);
       const target = job.gameId ?? draft?.fields.editingGame?.id;
       if (this.editId && this.editId !== target)
-        throw new Error('Der KI-Auftrag gehört zu einem anderen Spiel.');
+        throw new Error('Die KI-Erstellung gehört zu einem anderen Spiel.');
       const alreadyEditingTarget = !!target && this.editingGame?.id === target;
       const game = target && !alreadyEditingTarget ? await this.requestEditorGame(target) : null;
       if (this.destroyRef.destroyed) return;
@@ -634,7 +640,7 @@ export class CreateGame implements OnInit {
         }
       }
       if (target && (this.legacyEdit || this.justOne !== clueJam))
-        throw new Error('Der KI-Auftrag passt nicht zum gespeicherten Spiel.');
+        throw new Error('Die erstellte Karte passt nicht zum gespeicherten Spiel.');
       if (this.justOne !== clueJam) {
         // The job belongs to a game-type draft other than the one open on departure.
         this.selectGameType(clueJam ? 'just-one' : 'smart10');
@@ -656,7 +662,7 @@ export class CreateGame implements OnInit {
       }
     } catch (error) {
       this.saveError =
-        error instanceof Error ? error.message : 'Der KI-Vorschlag konnte nicht geladen werden.';
+        error instanceof Error ? error.message : 'Die erstellte Karte konnte nicht geladen werden.';
     } finally {
       this.busy = false;
       if (!this.destroyRef.destroyed) this.changeDetector.markForCheck();
@@ -766,7 +772,7 @@ export class CreateGame implements OnInit {
     }
 
     if (!sourceJobId && selections.length + this.aiJobs.activeCount() > 5) {
-      this.aiError.set('Pro Konto sind höchstens fünf aktive PDF-Uploads möglich.');
+      this.aiError.set('Du kannst die KI für höchstens fünf PDFs gleichzeitig verwenden.');
       return;
     }
     const source = sourceJobId ? this.draftJobs.find((job) => job.id === sourceJobId) : undefined;
@@ -801,13 +807,14 @@ export class CreateGame implements OnInit {
       }
       if (!this.destroyRef.destroyed) {
         if (!sourceJobId) this.aiSelections = [];
+        const count = selections.reduce((total, pdf) => total + pdf.questionCount, 0);
         this.aiNotice.set(multi
-          ? `${selections.reduce((total, pdf) => total + pdf.questionCount, 0)} Blöcke eingereiht. Du kannst die App weiterverwenden.`
-          : 'Auftrag eingereiht. Du kannst im Spielstudio bleiben oder die App weiterverwenden.');
+          ? `${count} ${this.aiCardCountLabel(count)} werden erstellt. Du kannst die App weiterverwenden.`
+          : 'Die KI-Erstellung wurde gestartet. Du kannst die App weiterverwenden.');
       }
     } catch (error) {
       this.aiError.set(
-        error instanceof Error ? error.message : 'Der KI-Auftrag konnte nicht gestartet werden.',
+        error instanceof Error ? error.message : 'Die KI-Erstellung konnte nicht gestartet werden.',
       );
     } finally {
       this.aiBusy.set(false);
@@ -827,8 +834,8 @@ export class CreateGame implements OnInit {
     const proposal = result.proposal;
     if (this.repeatsAiContent(proposal)) {
       this.aiError.set(this.justOne
-        ? 'Der Vorschlag enthält ein bereits verwendetes Thema oder einen Begriff.'
-        : 'Der Vorschlag enthält eine bereits verwendete Frage oder Aussage.');
+        ? 'Die erstellte Karte enthält ein bereits verwendetes Thema oder einen Begriff.'
+        : 'Die erstellte Karte enthält eine bereits verwendete Frage oder Aussage.');
       return;
     }
     this.questions = this.questions.filter((q) => this.hasQuestionContent(q));
@@ -1199,14 +1206,8 @@ export class CreateGame implements OnInit {
       for (const question of parsed) this.questionOrigins.set(question, 'CSV-Import');
       this.questions = [...this.questions.filter((q) => this.hasQuestionContent(q)), ...parsed];
       this.selectedQuestion = parsed[0];
-      const unit = this.justOne
-        ? parsed.length === 1
-          ? 'Kategorie'
-          : 'Kategorien'
-        : parsed.length === 1
-          ? 'Frage'
-          : 'Fragen';
-      this.csvMessage = `${parsed.length} ${unit} hinzugefügt. Bitte Vorschau prüfen und anschließend speichern.`;
+      const unit = this.aiCardCountLabel(parsed.length);
+      this.csvMessage = `${parsed.length} ${unit} hinzugefügt. Prüfe die Karten und speichere das Spiel.`;
       this.markEdited();
     } catch (error) {
       this.csvMessage = '';

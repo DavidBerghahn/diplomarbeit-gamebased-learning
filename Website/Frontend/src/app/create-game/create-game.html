@@ -1,7 +1,6 @@
 <main class="design-page create-page">
   <header class="page-header">
     <div class="header-copy">
-      <span class="eyebrow">Spielstudio</span>
       <h1>
         {{
           editId || editingGame
@@ -16,7 +15,7 @@
   <ol
     class="studio-steps"
     [class.studio-steps-short]="legacyEdit"
-    aria-label="Schritte im Spielstudio"
+    aria-label="Schritte zur Spielerstellung"
   >
     @for (item of steps; track item.number) {
       @let done = item.number < step() && (item.number === 1 || canSave);
@@ -73,13 +72,13 @@
             class="design-button design-button--secondary"
             (click)="focusContent('[data-editor-heading]')"
           >
-            {{ justOne ? 'Zum Begriffseditor' : 'Zum Frageneditor' }}
+            {{ justOne ? 'Zu meinen Begriffskarten' : 'Zu meinen Fragekarten' }}
           </button>
         }
       </header>
       @if (draftJobs.length) {
         <section class="panel studio-job-panel" aria-labelledby="studio-ai-jobs-title">
-          <h3 id="studio-ai-jobs-title">KI-Aufträge für dieses Spiel</h3>
+          <h3 id="studio-ai-jobs-title">KI-Generierung für dieses Spiel</h3>
           @if (aiJobActionError()) {
             <p role="alert" class="submit-error">{{ aiJobActionError() }}</p>
           }
@@ -94,7 +93,7 @@
                 @for (job of group.jobs; track job.id) {
                 <div class="studio-job-row">
                 <div>
-                  @if ((job.blockCount ?? 1) > 1) { <span>Block {{ job.blockNumber }}/{{ job.blockCount }}</span> }
+                  @if ((job.blockCount ?? 1) > 1) { <span>{{ job.kind === 'CLUE_JAM' ? 'Begriffskarte' : 'Fragekarte' }} {{ job.blockNumber }} von {{ job.blockCount }}</span> }
                   <app-ai-job-progress [job]="job" [imported]="aiJobs.isImported(job)" />
                 </div>
                 <div class="studio-ai-job-actions">
@@ -105,7 +104,7 @@
                       [disabled]="sourcesBusy || aiJobs.activeCount() >= 5"
                       (click)="generateAi(job.id)"
                     >
-                      Weiteren Block aus diesem PDF einreihen
+                      Weitere {{ justOne ? 'Begriffskarte' : 'Fragekarte' }} aus diesem PDF erstellen
                     </button>
                   }
                   @if (job.status === 'COMPLETED' && !aiJobs.isImported(job)) {
@@ -115,7 +114,7 @@
                       [disabled]="sourcesBusy || busy"
                       (click)="openAiJob(job.id)"
                     >
-                      Vorschlag prüfen
+                      Erstellt – prüfen
                     </button>
                   }
                   @if (isActiveJob(job)) {
@@ -139,7 +138,7 @@
       @if (step() === 1) {
         @if (!legacyEdit) {
           <section class="panel">
-            <h3>Spiel und Modus</h3>
+            <h3>Spieltyp und Frageart</h3>
             <div class="game-type-grid">
               <button
                 type="button"
@@ -150,7 +149,7 @@
               >
                 <app-icon name="cards" />
                 <span
-                  ><strong>Brain 12</strong><small>Eine Frage mit zwölf Karten.</small></span
+                  ><strong>Brain 12</strong><small>Eine Fragekarte mit zwölf Aufgaben.</small></span
                 ></button
               ><button
                 type="button"
@@ -168,7 +167,7 @@
             </div>
             @if (!justOne) {
               <fieldset class="mode-picker">
-                <legend>Modus für manuell angelegte Brain-12-Fragen</legend>
+                <legend>Frageart für neue Fragekarten</legend>
                 @for (mode of brainModes; track mode.value) {
                   <label class="mode-option">
                     <input
@@ -188,13 +187,12 @@
               </fieldset>
             }
             <p class="editor-hint">
-              Beim Wechsel von Spiel oder Modus bleiben deine bisherigen Fragen im offenen Editor
-              erhalten. Wähle die vorherige Auswahl, um sie wieder zu sehen.
+              Beim Wechsel des Spieltyps oder der Frageart bleiben deine Karten erhalten. Wähle die vorherige Einstellung, um sie wieder zu sehen.
             </p>
           </section>
         }
         <section class="panel">
-          <h3>Grunddaten</h3>
+          <h3>Spielinformationen</h3>
           <div class="form-grid">
             <label class="field"
               >Spieltitel<input
@@ -221,16 +219,16 @@
             </label>
           </div>
           <fieldset class="tag-picker">
-            <legend>Tags (optional)</legend>
+            <legend>Schlagwörter (optional)</legend>
             @if (selectedTags.length) {
-              <ul class="tag-list" aria-label="Ausgewählte Tags">
+              <ul class="tag-list" aria-label="Ausgewählte Schlagwörter">
                 @for (tag of selectedTags; track tag) {
                   <li>
                     <button
                       type="button"
                       class="tag-chip tag-chip--selected"
                       (click)="removeTag(tag)"
-                      [attr.aria-label]="'Tag ' + tag + ' entfernen'"
+                      [attr.aria-label]="'Schlagwort ' + tag + ' entfernen'"
                     >
                       {{ tag }} <span aria-hidden="true">×</span>
                     </button>
@@ -241,8 +239,8 @@
             <div class="tag-entry">
               <input
                 name="tagDraft"
-                aria-label="Eigener Tag"
-                placeholder="Eigenen Tag eingeben"
+                aria-label="Eigenes Schlagwort"
+                placeholder="Eigenes Schlagwort eingeben"
                 [(ngModel)]="tagDraft"
                 (keydown.enter)="$event.preventDefault(); addTag()"
               />
@@ -256,7 +254,7 @@
               </button>
             </div>
             @if (suggestedTags.length) {
-              <p class="editor-hint">Vorgeschlagene Tags</p>
+              <p class="editor-hint">Passende Schlagwörter</p>
               <ul class="tag-list">
                 @for (tag of suggestedTags; track tag) {
                   <li>
@@ -264,7 +262,7 @@
                       type="button"
                       class="tag-chip"
                       (click)="addTag(tag)"
-                      [attr.aria-label]="'Tag ' + tag + ' hinzufügen'"
+                      [attr.aria-label]="'Schlagwort ' + tag + ' hinzufügen'"
                     >
                       <app-icon name="plus" />{{ tag }}
                     </button>
@@ -279,7 +277,7 @@
         @if (usesEditor) {
           @if (supportsAi) {
             <section class="panel ai-panel" aria-labelledby="ai-title">
-              <h3 id="ai-title">Mit KI aus PDF erstellen</h3>
+              <h3 id="ai-title">Mit KI {{ justOne ? 'Begriffskarten' : 'Fragekarten' }} aus PDFs erstellen</h3>
               <div class="ai-upload">
                 <div class="file-field">
                   <input #pdfInput aria-label="PDF-Dateien" id="studio-pdf" class="file-input"
@@ -292,7 +290,7 @@
                   </button>
                 </div>
                 @if (aiSelections.length) {
-                  <span class="editor-hint">{{ aiSelections.length }} PDF{{ aiSelections.length === 1 ? '' : 's' }} · {{ aiTotalQuestions }} {{ aiTotalQuestions === 1 ? 'Block' : 'Blöcke' }}</span>
+                  <span class="editor-hint">{{ aiSelections.length }} PDF{{ aiSelections.length === 1 ? '' : 's' }} · {{ aiTotalQuestions }} {{ aiCardCountLabel(aiTotalQuestions) }}</span>
                 }
               </div>
               @if (aiSelections.length) {
@@ -306,7 +304,7 @@
                           (click)="removeAiPdf(selection)">×</button>
                       </div>
                       <label class="field">
-                        Blöcke
+                        Anzahl der {{ justOne ? 'Begriffskarten' : 'Fragekarten' }}
                         <select [name]="'aiQuestionCount-' + index" [(ngModel)]="selection.questionCount" [disabled]="aiBusy()">
                           @for (count of aiQuestionCounts; track count) {
                             <option [ngValue]="count">{{ count }}</option>
@@ -314,7 +312,7 @@
                         </select>
                       </label>
                       <label class="field">
-                        PDF-Seiten
+                        Seiten verwenden
                         <select [name]="index === 0 ? 'aiPageScope' : 'aiPageScope-' + index"
                           [attr.name]="index === 0 ? 'aiPageScope' : 'aiPageScope-' + index"
                           [(ngModel)]="selection.pageScope" (ngModelChange)="changeAiPages()" [disabled]="aiBusy()">
@@ -342,16 +340,16 @@
                   (click)="generateAi()"
                   [disabled]="sourcesBusy || !canQueuePdfSelections"
                 >
-                  {{ aiBusy() ? 'PDFs werden eingelesen …' : 'KI-Auftrag starten' }}
+                  {{ aiBusy() ? 'PDFs werden eingelesen …' : 'Mit KI erstellen' }}
                 </button>
                 <a routerLink="/aiJobs"
-                  >KI-Aufträge{{
+                  >KI-Generierung{{
                     aiJobs.activeCount() ? ' · ' + aiJobs.activeCount() + '/5 aktiv' : ''
                   }}</a
                 >
               </div>
               <p class="editor-hint">
-                Max. {{ aiMaxPdfMiB }} MiB je PDF, insgesamt 200 Seiten und fünf aktive PDFs. Die PDFs werden nicht gespeichert.
+                Eine {{ justOne ? 'Begriffskarte enthält sechs Begriffe' : 'Fragekarte enthält eine Frage mit zwölf Aussagen' }}. Bis zu fünf PDFs gleichzeitig, maximal {{ aiMaxPdfMiB }} MB pro PDF und zusammen höchstens 200 Seiten. PDFs werden nicht gespeichert.
               </p>
               @if (aiNotice()) {
                 <p role="status">{{ aiNotice() }}</p>
@@ -377,7 +375,7 @@
                       (click)="importAi()"
                       [disabled]="aiImported() || aiBusy()"
                     >
-                      {{ aiImported() ? 'Übernommen' : 'In den Editor übernehmen' }}
+                      {{ aiImported() ? 'Hinzugefügt' : 'Zum Spiel hinzufügen' }}
                     </button>
                   </div>
                   @if (result.warnings.length) {
@@ -388,7 +386,7 @@
                       }
                     </details>
                   }
-                  <ol class="ai-cards" tabindex="0" aria-label="Vorgeschlagene Karten">
+                  <ol class="ai-cards" tabindex="0" aria-label="Erstellte Inhalte">
                     @for (card of result.proposal.cards; track card.position) {
                       <li>
                         <details>
@@ -414,34 +412,34 @@
                   <div class="ai-preview-actions">
                     @if (aiImported()) {
                       <button type="button" (click)="focusContent('[data-editor-heading]')">
-                        Zum Frageneditor
+                        Zu meinen {{ justOne ? 'Begriffskarten' : 'Fragekarten' }}
                       </button>
                     }
-                    <button type="button" (click)="downloadAi()">Quellen als JSON</button>
+                    <button type="button" (click)="downloadAi()">Quellen herunterladen</button>
                   </div>
                 </div>
               }
             </section>
           } @else {
             <section class="panel ai-panel" aria-labelledby="ai-title">
-              <h3 id="ai-title">Mit KI aus PDF erstellen</h3>
-              <p>Brain 12 erstellt aus PDFs Wahr/Falsch-Karten.</p>
+              <h3 id="ai-title">Mit KI {{ justOne ? 'Begriffskarten' : 'Fragekarten' }} aus PDFs erstellen</h3>
+              <p>Die KI erstellt aus PDFs Fragekarten mit Wahr-oder-falsch-Aussagen.</p>
               <button
                 type="button"
                 class="design-button"
                 (click)="useAiMode()"
                 [disabled]="sourcesBusy"
               >
-                Zu Wahr oder falsch wechseln
+                Wahr oder falsch auswählen
               </button>
             </section>
           }
         }
         <details class="panel studio-import studio-tools" [open]="creationMode !== 'new-questions'">
-          <summary>Weitere Importoptionen</summary>
+          <summary>Vorhandene Karten oder Dateien verwenden</summary>
           <div class="studio-tool-fields">
             <label
-              >Vorhandene Inhalte<select
+              >Was möchtest du übernehmen?<select
                 name="creationMode"
                 [ngModel]="creationMode"
                 (ngModelChange)="changeCreationMode($event)"
@@ -449,7 +447,7 @@
               >
                 <option value="new-questions">Keine Vorlage</option>
                 <option value="reuse-game">Bestehendes Spiel kopieren</option>
-                <option value="reuse-questions">Fragen aus bestehendem Spiel übernehmen</option>
+                <option value="reuse-questions">Karten aus bestehendem Spiel übernehmen</option>
               </select></label
             >
             @if (creationMode !== 'new-questions') {
@@ -481,7 +479,7 @@
                       ? 'Lädt …'
                       : creationMode === 'reuse-game'
                         ? 'Inhalte für die Kopie laden'
-                        : 'Fragen laden'
+                        : 'Karten laden'
                   }}
                 </button>
               }
@@ -503,7 +501,7 @@
                 }
                 @if (justOne && selectedQuestions.size) {
                   <button type="button" class="design-button" (click)="editSelectedClueCards()">
-                    Ausgewählte Karten im Editor ergänzen
+                    Ausgewählte Begriffskarten bearbeiten
                   </button>
                 }
               }
@@ -511,16 +509,16 @@
           </div>
           @if (usesEditor) {
             <details class="studio-import studio-csv">
-              <summary>CSV importieren</summary>
+              <summary>{{ justOne ? 'Begriffskarten' : 'Fragekarten' }} aus einer CSV-Datei importieren</summary>
               <p>
-                Importiere mehrere {{ justOne ? 'Kategorien' : 'Fragen' }} aus einer Datei.
+                Importiere mehrere {{ justOne ? 'Begriffskarten' : 'Fragekarten' }} aus einer Datei.
                 Wiederhole den Titel in der Spalte <code>question</code> für alle zugehörigen Zeilen
                 und beginne <code>position</code> bei jedem neuen Titel wieder mit 1. Pro
-                {{ justOne ? 'Kategorie sind sechs Begriffe' : 'Frage sind zwölf Karten' }} nötig.
+                {{ justOne ? 'Begriffskarte sind sechs Begriffe' : 'Fragekarte sind zwölf Karten' }} nötig.
               </p>
               @if (!justOne) {
                 <p>
-                  Die Spalte <code>mode</code> legt den Fragetyp pro Block fest. Eine Datei darf
+                  Die Spalte <code>mode</code> legt die Frageart pro Fragekarte fest. Eine Datei darf
                   <code>TRUE_FALSE</code>, <code>FREE_TEXT</code> und <code>ORDERING</code> mischen.
                 </p>
               }
@@ -575,7 +573,7 @@
           <div class="studio-editor" id="question-editor">
             <section class="panel question-picker">
               <h2 tabindex="-1" data-editor-heading>
-                {{ justOne ? 'Begriffskarten' : 'Fragen' }}
+                {{ justOne ? 'Begriffskarten' : 'Fragekarten' }}
                 <span class="question-count">{{ questions.length }}</span>
               </h2>
               <ul class="question-list">
@@ -589,7 +587,7 @@
                       <strong
                         >{{ index + 1 }}.
                         {{
-                          question.frage.trim() || (justOne ? 'Neue Begriffskarte' : 'Neue Frage')
+                          question.frage.trim() || (justOne ? 'Neue Begriffskarte' : 'Neue Fragekarte')
                         }}</strong
                       >
                       @if (questionOrigin(question); as origin) {
@@ -618,7 +616,7 @@
                 (click)="newQuestion()"
                 [disabled]="busy"
               >
-                {{ justOne ? 'Begriffskarte hinzufügen' : 'Frage hinzufügen' }}
+                {{ justOne ? 'Begriffskarte hinzufügen' : 'Fragekarte hinzufügen' }}
               </button>
             </section>
             @if (activeQuestion; as question) {
@@ -627,7 +625,7 @@
               <section class="panel question-panel">
                 <div class="question-header">
                   <h2 tabindex="-1" data-question-heading>
-                    {{ justOne ? 'Begriffskarte' : 'Zentrale Frage' }} {{ qi + 1 }}
+                    {{ justOne ? 'Begriffskarte' : 'Fragekarte' }} {{ qi + 1 }}
                   </h2>
                   <button
                     type="button"
@@ -635,10 +633,10 @@
                     [disabled]="busy"
                     (click)="removeQuestion(question)"
                     [attr.aria-label]="
-                      (justOne ? 'Begriffskarte ' : 'Frage ') + (qi + 1) + ' entfernen'
+                      (justOne ? 'Begriffskarte ' : 'Fragekarte ') + (qi + 1) + ' entfernen'
                     "
                   >
-                    {{ justOne ? 'Begriffskarte entfernen' : 'Frage entfernen' }}
+                    {{ justOne ? 'Begriffskarte entfernen' : 'Fragekarte entfernen' }}
                   </button>
                 </div>
                 @if (questionOrigin(question); as origin) {
@@ -659,7 +657,7 @@
                     [disabled]="busy"
                     (click)="restoreQuestionText(question)"
                   >
-                    KI-Fragetext wiederherstellen
+                    Ursprünglichen {{ justOne ? 'Kartentitel' : 'Fragetext' }} wiederherstellen
                   </button>
                 }
                 @if (hasEmptyRecoverableCards(question)) {
@@ -756,18 +754,17 @@
               </section>
             } @else {
               <p class="panel" role="status">
-                Noch keine Fragen ausgewählt. Füge eine Frage hinzu oder stelle eine entfernte Frage
-                wieder her.
+                Noch keine {{ justOne ? 'Begriffskarten' : 'Fragekarten' }}. Füge eine Karte hinzu oder stelle eine entfernte wieder her.
               </p>
             }
           </div>
           @if (removedQuestions().length) {
             <section class="panel removed-questions" aria-labelledby="removed-questions-title">
               <h2 id="removed-questions-title">
-                Entfernte Fragen ({{ removedQuestions().length }})
+                Entfernte {{ justOne ? 'Begriffskarten' : 'Fragekarten' }} ({{ removedQuestions().length }})
               </h2>
               <p>
-                Diese Fragen werden nicht gespeichert. Du kannst sie bis zum Verlassen oder Neuladen
+                Diese Karten werden nicht gespeichert. Du kannst sie bis zum Verlassen oder Neuladen
                 dieser Seite zurückholen.
               </p>
               <ul>
@@ -775,7 +772,7 @@
                   <li>
                     <span>{{
                       removed.question.frage ||
-                        (justOne ? 'Unbenannte Begriffskarte' : 'Unbenannte Frage')
+                        (justOne ? 'Unbenannte Begriffskarte' : 'Unbenannte Fragekarte')
                     }}</span>
                     <button
                       type="button"
@@ -797,7 +794,7 @@
           <div class="question-header">
             <h3>Zusammenfassung</h3>
             <button type="button" (click)="goToStep(1)" [disabled]="busy">
-              Grunddaten bearbeiten
+              Spielinformationen bearbeiten
             </button>
           </div>
           <dl>
@@ -817,7 +814,7 @@
             }
             @if (tags.trim()) {
               <div>
-                <dt>Tags</dt>
+                <dt>Schlagwörter</dt>
                 <dd>{{ tags }}</dd>
               </div>
             }
@@ -830,7 +827,7 @@
           </dl>
           @if (legacyEdit) {
             <p class="editor-hint">
-              Für dieses ältere Spielformat kannst du die Grunddaten und die Sichtbarkeit
+              Für dieses ältere Spielformat kannst du die Spielinformationen und die Sichtbarkeit
               bearbeiten.
             </p>
           } @else {
@@ -883,10 +880,10 @@
           }
         </section>
         <section class="panel">
-          <h2>Sichtbarkeit</h2>
+          <h2>Wer darf das Spiel sehen?</h2>
           <label class="visibility-choice">
             <input type="checkbox" name="public" [(ngModel)]="isPublic" [disabled]="busy" />
-            Spiel öffentlich machen
+            Für alle angemeldeten Personen sichtbar
           </label>
         </section>
       }
@@ -908,7 +905,7 @@
             @if (contentError) {
               {{ contentError }}
             } @else if (step() === 3 && ready < total) {
-              {{ total - ready }} {{ total - ready === 1 ? 'Eintrag ist' : 'Einträge sind' }} noch
+              {{ total - ready }} {{ total - ready === 1 ? 'Karte ist' : 'Karten sind' }} noch
               unvollständig.
             } @else {
               {{ ready }} von {{ total }}
@@ -918,8 +915,8 @@
                     ? 'Begriffskarte'
                     : 'Begriffskarten'
                   : total === 1
-                    ? 'Frage'
-                    : 'Fragen'
+                    ? 'Fragekarte'
+                    : 'Fragekarten'
               }}
               vollständig
             }

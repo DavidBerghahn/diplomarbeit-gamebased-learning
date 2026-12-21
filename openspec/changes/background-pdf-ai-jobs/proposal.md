@@ -4,7 +4,7 @@ Lehrkräfte sollen PDF-Inhalte erzeugen lassen und währenddessen andere Seiten 
 
 ## What Changes
 
-- Ein gemeinsamer Reiter „KI-Aufträge“ zeigt wartende, laufende, fertige und fehlgeschlagene Aufträge der angemeldeten Lehrkraft.
+- Ein gemeinsamer Reiter „KI-Generierung“ zeigt wartende, laufende, fertige und fehlgeschlagene Aufträge der angemeldeten Lehrkraft.
 - Pro Lehrkraft sind bis zu fünf aktive PDF-Uploads zulässig. Bis zu fünf Blöcke je Dokument werden nacheinander erzeugt; eine Einreichung umfasst insgesamt höchstens 200 Dokumentseiten.
 - Fertige Vorschläge lassen sich zur Prüfung im Spielstudio öffnen.
 

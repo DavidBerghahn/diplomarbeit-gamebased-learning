@@ -87,7 +87,7 @@
               </div>
               <div class="card-meta">
                 {{ game.fach || 'Kein Fach' }} · {{ game.fragen.length }}
-                {{ game.fragen.length === 1 ? 'Frage' : 'Fragen' }}
+                {{ game.spiel_typ === 'JustOne' ? (game.fragen.length === 1 ? 'Begriffskarte' : 'Begriffskarten') : game.spiel_typ === 'Smart10' ? (game.fragen.length === 1 ? 'Fragekarte' : 'Fragekarten') : (game.fragen.length === 1 ? 'Frage' : 'Fragen') }}
               </div>
             </article>
           } @empty {
