@@ -58,6 +58,7 @@ public class PdfSmart10Service {
     private static final int MAX_TEXT_BYTES = 36_000;
 
     @Inject ObjectMapper mapper;
+    Consumer<String> followUpDiagnostics; // Optional in the local benchmark only.
     @ConfigProperty(name="gamebased.ollama.enabled", defaultValue="false") boolean enabled;
     @ConfigProperty(name="gamebased.ollama.url") String baseUrl;
     @ConfigProperty(name="gamebased.ollama.model") String model;
@@ -216,22 +217,29 @@ public class PdfSmart10Service {
             if (mode == BenchmarkMode.SINGLE && !singleFits)
                 throw fail(400, "Der Auszug überschreitet das Kontextbudget einer Einzelanfrage.");
             int totalCards = clueJam ? CLUE_CARDS : CARDS;
-            boolean sourced = clueJam || mode == BenchmarkMode.THREE || !singleFits;
+            boolean followUp = !clueJam && mode == BenchmarkMode.AUTO && owner != null
+                    && (reuse || exclusions.hasExclusions());
+            boolean sourced = clueJam || mode == BenchmarkMode.THREE || !singleFits || followUp;
             List<Batch> batches = switch (mode) {
                 case THREE -> allocateCards(planThreeChunks(pages), CARDS);
                 case SINGLE, AUTO -> sourced ? planBatches(pages, totalCards) : List.of(new Batch(pages, 1, CARDS));
             };
+            if (followUp) {
+                if (singleFits && bytes(excerpt(pages)) <= TARGET_EXCERPT_BYTES)
+                    batches = List.of(new Batch(pages, 1, 4), new Batch(pages, 5, 4), new Batch(pages, 9, 4));
+                else batches = smallerFollowUpGroups(batches);
+            }
             boolean multiple = batches.size() > 1;
-            boolean newHeading = exclusions.hasQuestions() || (!clueJam && reuse);
+            boolean newHeading = exclusions.hasQuestions() || followUp || (!clueJam && reuse);
             boolean heading = !sourced || (clueJam && !multiple) || newHeading;
             List<Map<Integer,SourcePassage>> batchSources = new ArrayList<>();
             for (int i = 0; i < batches.size(); i++) {
-                var sources = sourced ? sourcePassages(batches.get(i), i + 1) : Map.<Integer,SourcePassage>of();
+                var sources = sourced ? sourcePassages(batches.get(i), i + 1, followUp) : Map.<Integer,SourcePassage>of();
                 batchSources.add(sources);
             }
             List<Map<String,SourcePassage>> clueCandidates = clueJam
                     ? clueCandidates(batches, batchSources, exclusions) : List.of();
-            for (int i = 0; sourced && i < batches.size(); i++) {
+            for (int i = 0; sourced && !followUp && i < batches.size(); i++) {
                 var candidates = clueJam ? clueCandidates.get(i).keySet() : Set.<String>of();
                 // The retry prompt is the longer variant. Check all batches before contacting Ollama.
                 String prompt = batchPrompt(batches.get(i), batchSources.get(i), true, clueJam, heading && i == 0, newHeading, candidates);
@@ -248,6 +256,7 @@ public class PdfSmart10Service {
             } else if (sourced && !newHeading) proposal.put("title", BATCH_TITLE).put("question", BATCH_QUESTION);
             ArrayNode cards = proposal.putArray("cards");
             Set<String> statements = new HashSet<>();
+            int seedBase = followUp ? ThreadLocalRandom.current().nextInt(100_000, 1_000_000_000) : 42;
             List<String> acceptedStatements = new ArrayList<>();
             report(progress, "PREPARING", 0);
             for (int i = 0; i < batches.size(); i++) {
@@ -260,6 +269,85 @@ public class PdfSmart10Service {
                 var sources = batchSources.get(i);
                 var candidates = clueJam ? clueCandidates.get(i) : Map.<String,SourcePassage>of();
                 boolean batchHeading = heading && i == 0;
+                if (followUp) {
+                    var partial = new TreeMap<Integer,JsonNode>();
+                    List<String> rejected = new ArrayList<>();
+                    String retryReason = null;
+                    for (int attempt = 0; attempt < 4; attempt++) {
+                        List<Integer> missing = positions(batch).stream().filter(position -> !partial.containsKey(position)).toList();
+                        boolean needsHeading = batchHeading && !proposal.has("question");
+                        if (missing.isEmpty() && !needsHeading) break;
+                        boolean retry = attempt > 0;
+                        Boolean retryFlag = retry ? Boolean.TRUE : null;
+                        if (retry) report(progress, "GENERATING", visible[0], batchNumber, batchCount, retryFlag);
+                        var sourceChoices = selectFollowUpSources(sources, missing, exclusions, acceptedStatements,
+                                cards, partial, attempt);
+                        Map<Integer,SourcePassage> offered = new LinkedHashMap<>();
+                        sourceChoices.values().forEach(ids -> ids.forEach(id -> offered.put(id, sources.get(id))));
+                        var format = format(schema, missing, needsHeading, offered, Map.of());
+                        var tuples = format.path("properties").path("cards").path("items");
+                        for (int n = 0; n < missing.size(); n++) {
+                            var ids = (ArrayNode) tuples.get(n).path("properties").path("sourceId").path("enum");
+                            ids.removeAll();
+                            sourceChoices.get(missing.get(n)).forEach(ids::add);
+                        }
+                        String instructions = batchPrompt(batch, offered, retry, false, needsHeading, true, Set.of(), missing);
+                        if (!needsHeading) instructions = "\nGemeinsame Frage: " + proposal.path("question").asText() + "\n" + instructions;
+                        String focus = "Nur Positionen " + missing + ": neue belegte Fakten. Wahr: andere Aspekte. Falsch: ein anderes konkretes Detail.\n";
+                        int room = CONTEXT - OUTPUT - 512 - bytes(batchSystem) - bytes(instructions) - bytes(focus);
+                        if (room < 0) throw fail(400, "Die ausgewählten Quellenstellen passen nicht in das KI-Kontextbudget.");
+                        instructions = focus + exclusions.addRetryContext(instructions, acceptedStatements, rejected, retryReason, room);
+                        int alreadyAccepted = partial.size();
+                        try {
+                            var raw = request(endpoint, format, batchSystem, instructions, start, seedBase + i * 4 + attempt,
+                                    progress == null ? null : count -> {
+                                        visible[0] = Math.max(visible[0], accepted + alreadyAccepted + Math.min(missing.size(), count));
+                                        report(progress, "GENERATING", visible[0], batchNumber, batchCount, retryFlag);
+                                    });
+                            if (needsHeading) {
+                                validateHeading(raw);
+                                exclusions.validate(raw.path("question").asText(), mapper.createArrayNode(), List.of());
+                                proposal.set("title", raw.path("title"));
+                                proposal.set("question", raw.path("question"));
+                            }
+                            if (!raw.path("cards").isArray())
+                                throw new InvalidProposal("Die KI hat keine Kartengruppe geliefert.");
+                            retryReason = "Ersetze nur fehlende Positionen durch neue, belegte und unterschiedliche Aussagen.";
+                            for (JsonNode card : raw.path("cards")) {
+                                int position = card.path("position").asInt();
+                                if (!missing.contains(position) || partial.containsKey(position)) continue;
+                                var one = mapper.createArrayNode().add(card);
+                                try {
+                                    if (!card.path("sourceId").isInt() || !sourceChoices.get(position).contains(card.path("sourceId").intValue()))
+                                        throw new InvalidProposal("Quellen-ID ist für diese Position nicht zugelassen.");
+                                    resolveSources(one, offered);
+                                    var checked = new HashSet<>(statements);
+                                    validateCards(one, batch.pages(), position, 1, checked, new ArrayList<>(), true, false);
+                                    exclusions.validate(null, one, acceptedStatements);
+                                    partial.put(position, card);
+                                    statements = checked;
+                                    acceptedStatements.add(card.path("statement").asText());
+                                } catch (InvalidProposal error) {
+                                    diagnoseFollowUp(position, error);
+                                    String statement = card.path("statement").asText();
+                                    if (!statement.isBlank() && statement.length() <= 400 && !rejected.contains(statement))
+                                        rejected.add(statement);
+                                }
+                            }
+                        } catch (InvalidProposal error) {
+                            diagnoseFollowUp(null, error);
+                            Object entity = error.getResponse().getEntity();
+                            retryReason = entity instanceof Map<?,?> details ? String.valueOf(details.get("message")) : "Ungültige Kartengruppe.";
+                        }
+                        if (partial.size() == batch.size() && proposal.has("question")) break;
+                    }
+                    if (partial.size() != batch.size() || !proposal.has("question"))
+                        throw new InvalidProposal("Die KI konnte nicht alle zwölf neuen, belegten Aussagen erzeugen. Der ausgewählte Lernstoff enthält möglicherweise zu wenige unterschiedliche Fakten.");
+                    partial.values().forEach(cards::add);
+                    if (visible[0] < cards.size()) report(progress, "GENERATING", cards.size(), batchNumber, batchCount, null);
+                    continue;
+                }
+
                 ObjectNode format = format(schema, batch, batchHeading, sources, candidates);
                 for (int attempt = 0; attempt < 2; attempt++) {
                     boolean retry = attempt > 0;
@@ -275,7 +363,7 @@ public class PdfSmart10Service {
                     if (owner != null || clueJam) instructions = exclusions.addPromptContext(instructions, acceptedStatements,
                             CONTEXT - OUTPUT - 512 - bytes(systemPrompt) - bytes(instructions));
                     try {
-                        var raw = request(endpoint, format, systemPrompt, instructions, start, attempt,
+                        var raw = request(endpoint, format, systemPrompt, instructions, start, 42 + attempt,
                                 progress == null ? null : count -> {
                                     visible[0] = Math.max(visible[0], accepted + Math.min(batch.size(), count));
                                     report(progress, "GENERATING", visible[0], batchNumber, batchCount, retryFlag);
@@ -358,7 +446,7 @@ public class PdfSmart10Service {
                 + "\nAntwortstruktur:\n" + schema;
     }
 
-    private static Map<Integer,SourcePassage> sourcePassages(Batch batch, int batchNumber) {
+    private static Map<Integer,SourcePassage> sourcePassages(Batch batch, int batchNumber, boolean followUp) {
         Map<Integer,SourcePassage> sources = new LinkedHashMap<>();
         int id = batchNumber * 1000;
         for (var entry : batch.pages().entrySet()) {
@@ -366,6 +454,12 @@ public class PdfSmart10Service {
             while (!rest.isEmpty()) {
                 // Use sentence or word boundaries where possible and keep the original normalized text.
                 int end = rest.length() <= 252 ? rest.length() : splitAt(rest, 240, 1);
+                if (followUp) {
+                    var sentence = Pattern.compile("[.!?](?=\\s|$)").matcher(rest);
+                    if (sentence.find() && sentence.end() >= MIN_SOURCE_CHARS
+                            && sentence.end() <= 252 && rest.length() - sentence.end() >= MIN_SOURCE_CHARS)
+                        end = sentence.end();
+                }
                 String quote = rest.substring(0, end).stripTrailing();
                 if (quote.length() >= MIN_SOURCE_CHARS) {
                     var passage = new SourcePassage(++id, entry.getKey(), quote);
@@ -380,6 +474,16 @@ public class PdfSmart10Service {
 
     private static String batchPrompt(Batch batch, Map<Integer,SourcePassage> sources, boolean retry,
                                       boolean clueJam, boolean heading, boolean newHeading, Set<String> candidates) {
+        return batchPrompt(batch, sources, retry, clueJam, heading, newHeading, candidates, positions(batch));
+    }
+
+    private static List<Integer> positions(Batch batch) {
+        return java.util.stream.IntStream.range(batch.first(), batch.first() + batch.size()).boxed().toList();
+    }
+
+    private static String batchPrompt(Batch batch, Map<Integer,SourcePassage> sources, boolean retry,
+                                      boolean clueJam, boolean heading, boolean newHeading, Set<String> candidates,
+                                      List<Integer> positions) {
         String task = clueJam
                 ? (heading ? "Gib title (Spieltitel), question (kurzes gemeinsames Kartenthema) und cards aus."
                            : newHeading ? "Gib nur cards zum gemeinsamen Kartenthema aus."
@@ -388,8 +492,8 @@ public class PdfSmart10Service {
                           : newHeading ? "Gib nur die Karten zur gemeinsamen Frage aus."
                           : "Zentrale Frage: " + BATCH_QUESTION + "\nGib nur die Karten aus.";
         var prompt = new StringBuilder(task)
-                .append("\nErzeuge Positionen ").append(batch.first()).append(" bis ")
-                .append(batch.first() + batch.size() - 1)
+                .append("\nErzeuge ausschließlich die Positionen ").append(positions)
+                .append(". Verwende neue konkrete unterschiedliche Fakten")
                 .append(clueJam ? " und wähle für jede Karte einen anderen Begriff aus dem Schema.\n"
                         : " und wähle für jede Karte eine sourceId.\n");
         if (retry) prompt.append(clueJam ? "Wähle ausschließlich unterschiedliche vorgegebene Begriffe.\n"
@@ -538,6 +642,50 @@ public class PdfSmart10Service {
         return allocateCards(chunks, totalCards);
     }
 
+    private static Map<Integer,List<Integer>> selectFollowUpSources(
+            Map<Integer,SourcePassage> sources, List<Integer> positions, PdfNovelty exclusions,
+            List<String> accepted, ArrayNode previousCards, Map<Integer,JsonNode> partial, int attempt) {
+        Set<String> used = exclusions.usedFactWords(accepted);
+        Set<String> usedQuotes = new HashSet<>();
+        previousCards.forEach(card -> usedQuotes.add(card.path("source").path("quote").asText()));
+        partial.values().forEach(card -> usedQuotes.add(card.path("source").path("quote").asText()));
+        var ranked = sources.values().stream().sorted(Comparator
+                .comparing((SourcePassage passage) -> usedQuotes.contains(passage.quote()))
+                .thenComparingInt(passage -> {
+                    Set<String> words = PdfNovelty.factWords(passage.quote());
+                    words.retainAll(used);
+                    return words.size();
+                })).toList();
+        var result = new LinkedHashMap<Integer,List<Integer>>();
+        int choices = Math.min(3, ranked.size());
+        for (int i = 0; i < positions.size(); i++) {
+            // Reserve disjoint choices where possible, and rotate retries through other real passages.
+            int offset = (i * choices + attempt * Math.max(1, positions.size())) % ranked.size();
+            List<Integer> ids = new ArrayList<>();
+            for (int n = 0; n < choices; n++) ids.add(ranked.get((offset + n) % ranked.size()).id());
+            result.put(positions.get(i), List.copyOf(ids));
+        }
+        return result;
+    }
+
+    private void diagnoseFollowUp(Integer position, InvalidProposal error) {
+        if (followUpDiagnostics == null) return;
+        // The exception messages are fixed validation messages, never model or PDF text.
+        var entity = error.getResponse().getEntity();
+        String reason = entity instanceof Map<?,?> details ? String.valueOf(details.get("message")) : "Ungültige Kartengruppe.";
+        followUpDiagnostics.accept((position == null ? "Gruppe" : "Position " + position) + ": " + reason);
+    }
+
+    private static List<Batch> smallerFollowUpGroups(List<Batch> planned) {
+        var groups = new ArrayList<Batch>();
+        for (Batch batch : planned) {
+            for (int offset = 0; offset < batch.size(); offset += 4) {
+                groups.add(new Batch(batch.pages(), batch.first() + offset, Math.min(4, batch.size() - offset)));
+            }
+        }
+        return groups;
+    }
+
     private static List<Map<Integer,String>> planThreeChunks(Map<Integer,String> pages) {
         int total = bytes(excerpt(pages));
         int minimumText = Math.max(120, total / 6);
@@ -620,6 +768,11 @@ public class PdfSmart10Service {
     }
 
     private ObjectNode format(JsonNode schema, Batch batch, boolean heading, Map<Integer,SourcePassage> sources, Map<String,SourcePassage> candidates) {
+        return format(schema, positions(batch), heading, sources, candidates);
+    }
+
+    private ObjectNode format(JsonNode schema, List<Integer> positions, boolean heading,
+                              Map<Integer,SourcePassage> sources, Map<String,SourcePassage> candidates) {
         boolean clueJam = !candidates.isEmpty();
         ObjectNode format = schema.deepCopy();
         ObjectNode properties = (ObjectNode) format.path("properties");
@@ -628,11 +781,11 @@ public class PdfSmart10Service {
             format.putArray("required").add("cards");
         }
         ObjectNode array = (ObjectNode) properties.path("cards");
-        array.put("minItems", batch.size()).put("maxItems", batch.size());
+        array.put("minItems", positions.size()).put("maxItems", positions.size());
         JsonNode item = array.remove("items");
         ArrayNode tuple = array.putArray("items");
         array.put("additionalItems", false);
-        for (int position = batch.first(); position < batch.first() + batch.size(); position++) {
+        for (int position : positions) {
             ObjectNode ordered = mapper.createObjectNode();
             ordered.put("type", "object").put("additionalProperties", false);
             ArrayNode required = ordered.putArray("required");
@@ -679,14 +832,14 @@ public class PdfSmart10Service {
     }
 
     private JsonNode request(URI endpoint, ObjectNode format, String system, String prompt, long start,
-                             int attempt, IntConsumer progress) throws IOException, InterruptedException {
+                             int seed, IntConsumer progress) throws IOException, InterruptedException {
         ObjectNode request = mapper.createObjectNode();
         request.put("model", model).put("stream", progress != null).put("think", false).set("format", format);
         ArrayNode messages = request.putArray("messages");
         messages.addObject().put("role", "system").put("content", system);
         messages.addObject().put("role", "user").put("content", prompt);
         ObjectNode options = request.putObject("options").put("num_ctx", CONTEXT).put("num_predict", OUTPUT)
-                .put("temperature", 0.7).put("top_p", 0.8).put("top_k", 20).put("seed", 42 + attempt);
+                .put("temperature", 0.7).put("top_p", 0.8).put("top_k", 20).put("seed", seed);
         if (numThread > 0) options.put("num_thread", numThread);
         HttpRequest http = HttpRequest.newBuilder(endpoint).timeout(Duration.ofNanos(remaining(start)))
                 .header("Content-Type", "application/json")
@@ -852,6 +1005,12 @@ public class PdfSmart10Service {
 
     private static void validateCards(JsonNode cards, Map<Integer,String> pages, int first, int count,
                                       Set<String> statements, List<String> warnings, boolean sequential) {
+        validateCards(cards, pages, first, count, statements, warnings, sequential, true);
+    }
+
+    private static void validateCards(JsonNode cards, Map<Integer,String> pages, int first, int count,
+                                      Set<String> statements, List<String> warnings, boolean sequential,
+                                      boolean checkBalance) {
         if (!cards.isArray() || cards.size() != count)
             throw new InvalidProposal("Die KI hat nicht die erwartete Anzahl an Karten geliefert.");
         Set<Integer> positions = new HashSet<>();
@@ -871,7 +1030,7 @@ public class PdfSmart10Service {
             if(card.path("answer").asBoolean()) truths++;
             else if(quote.toLowerCase(Locale.ROOT).contains(canonical)) warnings.add("Karte "+position+": Falsch markierte Aussage steht so im Zitat. Inhalt besonders prüfen.");
         }
-        if (truths != count / 2) throw new InvalidProposal("Die KI muss gleich viele wahre und falsche Aussagen liefern.");
+        if (checkBalance && truths != count / 2) throw new InvalidProposal("Die KI muss gleich viele wahre und falsche Aussagen liefern.");
     }
     private static void validateClueCards(JsonNode cards, Map<Integer,String> pages, int first,
                                           int count, Set<String> words) {

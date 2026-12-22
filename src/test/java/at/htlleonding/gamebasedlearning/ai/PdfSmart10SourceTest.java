@@ -43,6 +43,12 @@ class PdfSmart10SourceTest {
         var service = fixtures.service();
         var owner = UUID.randomUUID();
         var calls = new AtomicInteger();
+        var exhausted = new java.util.concurrent.atomic.AtomicBoolean();
+        var groups = new java.util.ArrayList<Integer>();
+        var requested = new java.util.ArrayList<List<Integer>>();
+        var choices = new java.util.ArrayList<List<List<Integer>>>();
+        var seeds = new java.util.HashSet<Integer>();
+        var prompts = new java.util.ArrayList<String>();
         ObjectNode proposal = (ObjectNode) fixtures.proposal();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/chat", exchange -> {
@@ -50,16 +56,44 @@ class PdfSmart10SourceTest {
                 var request = fixtures.mapper.readTree(exchange.getRequestBody());
                 int call = calls.incrementAndGet();
                 var result = proposal.deepCopy();
-                if (call > 1 && call != 2) result.put("question", "Welche weiteren Aussagen zum Material stimmen?");
-                if (call == 3 || call == 4) {
-                    var first = (ObjectNode) result.path("cards").get(0);
-                    first.put("statement", first.path("statement").asText().toUpperCase(java.util.Locale.ROOT) + " !");
-                }
-                if (call >= 6) {
-                    // Append distinct, meaningful tokens to each existing card for the stub response.
-                    for (var card : result.path("cards")) {
-                        var obj = (ObjectNode) card;
-                        obj.put("statement", obj.path("statement").asText() + " Zusätzlicher Befund " + obj.path("position").asInt());
+                if (call > 1) {
+                    var tuples = request.path("format").path("properties").path("cards").path("items");
+                    int first = tuples.get(0).path("properties").path("position").path("const").asInt();
+                    groups.add(first);
+                    var positions = new java.util.ArrayList<Integer>();
+                    tuples.forEach(tuple -> positions.add(tuple.path("properties").path("position").path("const").asInt()));
+                    requested.add(positions);
+                    var allowed = new java.util.ArrayList<List<Integer>>();
+                    for (var tuple : tuples) {
+                        var ids = new java.util.ArrayList<Integer>();
+                        tuple.path("properties").path("sourceId").path("enum").forEach(id -> ids.add(id.asInt()));
+                        allowed.add(ids);
+                    }
+                    choices.add(allowed);
+                    var text = request.path("messages").get(1).path("content").asText();
+                    var actual = java.util.regex.Pattern.compile("(?m)^\\[(\\d+)] ").matcher(text);
+                    var offered = new java.util.HashSet<Integer>();
+                    while (actual.find()) offered.add(Integer.valueOf(actual.group(1)));
+                    var union = new java.util.HashSet<Integer>();
+                    allowed.forEach(union::addAll);
+                    assertEquals(union, offered);
+                    assertTrue(allowed.stream().allMatch(ids -> !ids.isEmpty() && ids.size() <= 3));
+                    seeds.add(request.path("options").path("seed").asInt());
+                    String prompt = request.path("messages").get(1).path("content").asText();
+                    prompts.add(prompt);
+                    if (first == 1) result.put("question", "Welche weiteren Aussagen zum Material stimmen?");
+                    else result.remove(List.of("title", "question"));
+                    var cards = result.putArray("cards");
+                    for (var tuple : tuples) {
+                        var fields = tuple.path("properties");
+                        int position = fields.path("position").path("const").asInt();
+                        var card = (ObjectNode) proposal.path("cards").get(position - 1).deepCopy();
+                        card.remove("source");
+                        card.put("sourceId", fields.path("sourceId").path("enum").get(0).asInt());
+                        if (exhausted.get() || call == 3 && position == 5)
+                            card.put("statement", proposal.path("cards").get(0).path("statement").asText().toUpperCase(java.util.Locale.ROOT) + " !");
+                        else card.put("statement", "Zusätzlicher eindeutig neuer Befund Nummer " + position);
+                        cards.add(card);
                     }
                 }
                 var response = fixtures.mapper.createObjectNode().put("done", true).put("done_reason", "stop");
@@ -81,20 +115,32 @@ class PdfSmart10SourceTest {
             var reuse = new PdfSmart10Service.Input(null, null, null, initial.sourceId(), excluded);
             assertEquals(410, assertThrows(WebApplicationException.class,
                     () -> service.generateFromSource(reuse, null, UUID.randomUUID())).getResponse().getStatus());
-            assertEquals(502, assertThrows(WebApplicationException.class,
-                    () -> service.generateFromSource(reuse, null, owner)).getResponse().getStatus());
-            assertEquals(502, assertThrows(WebApplicationException.class,
-                    () -> service.generateFromSource(reuse, null, owner)).getResponse().getStatus());
-            assertEquals(5, calls.get());
             var followUp = service.generateFromSource(reuse, null, owner);
             assertEquals(initial.sourceId(), followUp.sourceId());
             assertEquals(initial.sha256(), followUp.sha256());
             assertEquals(initial.filename(), followUp.filename());
             assertEquals(12, followUp.proposal().path("cards").size());
+            assertEquals(List.of(1, 5, 5, 9), groups);
+            assertEquals(List.of(List.of(1, 2, 3, 4), List.of(5, 6, 7, 8), List.of(5), List.of(9, 10, 11, 12)), requested);
+            assertEquals(4, seeds.size());
+            assertNotEquals(choices.get(1).get(0), choices.get(2).get(0));
+            assertTrue(choices.get(0).stream().flatMap(List::stream).distinct().count() > choices.get(0).getFirst().size());
+            assertTrue(prompts.get(2).contains("Voriger Versuch ungültig"));
+            assertTrue(prompts.get(2).contains("Zusätzlicher eindeutig neuer Befund Nummer 1"));
+            assertTrue(prompts.get(2).contains(proposal.path("cards").get(0).path("statement").asText().toUpperCase(java.util.Locale.ROOT)));
+            for (int i = 0; i < 12; i++) {
+                var card = followUp.proposal().path("cards").get(i);
+                assertEquals(i + 1, card.path("position").asInt());
+                assertEquals(i % 2 == 0, card.path("answer").asBoolean());
+            }
+            exhausted.set(true);
+            assertEquals(502, assertThrows(WebApplicationException.class,
+                    () -> service.generateFromSource(reuse, null, owner)).getResponse().getStatus());
+            assertEquals(9, calls.get(), "Only four attempts for the failing group");
             service.deleteSource(initial.sourceId(), owner);
             assertEquals(410, assertThrows(WebApplicationException.class,
                     () -> service.generateFromSource(reuse, null, owner)).getResponse().getStatus());
-            assertEquals(6, calls.get());
+            assertEquals(9, calls.get());
         } finally {
             service.close();
             server.stop(0);

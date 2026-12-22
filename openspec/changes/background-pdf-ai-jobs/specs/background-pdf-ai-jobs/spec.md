@@ -37,6 +37,13 @@ Das System SHALL pro aktivem Lehrkraft- oder Adminkonto bis zu fünf aktive PDF-
 - **THEN** kann ein weiterer Auftrag denselben Text ohne erneuten Upload verwenden
 - **AND** die Lehrkraft kann alternativ eine andere PDF-Datei in dieselbe Warteschlange einreihen.
 
+#### Scenario: Weitere Brain-12-Fragekarte aus denselben Seiten erzeugen
+
+- **WHEN** eine weitere Brain-12-Fragekarte auf demselben PDF-Auszug basiert
+- **THEN** bleiben bereits validierte neue Aussagen erhalten, wenn ein anderer Teil des Vorschlags ein Duplikat enthält
+- **AND** nur fehlende Positionen werden innerhalb der bestehenden Zeitgrenze mit ausgewählten Originalquellen erneut angefordert
+- **AND** die vollständige Fragekarte wird erst nach Prüfung aller zwölf Aussagen, Quellen und der Wahr/Falsch-Verteilung freigegeben.
+
 #### Scenario: Die Lehrkraft bricht einen eigenen Auftrag ab
 
 - **WHEN** die Lehrkraft einen eigenen wartenden oder laufenden Auftrag abbricht

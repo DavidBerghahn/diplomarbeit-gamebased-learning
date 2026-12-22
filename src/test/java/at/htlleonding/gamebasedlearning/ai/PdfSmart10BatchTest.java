@@ -355,9 +355,9 @@ class PdfSmart10BatchTest {
                     } else if (fields.has("sourceId")) {
                         var passage = PASSAGE.matcher(prompt);
                         if (!passage.find()) throw new IllegalStateException("Fehlende Quellenstellen");
-                        int id = Integer.parseInt(passage.group(1));
-                        if (!sourceIds(request).get(0).equals(fixtures.mapper.getNodeFactory().numberNode(id)))
-                            throw new IllegalStateException("Quellen-ID fehlt im Schema");
+                        int id = fields.path("sourceId").path("enum").get(0).asInt();
+                        if (!prompt.contains("[" + id + "] "))
+                            throw new IllegalStateException("Quellen-ID fehlt im Prompt");
                         // The first ID from another batch must not resolve even on the same page.
                         card.put("sourceId", invalid ? sourceIds(requests.getFirst()).get(0).asInt() : id);
                     } else {
