@@ -28,10 +28,11 @@ public class StatisticsResource {
                 + "join game_versions v on v.id=s.game_version_id where s.host_user_id=?1 and v.game_type='JustOne' order by s.finished_at desc")
                 .setParameter(1,host.id).getResultList();
         return sessions.stream().map(session -> {
+            UUID sessionId = CompletedRoundStore.asUuid(session[0]);
             List<Object[]> attempts = em.createNativeQuery("select id,team_name,awarded,invalidated from just_one_attempts where session_id=?1 order by team_name,id")
-                    .setParameter(1,session[0]).getResultList();
-            return new Hosted(session[0].toString(),(String)session[1],session[2].toString(),attempts.stream()
-                    .map(a->new AttemptView(a[0].toString(),(String)a[1],(Boolean)a[2],(Boolean)a[3])).toList());
+                    .setParameter(1,sessionId).getResultList();
+            return new Hosted(sessionId.toString(),(String)session[1],session[2].toString(),attempts.stream()
+                    .map(a->new AttemptView(CompletedRoundStore.asUuid(a[0]).toString(),(String)a[1],(Boolean)a[2],(Boolean)a[3])).toList());
         }).toList();
     }
     @GET
@@ -57,13 +58,14 @@ public class StatisticsResource {
             String schoolClass = SchoolClass.normalize(student.schoolClass);
             return new Student(student.id.toString(), student.displayName, student.visibleNameEffect(), schoolClass == null ? "Ohne Klasse" : schoolClass,
                     rows.stream().map(row -> {
+                        UUID sessionId = CompletedRoundStore.asUuid(row[0]);
                         var playersQuery = em.createNativeQuery("select u.display_name from session_participants p "
                                 + "join app_user u on u.id=p.user_id where p.session_id=?1"
                                 + (allClasses ? "" : " and upper(trim(u.school_class))=?2")
-                                + " order by u.display_name", String.class).setParameter(1, row[0]);
+                                + " order by u.display_name", String.class).setParameter(1, sessionId);
                         if (!allClasses) playersQuery.setParameter(2, viewerClass);
                         List<String> players = playersQuery.getResultList();
-                        return new Play(row[0].toString(), (String)row[1], (String)row[2], (String)row[3],
+                        return new Play(sessionId.toString(), (String)row[1], (String)row[2], (String)row[3],
                                 (String)row[4], row[5].toString(), ((Number)row[6]).intValue(), players);
                     }).toList());
         }).toList();

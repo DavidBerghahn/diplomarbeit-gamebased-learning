@@ -309,11 +309,15 @@ public class GameResource {
                 || !List.of("Smart10", "JustOne").contains(game.gameType))
             throw new jakarta.ws.rs.BadRequestException("Titel, Spieltyp und Fragen sind erforderlich.");
         for (Question question : game.questions) {
-            if (question == null || question.text == null || question.text.isBlank()) throw new jakarta.ws.rs.BadRequestException("Fragetext fehlt");
-            if ("Smart10".equals(game.gameType)) Smart10Cards.validate(question);
-            else if (question.answerOptions == null || question.answerOptions.size() != 6
-                    || question.answerOptions.stream().anyMatch(option -> option == null || option.text == null || option.text.isBlank()))
-                throw new jakarta.ws.rs.BadRequestException("Clue Jam benötigt sechs Begriffe pro Karte.");
+            if ("Smart10".equals(game.gameType)) {
+                if (question == null || question.text == null || question.text.isBlank())
+                    throw new BadRequestException("Fragetext fehlt");
+                Smart10Cards.validate(question);
+            } else {
+                if (!ClueJamWords.complete(question))
+                    throw new BadRequestException("Clue Jam benötigt mindestens einen Begriff pro Karte.");
+                question.text = question.text == null ? "" : question.text.strip();
+            }
         }
     }
 

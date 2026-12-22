@@ -146,7 +146,7 @@ public class CompletedRoundStore {
                     + "where p.session_id = ?1 and ((p.team_id is null and p.placement = 1) "
                     + "or (p.team_id is not null and t.placement = 1)) order by p.user_id")
                     .setParameter(1, sessionId).getResultList();
-            return ids.stream().map(this::asUuid).toList();
+            return ids.stream().map(CompletedRoundStore::asUuid).toList();
         });
     }
 
@@ -348,7 +348,7 @@ public class CompletedRoundStore {
         }
     }
 
-    private UUID asUuid(Object value) {
+    static UUID asUuid(Object value) {
         if (value instanceof UUID uuid) return uuid;
         if (value instanceof byte[] bytes) {
             java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(bytes);

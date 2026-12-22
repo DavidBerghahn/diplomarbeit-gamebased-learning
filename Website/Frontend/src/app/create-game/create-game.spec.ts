@@ -200,7 +200,7 @@ describe('CreateGame', () => {
     expect(TestBed.inject(GameRestService).createGame).not.toHaveBeenCalled();
   });
 
-  it('opens a private legacy copy in the studio and saves it only after the sixth word is filled', async () => {
+  it('opens a private legacy copy and can add an optional sixth word', async () => {
     const source: Game = {
       id: 'legacy',
       name: 'Altes Spiel',
@@ -232,11 +232,10 @@ describe('CreateGame', () => {
     expect(editor.gameName).toBe('Altes Spiel (Kopie)');
     expect(editor.subject).toBe('Geschichte');
     expect(editor.isPublic).toBe(false);
-    expect(editor.questions[0].antwortmoeglichkeiten).toHaveLength(6);
-    await editor.submit();
-    expect(games.copyGame).not.toHaveBeenCalled();
+    expect(editor.questions[0].antwortmoeglichkeiten).toHaveLength(5);
     expect(source.fragen[0].antwortmoeglichkeiten).toHaveLength(5);
 
+    editor.addClueWord(editor.questions[0]);
     editor.questions[0].antwortmoeglichkeiten[5].text = 'Sechster Begriff';
     editor.aiFile = new File(['PDF'], 'vorherige-vorlage.pdf');
     editor.selectSource('andere-vorlage');
@@ -270,7 +269,7 @@ describe('CreateGame', () => {
     expect(options.querySelector('input[accept=".csv,text/csv"]')).not.toBeNull();
   });
 
-  it('adds a sixth slot when editing an existing Clue Jam game', async () => {
+  it('saves an existing Clue Jam game without a category or a sixth word', async () => {
     vi.mocked(TestBed.inject(ApiService).request).mockResolvedValue({
       id: 'legacy',
       name: 'Altes Spiel',
@@ -288,9 +287,8 @@ describe('CreateGame', () => {
     const harness = await RouterTestingHarness.create('/createGame?editClueJam=legacy');
     const editor = harness.routeDebugElement!.componentInstance as CreateGame;
     const card = editor.questions[0];
-    expect(card.antwortmoeglichkeiten).toHaveLength(6);
-    expect(card.antwortmoeglichkeiten[5].text).toBe('');
-    card.antwortmoeglichkeiten[5].text = 'Sechster Begriff';
+    expect(card.antwortmoeglichkeiten).toHaveLength(5);
+    card.frage = '';
     await editor.submit();
     expect(TestBed.inject(GameRestService).updateGame).toHaveBeenCalledWith(
       'legacy',
@@ -1280,6 +1278,7 @@ describe('CreateGame', () => {
     openContents();
     const existing = component.questions[0];
     existing.frage = 'Vorhandene Karte';
+    for (let i = 1; i < 6; i++) component.addClueWord(existing);
     existing.antwortmoeglichkeiten.forEach((word, index) => (word.text = 'Begriff ' + index));
     component.aiFile = new File(['PDF'], 'unterricht.pdf');
     const api = vi.mocked(TestBed.inject(ApiService).request);

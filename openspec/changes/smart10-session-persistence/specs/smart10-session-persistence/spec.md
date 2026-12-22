@@ -104,7 +104,7 @@ Ein regulär abgeschlossenes Smart10-Solospiel SHALL den Teilnehmer-Endwert serv
 - **THEN** wird genau der serverseitig berechnete Wert mit ihren Kartenantworten als abgeschlossenes Ergebnis gespeichert
 
 ### Requirement: Mehrspieler-Endwerte einschließlich null
-Bei Smart10-Mehrspieler SHALL ein korrekt beantworteter Zug den Teamwert um eins erhöhen; Falschantwort und regulärer Zugtimeout SHALL den Teamwert auf null setzen und das Team für die verbleibende Runde eliminieren. Beim Wechsel zur nächsten Gruppenfrage SHALL weder der Teamwert zurückgesetzt noch ein eliminiertes Team wieder aktiviert werden. Sind alle Teams eliminiert, SHALL die Runde nach der bestehenden Endregel regulär enden, auch wenn weitere Gruppenfragen vorhanden sind. Jedes aktive Teammitglied SHALL den tatsächlichen finalen Teamwert einschließlich null als eigenen Teilnehmer-Endwert erhalten. Teams SHALL absteigend nach Endwert platziert werden; Gleichstände teilen einen Platz und überspringen die folgenden Platznummern. Ein zusätzlicher Bonus oder ein künstlicher Mindestpunktwert MUST unterbleiben.
+Bei Smart10-Mehrspieler SHALL ein korrekt beantworteter Zug den Teamwert um eins erhöhen; Falschantwort und regulärer Zugtimeout SHALL den Teamwert auf null setzen und das Team für die laufende Gruppenfrage eliminieren. Beim Wechsel zur nächsten Gruppenfrage SHALL der Server alle Teams reaktivieren und die aktuellen Teamwerte beibehalten. Sobald alle Karten aufgelöst sind oder kein Team an der laufenden Gruppenfrage teilnehmen kann, SHALL der Server zur nächsten Gruppenfrage wechseln oder nach der letzten Gruppenfrage regulär abschließen. Jedes aktive Teammitglied SHALL den tatsächlichen finalen Teamwert einschließlich null als eigenen Teilnehmer-Endwert erhalten. Teams SHALL absteigend nach Endwert platziert werden; Gleichstände teilen einen Platz und überspringen die folgenden Platznummern. Ein zusätzlicher Bonus oder ein künstlicher Mindestpunktwert MUST unterbleiben.
 
 #### Scenario: Timeout mit null Punkten
 - **WHEN** der reguläre Zugtimeout ein Team auf null setzt und die Runde anschließend nach den Spielregeln endet
@@ -112,11 +112,11 @@ Bei Smart10-Mehrspieler SHALL ein korrekt beantworteter Zug den Teamwert um eins
 
 #### Scenario: Elimination über Fragenwechsel
 - **WHEN** ein Team durch Falschantwort oder Zugtimeout eliminiert wird und ein anderes Team die nächste Gruppenfrage erreicht
-- **THEN** bleibt das eliminierte Team aus dem weiteren Spiel ausgeschlossen und sein Wert wird beim Fragenwechsel nicht zurückgesetzt
+- **THEN** darf das ausgeschiedene Team bei der nächsten Gruppenfrage wieder spielen. Die Teamwerte werden beim Fragenwechsel nicht verändert.
 
 #### Scenario: Alle Teams eliminiert
 - **WHEN** alle Teams vor der letzten Gruppenfrage eliminiert sind
-- **THEN** endet die Runde nach der bestehenden Spielregel regulär und kann mit ihren finalen Werten gespeichert werden
+- **THEN** wechselt der Server zur nächsten Gruppenfrage und reaktiviert alle Teams
 
 #### Scenario: Gleichstand
 - **WHEN** zwei Teams denselben höchsten Endwert und ein drittes Team einen niedrigeren Endwert haben
@@ -159,7 +159,7 @@ Zufallszuweisung SHALL die Teamgrößen höchstens um eins unterscheiden lassen.
 - **THEN** wird der Start ohne ausdrückliche Hostbestätigung abgewiesen
 
 ### Requirement: Just One mit getrennten Spieleransichten
-Clue Jam (technisch Just One) SHALL synchronisierte Räume mit mindestens zwei Personen pro Team verwenden. Kartenauswahl, parallele Teamzüge und Bewertung SHALL den Anforderungen von `parallel-clue-jam` entsprechen. Mitspieler SHALL einen oder zwei Hinweise pro Kategorie senden können. Doppelte Hinweise SHALL für den Ratenden ausgeblendet bleiben. Der Host SHALL ungültige Versuche auch nach Spielende idempotent zurücknehmen können; dafür vergebene Punkte SHALL genau einmal vom Team und allen Mitgliedern abgezogen werden.
+Clue Jam (technisch Just One) SHALL synchronisierte Räume mit mindestens zwei Personen pro Team verwenden. Automatische Begriffszuteilung, parallele Teamzüge und Bewertung SHALL den Anforderungen von `parallel-clue-jam` entsprechen. Mitspieler SHALL einen oder zwei Hinweise pro Runde senden können. Doppelte Hinweise SHALL für den Ratenden ausgeblendet bleiben. Der Host SHALL ungültige Versuche auch nach Spielende idempotent zurücknehmen können; dafür vergebene Punkte SHALL genau einmal vom Team und allen Mitgliedern abgezogen werden.
 
 #### Scenario: Ratender wählt eine Nummer
 - **WHEN** der Ratende eine Nummer auswählt

@@ -70,16 +70,15 @@ public class Game extends PanacheEntityBase {
             return "Dieses Spiel hat noch kein vollständiges Brain-12-Fragenset. Bitte wähle ein anderes Spiel.";
         if (questions == null || questions.isEmpty()) return "Dieses Spiel enthält noch keine Fragen.";
         for (Question question : questions) {
-            if (question == null || question.text == null || question.text.isBlank())
-                return "Dieses Spiel enthält noch eine unvollständige Frage.";
             if ("Smart10".equals(gameType)) {
+                if (question == null || question.text == null || question.text.isBlank())
+                    return "Dieses Spiel enthält noch eine unvollständige Frage.";
                 try { Smart10Cards.validate(question); }
                 catch (IllegalArgumentException invalid) {
                     return "Jede Brain-12-Frage benötigt zwölf vollständige Karten mit passenden Lösungen.";
                 }
-            } else if (question.answerOptions == null || (question.answerOptions.size() != 5 && question.answerOptions.size() != 6)
-                    || question.answerOptions.stream().anyMatch(option -> option == null || option.text == null || option.text.isBlank()))
-                return "Jede Clue-Jam-Karte benötigt fünf oder sechs vollständige Begriffe.";
+            } else if (!ClueJamWords.complete(question))
+                return "Jede Clue-Jam-Karte benötigt mindestens einen vollständigen Begriff.";
         }
         return null;
     }

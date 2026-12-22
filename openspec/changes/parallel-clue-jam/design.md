@@ -12,16 +12,16 @@ Ausgangscommit `5558aec`. Der Raumdienst hält aktuell einen einzelnen Clue-Jam-
 
 ## Decisions
 
-- Raumphasen für Ziehen, paralleles Spielen und Auswertung. Der Server verwaltet je Team Ratenden, Kartenposition, Hinweise und Tipp. Ein gemeinsamer Ziehindex reserviert Karten atomar. Gleichzeitiges Ziehen würde das ausdrücklich gewünschte Ziehen in Teamreihenfolge aufheben.
+- Der Server mischt den normalisierten, spielweiten Begriffspool einmal beim Start. Team und Runde erhalten je einen neuen Begriff. Die Partie beginnt direkt mit Hinweisen.
 - WebSocket-Ansichten pro Empfänger erzeugen. Spieler sehen ihren Teamzustand und den gemeinsamen Abgabefortschritt. Hinweise vor dem Tipp stehen dem Ratenden erst nach vollständiger Abgabe zur Verfügung. Beim Urteil sieht der Host alle Hinweise des aktuellen Versuchs, auch ausgeblendete Duplikate. Derselbe Filter gilt für Broadcast und direkte Antworten.
 - Host-Befehle binden das Urteil an Runde und Versuch. Stale oder doppelte Nachrichten bewerten dadurch nicht versehentlich das nächste Team. Abschluss und nachträgliche Punktkorrektur nutzen bestehende Versuchs- und Ergebnisdatensätze.
-- Neue Inhalte, Vorlagen und mitgelieferte Beispiele nutzen sechs Begriffe. Der Raum prüft die kleinste Potgröße über alle Karten vor dem Start. Bestehende Inhalte mit fünf Begriffen bleiben für kleinere Gruppen unverändert spielbar. Der Editor stellt beim Bearbeiten einen sechsten Platz bereit.
+- Jede Begriffskarte bestimmt eine Runde und stellt mindestens einen Begriff bereit. Kategorien sind optional. Bestehende Karten sowie KI-Ausgaben mit sechs Begriffen tragen alle ihre Begriffe zum Pool bei. CSV-Importe lassen unterschiedlich große Karten zu.
 
 ## Risks / Trade-offs
 
-- Ohne Tipp wartet die Runde weiter. Es gilt der bestehende Raumabbruch beim Verlassen oder Verbindungsverlust. Automatische Tipps werden nicht eingeführt.
+- Verlässt ein Gast den Raum oder verliert die Verbindung, passen sich die beteiligten Teams an. Teams mit weniger als zwei Mitgliedern spielen keine neuen Versuche. Fällt der Ratende nach Freigabe des Zielbegriffs aus, überspringt der Server dessen offenen Versuch. Abgegebene Tipps bleiben bewertbar. Der Verlust des Hosts bricht die Partie ab. Automatische Tipps und Reconnect sind nicht vorgesehen.
 - Die ältere Fünf-Begriffe-Regel in `smart10-session-persistence` beim Umsetzen mit diesem Change abgleichen.
 
 ## Migration Plan
 
-Frontend und Backend gemeinsam veröffentlichen. Gespeicherte Karten und bisherige Ergebnisse bleiben lesbar. Sechs-Begriffe-Inhalte vor einem Rückwechsel auf einen Stand mit Fünf-Begriffe-Validierung berücksichtigen.
+Frontend und Backend gemeinsam veröffentlichen. Gespeicherte Karten und bisherige Ergebnisse bleiben lesbar. Ein Rückwechsel auf feste Kartengrößen erfordert die Prüfung neu gespeicherter Inhalte.

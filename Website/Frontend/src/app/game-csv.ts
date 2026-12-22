@@ -1,7 +1,5 @@
 import type { Question, Smart10Mode } from './model/game.model';
 
-export const CLUE_JAM_WORD_COUNT = 6;
-
 export function parseGameCsv(content: string, justOne: boolean): Question[] {
   if (content.length > 2_000_000) throw new Error('Die CSV-Datei darf höchstens 2 MB groß sein.');
   const header = 'question;mode;position;text;solution';
@@ -54,7 +52,7 @@ export function parseGameCsv(content: string, justOne: boolean): Question[] {
   if (row.some(Boolean)) rows.push(row);
   if (rows.length < 2 || rows.length > 5001) throw new Error('CSV benötigt 1–5000 Datenzeilen.');
 
-  const groupSize = justOne ? CLUE_JAM_WORD_COUNT : 12;
+  const groupSize = justOne ? 5000 : 12;
   const groups = new Map<
     string,
     {
@@ -64,7 +62,7 @@ export function parseGameCsv(content: string, justOne: boolean): Question[] {
   >();
   for (const [index, fields] of rows.slice(1).entries()) {
     const [question, mode, position, text, solution] = fields;
-    if (fields.length !== 5 || !question || !text)
+    if (fields.length !== 5 || (!justOne && !question) || !text)
       throw new Error('Unvollständige CSV-Zeile ' + (index + 2));
     if (!(justOne ? ['JUST_ONE'] : ['TRUE_FALSE', 'FREE_TEXT', 'ORDERING']).includes(mode))
       throw new Error('Ungültiger Modus in Zeile ' + (index + 2));
@@ -88,10 +86,9 @@ export function parseGameCsv(content: string, justOne: boolean): Question[] {
     groups.set(question, group);
   }
   return [...groups].map(([question, group]) => {
-    if (group.entries.length !== groupSize) {
-      const unit = justOne ? 'Begriffe' : 'Karten';
+    if (!justOne && group.entries.length !== groupSize) {
       throw new Error(
-        `„${question}“ enthält ${group.entries.length} von ${groupSize} benötigten ${unit}.`,
+        `„${question}“ enthält ${group.entries.length} von ${groupSize} benötigten Karten.`,
       );
     }
     if (group.mode === 'ORDERING' && new Set(group.entries.map((c) => c.solution)).size !== 12)

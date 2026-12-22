@@ -513,8 +513,13 @@
               <p>
                 Importiere mehrere {{ justOne ? 'Begriffskarten' : 'Fragekarten' }} aus einer Datei.
                 Wiederhole den Titel in der Spalte <code>question</code> für alle zugehörigen Zeilen
-                und beginne <code>position</code> bei jedem neuen Titel wieder mit 1. Pro
-                {{ justOne ? 'Begriffskarte sind sechs Begriffe' : 'Fragekarte sind zwölf Karten' }} nötig.
+                und beginne <code>position</code> bei jedem neuen Titel wieder mit 1.
+                @if (justOne) {
+                  Leere Titel bilden eine gemeinsame Begriffskarte. Pro Karte ist mindestens ein
+                  Begriff nötig.
+                } @else {
+                  Pro Fragekarte sind zwölf Karten nötig.
+                }
               </p>
               @if (!justOne) {
                 <p>
@@ -598,12 +603,12 @@
                           {{ brainModeLabel(question.typ) }} ·
                         }
                         {{
-                          questionComplete(question)
+                          justOne
+                            ? completedCards(question) + ' Begriffe'
+                            : questionComplete(question)
                             ? 'Vollständig'
                             : completedCards(question) +
-                              ' von ' +
-                              aiItemCount +
-                              (justOne ? ' Begriffen' : ' Karten')
+                              ' von 12 Karten'
                         }}
                       </small>
                     </button>
@@ -643,9 +648,9 @@
                   <p class="editor-hint question-origin">{{ origin }}</p>
                 }
                 <label class="field"
-                  >{{ justOne ? 'Kategorie' : 'Frage'
+                  >{{ justOne ? 'Kategorie (optional)' : 'Frage'
                   }}<textarea
-                    required
+                    [required]="!justOne"
                     [name]="'q' + questionKey(question)"
                     [(ngModel)]="question.frage"
                   ></textarea>
@@ -676,13 +681,17 @@
                 <div class="answer-grid">
                   @if (justOne) {
                     @for (option of question.antwortmoeglichkeiten; track $index; let ci = $index) {
+                      <div class="field">
                       <label class="field"
                         >Begriff {{ ci + 1
                         }}<input
-                          required
                           [name]="'word' + questionKey(question) + '-' + ci"
                           [(ngModel)]="option.text"
                       /></label>
+                      <button type="button" class="design-button design-button--secondary"
+                        [attr.aria-label]="'Begriff ' + (ci + 1) + ' entfernen'"
+                        (click)="removeClueWord(question, ci)">Entfernen</button>
+                      </div>
                     }
                   } @else {
                     @for (card of question.karten; track card.position; let ci = $index) {
@@ -751,6 +760,10 @@
                     }
                   }
                 </div>
+                @if (justOne) {
+                  <p class="editor-hint">Jede Begriffskarte ergibt eine Runde. Alle Begriffe kommen in den gemeinsamen Pool. Pro Team und Runde wird ein anderer Begriff zugelost.</p>
+                  <button type="button" class="design-button design-button--secondary" (click)="addClueWord(question)">Begriff hinzufügen</button>
+                }
               </section>
             } @else {
               <p class="panel" role="status">
@@ -867,10 +880,10 @@
                       >
                         {{ index + 1 }}.
                         {{
-                          question.frage.trim() || (justOne ? 'Kategorie fehlt' : 'Fragetext fehlt')
+                          question.frage.trim() || (justOne ? 'Begriffskarte' : 'Fragetext fehlt')
                         }}
-                        · {{ completedCards(question) }} von {{ aiItemCount }}
-                        {{ justOne ? 'Begriffen' : 'Karten' }}
+                        · {{ completedCards(question) }}
+                        {{ justOne ? 'Begriffe' : 'von 12 Karten' }}
                       </button>
                     }
                   </li>

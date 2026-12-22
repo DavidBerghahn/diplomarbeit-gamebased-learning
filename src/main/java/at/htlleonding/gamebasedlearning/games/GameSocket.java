@@ -67,6 +67,7 @@ public class GameSocket {
     }
 
     @OnClose
+    @Blocking
     public void onClose(WebSocketConnection connection) {
         tickets.unbind(connection.id());
         multiplayerGameService.leave(connection);

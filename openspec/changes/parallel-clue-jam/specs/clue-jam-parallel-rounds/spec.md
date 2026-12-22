@@ -6,28 +6,37 @@ Clue Jam lässt Teams gleichzeitig Hinweise geben und raten. Der Host wertet die
 
 ## ADDED Requirements
 
-### Requirement: Sechs verdeckte Begriffe im gemeinsamen Pot
+### Requirement: Zufällige Begriffe aus dem gemeinsamen Spielpool
 
-Neue oder bearbeitete Clue-Jam-Karten sowie CSV-Importe SHALL sechs Begriffe pro Karte enthalten. Die Ratenden SHALL in Teamreihenfolge je eine freie verdeckte Position aus dem Pot dieser Runde ziehen. Eine reservierte Position MUST für weitere Teams gesperrt bleiben.
+Jede Begriffskarte SHALL mindestens einen Begriff enthalten. Die Kategorie SHALL optional sein. Die Kartenanzahl bestimmt die Rundenzahl. Der Server SHALL vor dem Start mindestens so viele unterschiedliche Begriffe verlangen, wie es Teams mal Runden gibt. Groß- und Kleinschreibung sowie zusätzliche Leerzeichen MUST bei der Erkennung doppelter Begriffe ignoriert werden. Jedes spielfähige Team SHALL pro Runde automatisch einen zufälligen, in der Partie noch unbenutzten Begriff erhalten.
 
-#### Scenario: Sechs Teams ziehen
+#### Scenario: Vier Runden und zwei Teams
 
-- **WHEN** sechs Teams mit einer Karte mit sechs Begriffen spielen
-- **THEN** zieht jedes Team genau eine andere Position und sein Ratender sieht den Zielbegriff vor der Auswertung nicht.
+- **WHEN** ein Spiel vier Begriffskarten und insgesamt acht unterschiedliche Begriffe enthält und zwei Teams starten
+- **THEN** erhalten die Teams bis zum Spielende acht verschiedene Begriffe und gelangen ohne Kartenauswahl zur Hinweissammlung.
 
-#### Scenario: Bestehende Karte mit fünf Begriffen
+#### Scenario: Begriffspool zu klein
 
-- **WHEN** ein Spiel noch Karten mit fünf Begriffen enthält
-- **THEN** bleibt es mit bis zu fünf Teams spielbar und der Start mit sechs Teams nennt die fehlende Ergänzung im Editor.
+- **WHEN** die Anzahl unterschiedlicher Begriffe kleiner als die Anzahl der Teams mal der Anzahl der Karten ist
+- **THEN** bleibt der Raum in der Lobby und der Server nennt die benötigte und die vorhandene Zahl an Begriffen.
 
 ### Requirement: Gleichzeitige Teamzüge und gemeinsames Warten
 
-Nach dem letzten Zug aus dem Pot SHALL jedes Team unabhängig von den anderen Teams Hinweise sammeln und einen Tipp abgeben können. Die Rolle des Ratenden SHALL mit jeder Kategorie zyklisch durch die Mitgliederliste des Teams wechseln. Pro Kategorie SHALL jeder Hinweisgeber einmalig einen oder zwei einzelne Begriffe abgeben können. Doppelte Hinweise SHALL für den Ratenden ausgeblendet bleiben. Zielbegriffe, Hinweise und Tipps MUST bis zur Auswertung auf die für den jeweiligen Spielerschritt berechtigten Empfänger beschränkt bleiben. Nach seinem Tipp SHALL ein Team den Abgabefortschritt sehen und warten.
+Nach der automatischen Zuteilung SHALL jedes Team unabhängig von den anderen Teams Hinweise sammeln und einen Tipp abgeben können. Die Rolle des Ratenden SHALL mit jeder Runde zyklisch durch die Mitgliederliste des Teams wechseln. Pro Runde SHALL jeder Hinweisgeber einmalig einen oder zwei einzelne Begriffe abgeben können. Doppelte Hinweise SHALL für den Ratenden ausgeblendet bleiben. Zielbegriffe, Hinweise und Tipps MUST bis zur Auswertung auf die für den jeweiligen Spielerschritt berechtigten Empfänger beschränkt bleiben. Nach seinem Tipp SHALL ein Team den Abgabefortschritt sehen und warten.
 
 #### Scenario: Ein Team ist früher fertig
 
 - **WHEN** Team A seinen Tipp abgibt und Team B noch spielt
 - **THEN** sieht Team A den Warteschirm, Team B kann weiterspielen und der Host kann noch keinen Versuch bewerten.
+
+### Requirement: Gastabgang während einer Partie
+
+Bei Verbindungsverlust oder Verlassen eines Gasts SHALL der Server den Gast aus Team und Spielerliste entfernen und die Partie mit den spielfähigen Teams fortsetzen. Teams unter zwei Mitgliedern SHALL keine neuen Versuche beginnen. Bereits abgegebene Tipps und ihre Hinweise bleiben bewertbar. Geht der Ratende nach der Zuteilung, SHALL der Server dessen noch offenen Versuch überspringen, da die anderen Teammitglieder den Zielbegriff sehen konnten. Fällt der Host aus, SHALL die Partie abgebrochen werden.
+
+#### Scenario: Ein Team kann nach dem Gastabgang nicht mehr raten
+
+- **WHEN** ein Mitglied eines Zweierteams während der Hinweissammlung die Verbindung verliert und ein anderes Team noch spielfähig ist
+- **THEN** kann das andere Team seine Hinweise und seinen Tipp abgeben und der Host kann den Versuch bewerten und die Partie fortsetzen oder regulär beenden.
 
 ### Requirement: Ein Host-Urteil für den gesamten Teamversuch
 

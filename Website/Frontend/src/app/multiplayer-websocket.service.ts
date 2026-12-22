@@ -63,16 +63,14 @@ export interface MultiplayerRoomState {
   saveError: string | null;
   clueRevision?: number;
   justOne?: {
-    phase: 'NUMBER' | 'CLUES' | 'GUESS' | 'WAITING' | 'DECISION' | 'RESULT';
+    phase: 'CLUES' | 'GUESS' | 'WAITING' | 'DECISION' | 'RESULT';
     guesser: string | null;
     round: number;
-    potSize: number;
-    takenNumbers: number[];
-    drawTeam: number | null;
     reviewTeam?: number | null;
     clueGivers?: number;
     team: number | null;
     submittedTeams: number;
+    roundTeams?: number;
     reviewId: string | null;
     number: number | null;
     word?: string;

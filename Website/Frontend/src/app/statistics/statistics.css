@@ -90,6 +90,12 @@ button {
 .filters {
   align-items: end;
 }
+.statistics-page .date-reset:disabled {
+  cursor: default;
+}
+.unassigned-history {
+  margin-top: 0.5rem;
+}
 .notice {
   background: var(--app-lavender);
   padding: 1rem;
@@ -133,13 +139,23 @@ select:focus-visible {
 }
 .selected {
   background: #eaf7ff;
-  outline: 2px solid #004b8a;
+}
+.history-row[hidden] {
+  display: none;
+}
+.history-row > td {
+  padding: 0.75rem;
+  background: #eef4fa;
 }
 .details {
   background: #f6fbff;
-  padding: 1.5rem;
-  margin-top: 2rem;
-  border-radius: 14px;
+  border: 1px solid var(--app-border);
+}
+.details h3 {
+  margin-top: 0;
+}
+.details .table-wrap {
+  border: 1px solid var(--app-border);
 }
 .table-wrap {
   overflow: auto;

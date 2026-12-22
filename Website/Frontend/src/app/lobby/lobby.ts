@@ -196,9 +196,6 @@ export class Lobby implements OnInit, OnDestroy {
     const room = this.room();
     if (room) await this.run(() => this.multiplayer.retrySave(room.code));
   }
-  clueCardNumbers(size: number): number[] {
-    return Array.from({ length: size }, (_, index) => index + 1);
-  }
 
   submitClues(): void {
     const first = this.clueDraft().trim();
@@ -211,8 +208,6 @@ export class Lobby implements OnInit, OnDestroy {
     if (room?.phase !== 'PLAYING' || !room.justOne) return null;
     const turn = room.justOne;
     switch (turn.phase) {
-      case 'NUMBER':
-        return turn.drawTeam;
       case 'DECISION':
         return turn.reviewTeam ?? null;
       case 'CLUES':

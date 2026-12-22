@@ -97,6 +97,64 @@ describe('Klassenstatistik', () => {
     expect(component.classSummaries()[0].students).toHaveLength(3);
   });
 
+  it('opens the history directly below its student and closes it from the same button', async () => {
+    const view = fixture.nativeElement as HTMLElement;
+    const row = view.querySelector('[aria-label="Klasse 5BHITM"] tbody tr')!;
+    const button = row.querySelector('button')!;
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    button.click();
+    await fixture.whenStable();
+    const history = row.nextElementSibling as HTMLElement;
+    expect(history.id).toBe(button.getAttribute('aria-controls'));
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(history.hidden).toBe(false);
+    expect(history.textContent).toContain('Spielverlauf · Anna');
+    expect(history.textContent).toContain('15 Punkte');
+    button.click();
+    await fixture.whenStable();
+    expect(history.hidden).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('resets the date without clearing the class or open history', async () => {
+    component.selectClass('5BHITM');
+    component.studentId.set('anna');
+    component.since.set('2026-11-01');
+    await fixture.whenStable();
+    const view = fixture.nativeElement as HTMLElement;
+    const reset = view.querySelector<HTMLButtonElement>('.date-reset')!;
+    expect(view.querySelector('.details')?.textContent).toContain('10 Punkte');
+    reset.click();
+    await fixture.whenStable();
+    expect(view.querySelector<HTMLInputElement>('input[type=date]')?.value).toBe('');
+    expect(component.schoolClass()).toBe('5BHITM');
+    expect(component.totalPoints()).toBe(25);
+    expect(view.querySelector('.details')?.textContent).toContain('15 Punkte');
+    expect(reset.disabled).toBe(true);
+    expect(api.request).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains why only one assigned class is present even with unassigned accounts', async () => {
+    api.request.mockResolvedValue(students().filter((student) => student.schoolClass !== '4AHITM'));
+    await component.load();
+    await fixture.whenStable();
+    const view = fixture.nativeElement as HTMLElement;
+    expect(view.textContent).toContain('5BHITM ist derzeit die einzige Klasse mit zugeordneten Schülerkonten.');
+    expect(view.querySelector('[aria-label="Klasse Ohne Klasse"] .assignment')).not.toBeNull();
+  });
+
+  it('counts a session on the same local calendar day shown in the history', () => {
+    const finishedAt = new Date(2026, 11, 21, 0, 15);
+    // The same instant can have a different date prefix on the wire.
+    const shifted = new Date(finishedAt.getTime() - 12 * 3_600_000);
+    const wireTimestamp = shifted.toISOString().slice(0, -1) + '-12:00';
+    const student = { ...students()[0], plays: [play('after-midnight', 4, wireTimestamp)] };
+    component.since.set('2026-12-21');
+    expect(component.points(student)).toBe(4);
+    component.since.set('2026-12-22');
+    expect(component.points(student)).toBe(0);
+  });
+
   it('persists a missing class and moves all existing points into the new class', async () => {
     component.selectClass(component.unassignedClass);
     const student = component.filtered()[0];

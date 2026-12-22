@@ -18,7 +18,7 @@ import { ApiService } from '../api.service';
 import { AiJob, AiJobsService, AiPdfSelection, isActiveJob, readPdfBase64 } from '../ai-jobs.service';
 import { AiJobProgress } from '../ai-jobs/ai-job-progress';
 import { Game, Question, Smart10Mode } from '../model/game.model';
-import { CLUE_JAM_WORD_COUNT, parseGameCsv, csvTemplate } from '../game-csv';
+import { parseGameCsv, csvTemplate } from '../game-csv';
 
 const subjectTags: Readonly<Record<string, readonly string[]>> = {
   Informatik: ['Programmieren', 'Python', 'Algorithmen', 'Datenbanken'],
@@ -432,11 +432,12 @@ export class CreateGame implements OnInit {
   }
 
   questionComplete(question: Question): boolean {
-    const count = this.justOne ? question.antwortmoeglichkeiten.length : question.karten?.length;
+    if (this.justOne) return this.completedCards(question) > 0;
+    const count = question.karten?.length;
     return (
       !!question.frage.trim() &&
-      count === this.aiItemCount &&
-      this.completedCards(question) === this.aiItemCount
+      count === 12 &&
+      this.completedCards(question) === 12
     );
   }
 
@@ -483,10 +484,6 @@ export class CreateGame implements OnInit {
 
   get supportsAi(): boolean {
     return this.justOne || this.smart10Mode === 'TRUE_FALSE';
-  }
-
-  get aiItemCount(): number {
-    return this.justOne ? CLUE_JAM_WORD_COUNT : 12;
   }
 
   get draftJobs(): AiJob[] {
@@ -982,8 +979,17 @@ export class CreateGame implements OnInit {
 
   private withClueJamWordSlots(question: Question): Question {
     const options = question.antwortmoeglichkeiten.map((option) => ({ ...option }));
-    while (options.length < CLUE_JAM_WORD_COUNT) options.push({ text: '', ist_richtig: false });
     return { ...question, antwortmoeglichkeiten: options };
+  }
+
+  addClueWord(question: Question): void {
+    question.antwortmoeglichkeiten.push({ text: '', ist_richtig: false });
+    this.markEdited();
+  }
+
+  removeClueWord(question: Question, index: number): void {
+    question.antwortmoeglichkeiten.splice(index, 1);
+    this.markEdited();
   }
 
   editSelectedClueCards(): void {
@@ -1015,7 +1021,7 @@ export class CreateGame implements OnInit {
       modus: this.justOne ? undefined : this.smart10Mode,
       frage: '',
       antwortmoeglichkeiten: this.justOne
-        ? Array.from({ length: CLUE_JAM_WORD_COUNT }, () => ({ text: '', ist_richtig: false }))
+        ? [{ text: '', ist_richtig: false }]
         : [],
       karten: this.justOne
         ? undefined
@@ -1252,10 +1258,15 @@ export class CreateGame implements OnInit {
       fach: this.subject,
       tags: this.selectedTags,
     };
+    const questions = (this.justOne ? this.reviewQuestions.map((question) => ({
+      ...question,
+      frage: question.frage.trim(),
+      antwortmoeglichkeiten: question.antwortmoeglichkeiten.filter((option) => option.text.trim()),
+    })) : this.reviewQuestions);
     try {
       if (this.editingGame) {
         this.saved = await this.games.updateGame(this.editingGame.id, {
-          ...(this.legacyEdit ? { metadataOnly: true } : { ...this.editingGame, fragen: this.questions }),
+          ...(this.legacyEdit ? { metadataOnly: true } : { ...this.editingGame, fragen: questions }),
           ...fields,
           status: this.isPublic
             ? 'PUBLIC'
@@ -1267,7 +1278,7 @@ export class CreateGame implements OnInit {
         this.saved = await this.games.copyGame(this.loadedCopyId, {
           ...fields,
           status: this.isPublic ? 'PUBLIC' : 'PRIVATE',
-          fragen: this.questions,
+          fragen: questions,
         });
       } else {
         this.saved = await this.games.createGame({
@@ -1276,7 +1287,7 @@ export class CreateGame implements OnInit {
           spiel_typ: this.justOne ? 'JustOne' : 'Smart10',
           zweige: [],
           status: this.isPublic ? 'PUBLIC' : 'PRIVATE',
-          fragen: this.reviewQuestions.map((q) => ({
+          fragen: questions.map((q) => ({
             ...q,
             id: undefined,
             karten: q.karten?.map((c) => ({ ...c, id: undefined })),

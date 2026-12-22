@@ -228,14 +228,13 @@ class PdfSmart10StreamHttpTest {
             var game = mapper.createObjectNode().put("name", "Mit PDF-Auftrag").put("spiel_typ", "JustOne")
                     .put("status", "PRIVATE").put("aiDraftId", submission.draftId());
             game.putArray("aiImportedJobIds").add(id);
-            var options = game.putArray("fragen").addObject().put("typ", "JUST_ONE").put("frage", "Thema")
+            var options = game.putArray("fragen").addObject().put("typ", "JUST_ONE")
                     .putArray("antwortmoeglichkeiten");
-            for (int i = 0; i < 5; i++) options.addObject().put("text", "Wort " + i);
             given().contentType("application/json").body(game.toString()).post("/api/games").then().statusCode(400);
             var afterFailure = given().get(detail).then().statusCode(200).extract();
             assertNull(afterFailure.path("gameId"));
             assertEquals(false, afterFailure.path("applied"));
-            options.addObject().put("text", "Wort sechs");
+            options.addObject().put("text", "Ein Begriff");
             var created = given().contentType("application/json").body(game.toString()).post("/api/games").then()
                     .statusCode(201).extract();
             String gameId = created.path("id");

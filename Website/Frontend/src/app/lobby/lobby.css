@@ -636,9 +636,6 @@ small {
   text-transform: uppercase;
 }
 
-.design-page .clue-cards {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
-}
 
 .clue-board .clue-status,
 .clue-controls .clue-status {
@@ -801,14 +798,6 @@ small {
   background: var(--app-navy);
   color: #fff;
 }
-.clue-board[data-phase='NUMBER'] .clue-cards {
-  margin-top: 0.85rem;
-}
-.clue-cards small {
-  margin: 0;
-  color: inherit;
-  opacity: 1;
-}
 .clue-inputs {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
@@ -880,10 +869,6 @@ small {
   background: color-mix(in srgb, var(--clue-accent) 11%, white);
 }
 
-.multiplayer-page.clue-team-accent .clue-cards .brain-card:not(.resolved) {
-  border-color: var(--clue-accent);
-  background: color-mix(in srgb, var(--clue-accent) 10%, white);
-}
 
 .multiplayer-page.clue-team-accent .clue-finished {
   background: color-mix(in srgb, var(--clue-accent) 7%, white);

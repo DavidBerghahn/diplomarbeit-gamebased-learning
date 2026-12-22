@@ -6,16 +6,16 @@ Bei Clue Jam wartet jedes Team aktuell auf den vollständigen Zug des vorherigen
 
 ## What Changes
 
-- Pro Runde stehen sechs verdeckte Begriffe zur Auswahl. Die Ratenden wählen in Teamreihenfolge aus dem gemeinsamen Pot. Jede Karte ist pro Runde nur einmal verfügbar.
+- Pro Runde erhält jedes Team automatisch einen anderen Zufallsbegriff aus dem gemeinsamen Pool der gesamten Partie.
 - Nach der Kartenauswahl sammeln alle Teams parallel Hinweise und geben je einen Tipp ab. Fertige Teams warten auf die übrigen Teams.
 - Erst nach allen Tipps sieht der Host die Versuche einzeln in Teamreihenfolge. Pro Versuch sieht er Zielbegriff, Hinweise und Tipp zusammen und entscheidet einmal zwischen gültig und ungültig. Ein ungültiger Versuch bringt keinen Punkt.
-- **BREAKING** für das Inhaltsformat: Neue oder bearbeitete Karten und CSV-Importe benötigen sechs Begriffe. Bestehende Karten mit fünf Begriffen bleiben für bis zu fünf Teams spielbar und lassen sich im Editor ergänzen.
+- Begriffskarten und CSV-Importe erlauben variable Begriffsanzahlen und optionale Kategorien. Bestehende Spiele verwenden ihre vorhandenen Begriffe als Pool.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `clue-jam-parallel-rounds`: Gemeinsamer Pot, getrennte Teamzüge und anschließende Host-Bewertung.
+- `clue-jam-parallel-rounds`: Gemeinsamer Begriffspool, getrennte Teamzüge und anschließende Host-Bewertung.
 
 ### Modified Capabilities
 

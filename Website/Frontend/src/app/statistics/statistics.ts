@@ -152,7 +152,10 @@ export class Statistics implements OnInit {
     }
   }
   plays(student: Student): Play[] {
-    return student.plays.filter((p) => !this.since() || p.finishedAt.slice(0, 10) >= this.since());
+    const since = this.since();
+    if (!since) return student.plays;
+    const startOfDay = new Date(`${since}T00:00:00`).getTime();
+    return student.plays.filter((play) => Date.parse(play.finishedAt) >= startOfDay);
   }
   points(student: Student): number {
     return this.plays(student).reduce((sum, p) => sum + p.score, 0);

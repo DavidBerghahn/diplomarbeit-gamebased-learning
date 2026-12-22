@@ -120,10 +120,20 @@ public class MultiplayerGameService {
             throw new IllegalArgumentException("Teams sind ungleich verteilt. Bitte umverteilen oder ausdrücklich bestätigen.");
         if (room.justOne && min < 2) throw new IllegalArgumentException("Clue Jam benötigt mindestens zwei Spieler pro Team.");
         if (room.justOne) {
+            Map<String, String> unique = new LinkedHashMap<>();
             for (JsonNode card : questions(room)) {
-                if (card.path("antwortmoeglichkeiten").size() < room.teamCount)
-                    throw new IllegalArgumentException("Dieses Clue-Jam-Spiel hat Karten mit fünf Begriffen. Ergänze im Editor einen sechsten Begriff oder spiele mit weniger Teams.");
+                for (JsonNode option : card.path("antwortmoeglichkeiten")) {
+                    String word = option.path("text").asText().strip();
+                    if (!word.isBlank()) unique.putIfAbsent(ClueJamWords.key(word), word);
+                }
             }
+            int needed = questions(room).size() * room.teamCount;
+            if (unique.size() < needed)
+                throw new IllegalArgumentException("Für diese Team- und Rundenzahl werden " + needed
+                        + " unterschiedliche Begriffe benötigt. Im Spiel sind " + unique.size() + " vorhanden.");
+            room.clueWords.clear();
+            room.clueWords.addAll(unique.values());
+            Collections.shuffle(room.clueWords);
         }
         room.teams.values().forEach(team -> team.leader = team.members.get(ThreadLocalRandom.current().nextInt(team.members.size())));
         if (room.versionId != null) {
@@ -206,20 +216,57 @@ public class MultiplayerGameService {
         connections.remove(connection.id());
         rooms.values().forEach(room -> {
             if (room.phase == Phase.FINISHED) return; // Keep the final roster and teamleaders for the summary.
-            if (room.hostId.equals(connection.id()) || room.players.containsKey(connection.id())) {
-                if (room.phase != Phase.FINISHED) {
-                    close(room, "Ein Spieler hat den Raum verlassen. Die Runde wurde abgebrochen.");
-                    return;
+            leaveActiveRoom(room, connection.id());
+        });
+    }
+
+    private void leaveActiveRoom(Room room, String connectionId) {
+        if (room.hostId.equals(connectionId)) {
+            close(room, "Der Host hat den Raum verlassen. Das Spiel wurde abgebrochen.");
+            return;
+        }
+        Player player = room.players.get(connectionId);
+        if (player == null) return;
+        if (!room.justOne && room.phase == Phase.PLAYING) {
+            close(room, "Ein Spieler hat den Raum verlassen. Das Spiel wurde abgebrochen.");
+            return;
+        }
+        room.players.remove(player.id);
+        Team team = room.teams.get(player.team);
+        team.members.remove(player.id);
+        if (player.id.equals(team.leader)) team.leader = team.members.stream().findFirst().orElse(null);
+        if (room.phase == Phase.PLAYING && !continueClueJam(room, team, player)) {
+            close(room, "Kein Clue-Jam-Team hat noch mindestens zwei Spieler. Das Spiel wurde abgebrochen.");
+            return;
+        }
+        if (room.justOne) room.clueRevision++;
+        broadcast(room);
+    }
+
+    private boolean continueClueJam(Room room, Team team, Player player) {
+        boolean playable = team.members.size() >= 2;
+        team.eliminated = !playable;
+        ClueTurn turn = room.clueTurns.get(team.number);
+        if (turn != null && turn.guess == null) {
+            if (!playable) {
+                room.clueTurns.remove(team.number);
+            } else {
+                turn.clues.remove(player.id);
+                if (player.id.equals(turn.guesser)) {
+                    // Everyone else may have seen the word. Skip this team's unfinished attempt.
+                    room.clueTurns.remove(team.number);
                 }
             }
-            Player player = room.players.remove(connection.id());
-            if (player != null) {
-                Team team = room.teams.get(player.team);
-                if (team != null) team.members.remove(player.id);
-                if (room.players.isEmpty()) rooms.remove(room.code);
-                else broadcast(room);
+        }
+        if (room.cluePhase == CluePhase.PLAY) {
+            if (room.clueTurns.isEmpty()) {
+                if (room.teams.values().stream().noneMatch(candidate -> !candidate.eliminated)) return false;
+                completeClueRound(room);
+            } else {
+                advanceCluePlay(room);
             }
-        });
+        }
+        return true;
     }
 
     private void register(WebSocketConnection connection) {
@@ -263,11 +310,14 @@ public class MultiplayerGameService {
 
     private void advance(Room room) {
         if (allCardsResolved(room) || activeTeams(room).isEmpty()) {
-            if (room.phase == Phase.PLAYING && room.questionIndex + 1 < questions(room).size() && !allTeamsEliminated(room)) {
+            if (room.questionIndex + 1 < questions(room).size()) {
                 room.questionIndex++;
                 room.resolvedCards.clear();
                 room.lastAnswer = null;
-                room.teams.values().forEach(team -> team.passed = false);
+                room.teams.values().forEach(team -> {
+                    team.passed = false;
+                    team.eliminated = false;
+                });
             } else {
                 room.phase = Phase.FINISHED;
                 room.turnDeadline = null;
@@ -303,10 +353,6 @@ public class MultiplayerGameService {
         room.teams.forEach((index, team) -> { if (!team.eliminated && !team.passed) active.add(index); });
         Collections.sort(active);
         return active;
-    }
-
-    private boolean allTeamsEliminated(Room room) {
-        return room.teams.values().stream().allMatch(team -> team.eliminated);
     }
 
     private boolean allCardsResolved(Room room) {
@@ -517,7 +563,7 @@ public class MultiplayerGameService {
         Room room = room(request);
         if (!room.hostId.equals(connection.id()) && !room.players.containsKey(connection.id()))
             throw new IllegalArgumentException("Nicht im Raum");
-        if (room.phase != Phase.FINISHED) close(room, "Der Raum wurde verlassen und geschlossen.");
+        if (room.phase != Phase.FINISHED) leaveActiveRoom(room, connection.id());
         return new LinkedHashMap<>(Map.of("closed", true));
     }
 
@@ -533,23 +579,38 @@ public class MultiplayerGameService {
     private void prepareJustOne(Room room) {
         room.clueTurns.clear();
         for (Team team : room.teams.values()) {
+            if (team.eliminated) continue;
             String guesser = team.members.get(room.questionIndex % team.members.size());
-            room.clueTurns.put(team.number, new ClueTurn(team.number, guesser, room.players.get(guesser).userId));
+            int wordIndex = room.nextClueWord++;
+            room.clueTurns.put(team.number, new ClueTurn(team.number, guesser, room.players.get(guesser).userId,
+                    wordIndex + 1, room.clueWords.get(wordIndex)));
         }
-        room.cluePhase = CluePhase.DRAW;
-        room.clueCursor = 0;
+        room.cluePhase = CluePhase.PLAY;
+    }
+
+    private void advanceCluePlay(Room room) {
+        if (room.cluePhase != CluePhase.PLAY || room.clueTurns.values().stream().anyMatch(turn -> turn.guess == null))
+            return;
+        room.cluePhase = CluePhase.REVIEW;
+        room.clueCursor = room.clueTurns.keySet().iterator().next();
+    }
+
+    private void completeClueRound(Room room) {
+        room.cluePhase = CluePhase.RESULT;
+        if (room.questionIndex + 1 == questions(room).size()) {
+            room.phase = Phase.FINISHED;
+            finish(room);
+        }
     }
 
     private Map<String,Object> justOneView(Room room, String viewer) {
         Map<String,Object> view = new LinkedHashMap<>();
         boolean host = room.hostId.equals(viewer);
         Player player = viewer == null ? null : room.players.get(viewer);
-        ClueTurn drawing = room.cluePhase == CluePhase.DRAW ? room.clueTurns.get(room.clueCursor) : null;
         ClueTurn review = host && room.cluePhase == CluePhase.REVIEW ? room.clueTurns.get(room.clueCursor) : null;
         ClueTurn own = player == null ? null : room.clueTurns.get(player.team);
-        ClueTurn shown = drawing != null ? drawing : review != null ? review : own;
+        ClueTurn shown = review != null ? review : own;
         String phase = switch (room.cluePhase) {
-            case DRAW -> "NUMBER";
             case PLAY -> own == null || own.guess != null ? "WAITING" :
                     own.clues.size() == room.teams.get(own.team).members.size() - 1 ? "GUESS" : "CLUES";
             case REVIEW -> "DECISION";
@@ -559,36 +620,32 @@ public class MultiplayerGameService {
         boolean canRevealWord = review != null || (sameTeamPlaying && !own.guesser.equals(viewer));
         view.put("phase", phase);
         view.put("round", room.questionIndex);
-        view.put("drawTeam", drawing == null ? null : drawing.team);
         view.put("team", shown == null ? null : shown.team);
         view.put("guesser", shown == null ? null : shown.guesser);
-        view.put("potSize", options(room).size());
-        view.put("takenNumbers", room.clueTurns.values().stream().map(turn -> turn.number)
-                .filter(java.util.Objects::nonNull).toList());
         view.put("reviewTeam", room.cluePhase == CluePhase.REVIEW ? room.clueCursor : null);
         view.put("clueGivers", shown == null ? 0 : room.teams.get(shown.team).members.size() - 1);
         view.put("submittedTeams", room.clueTurns.values().stream().filter(turn -> turn.guess != null).count());
+        view.put("roundTeams", room.clueTurns.size());
         view.put("number", review != null || sameTeamPlaying ? shown.number : null);
         view.put("guess", review == null ? null : review.guess);
         view.put("reviewId", review == null ? null : review.id.toString());
-        if (canRevealWord && shown.number != null)
-            view.put("word", options(room).get(shown.number - 1).path("text").asText());
+        if (canRevealWord) view.put("word", shown.word);
         view.put("submitted", sameTeamPlaying ? List.copyOf(own.clues.keySet()) : List.of());
         view.put("clues", review != null || "GUESS".equals(phase) && own.guesser.equals(viewer)
-                ? clueHints(room, shown, review != null) : List.of());
+                ? clueHints(shown, review != null) : List.of());
         view.put("attempts", room.attempts.values().stream().map(a -> Map.of(
                 "id",a.id.toString(),"team",a.team,"awarded",a.awarded,"invalidated",a.invalidated)).toList());
         return view;
     }
 
-    private List<Map<String,Object>> clueHints(Room room, ClueTurn turn, boolean includeDuplicates) {
-        Map<String,Long> counts = turn.clues.values().stream().flatMap(List::stream).collect(java.util.stream.Collectors.groupingBy(
+    private List<Map<String,Object>> clueHints(ClueTurn turn, boolean includeDuplicates) {
+        Map<String,Long> counts = turn.clues.values().stream().flatMap(clue -> clue.words().stream()).collect(java.util.stream.Collectors.groupingBy(
                 clue -> clue.toLowerCase(java.util.Locale.ROOT), java.util.stream.Collectors.counting()));
         List<Map<String,Object>> hints = new ArrayList<>();
-        turn.clues.forEach((id, words) -> words.forEach(text -> {
+        turn.clues.values().forEach(clue -> clue.words().forEach(text -> {
             boolean duplicate = counts.get(text.toLowerCase(java.util.Locale.ROOT)) > 1;
             if (includeDuplicates || !duplicate)
-                hints.add(Map.of("player", room.players.get(id).name, "text", text, "duplicate", duplicate));
+                hints.add(Map.of("player", clue.playerName(), "text", text, "duplicate", duplicate));
         }));
         return hints;
     }
@@ -620,26 +677,11 @@ public class MultiplayerGameService {
         ClueTurn own = player == null ? null : room.clueTurns.get(player.team);
         String text = request.path("text").isTextual() ? request.path("text").textValue().trim() : "";
         switch (action) {
-            case "number" -> {
-                if (room.cluePhase != CluePhase.DRAW || own == null || own.team != room.clueCursor
-                        || !own.guesser.equals(connection.id()))
-                    throw new IllegalArgumentException("Nur der Ratende des ziehenden Teams wählt eine Karte.");
-                JsonNode number = request.path("number");
-                int selected = number.isIntegralNumber() && number.canConvertToInt() ? number.intValue() : 0;
-                if (selected < 1 || selected > options(room).size()
-                        || room.clueTurns.values().stream().anyMatch(turn -> java.util.Objects.equals(turn.number, selected)))
-                    throw new IllegalArgumentException("Wähle eine freie verdeckte Karte.");
-                own.number = selected;
-                if (++room.clueCursor == room.teamCount) {
-                    room.cluePhase = CluePhase.PLAY;
-                    room.clueCursor = 0;
-                }
-            }
             case "clue" -> {
                 if (room.cluePhase != CluePhase.PLAY || own == null || own.guesser.equals(connection.id())
                         || own.guess != null || own.clues.containsKey(connection.id()))
                     throw new IllegalArgumentException("Du kannst deine Hinweise nur einmal abgeben.");
-                own.clues.put(connection.id(), readClueWords(request, text));
+                own.clues.put(connection.id(), new Clue(player.name, readClueWords(request, text)));
             }
             case "guess" -> {
                 if (room.cluePhase != CluePhase.PLAY || own == null || !own.guesser.equals(connection.id())
@@ -647,10 +689,7 @@ public class MultiplayerGameService {
                     throw new IllegalArgumentException("Der Ratende kann tippen, sobald alle Hinweise seines Teams vorliegen.");
                 if (text.isBlank() || text.length() > 160) throw new IllegalArgumentException("Antwort fehlt");
                 own.guess = text;
-                if (room.clueTurns.values().stream().allMatch(turn -> turn.guess != null)) {
-                    room.cluePhase = CluePhase.REVIEW;
-                    room.clueCursor = 0;
-                }
+                advanceCluePlay(room);
             }
             case "judge" -> {
                 ClueTurn turn = room.clueTurns.get(room.clueCursor);
@@ -661,17 +700,17 @@ public class MultiplayerGameService {
                 boolean correct = request.path("correct").booleanValue();
                 room.attempts.put(turn.id, new Attempt(turn.id, turn.team, correct, turn.guesserUserId));
                 if (correct) room.teams.get(turn.team).points++;
-                if (++room.clueCursor == room.teamCount) {
-                    room.cluePhase = CluePhase.RESULT;
-                    if (room.questionIndex + 1 == questions(room).size()) {
-                        room.phase = Phase.FINISHED;
-                        finish(room);
-                    }
-                }
+                var next = room.clueTurns.keySet().stream().filter(team -> team > turn.team).findFirst();
+                if (next.isPresent()) room.clueCursor = next.get();
+                else completeClueRound(room);
             }
             case "next" -> {
                 if (!host || room.cluePhase != CluePhase.RESULT)
                     throw new IllegalArgumentException("Der Host startet die nächste Karte nach der Auswertung.");
+                if (room.teams.values().stream().noneMatch(team -> !team.eliminated)) {
+                    close(room, "Kein Clue-Jam-Team hat noch mindestens zwei Spieler. Das Spiel wurde abgebrochen.");
+                    throw new IllegalStateException("Kein spielfähiges Team mehr");
+                }
                 room.questionIndex++;
                 prepareJustOne(room);
             }
@@ -694,21 +733,26 @@ public class MultiplayerGameService {
         return List.copyOf(words);
     }
 
-    private enum CluePhase { DRAW, PLAY, REVIEW, RESULT }
+    private enum CluePhase { PLAY, REVIEW, RESULT }
+
+    private record Clue(String playerName, List<String> words) { }
 
     private static final class ClueTurn {
         final UUID id = UUID.randomUUID();
         final int team;
         final String guesser;
         final UUID guesserUserId;
-        final Map<String,List<String>> clues = new LinkedHashMap<>();
-        Integer number;
+        final int number;
+        final String word;
+        final Map<String,Clue> clues = new LinkedHashMap<>();
         String guess;
 
-        ClueTurn(int team, String guesser, UUID guesserUserId) {
+        ClueTurn(int team, String guesser, UUID guesserUserId, int number, String word) {
             this.team = team;
             this.guesser = guesser;
             this.guesserUserId = guesserUserId;
+            this.number = number;
+            this.word = word;
         }
     }
 
@@ -786,8 +830,10 @@ public class MultiplayerGameService {
         String hostNameEffect;
         boolean privateGame;
         UUID ownerId;
-        CluePhase cluePhase = CluePhase.DRAW;
+        CluePhase cluePhase = CluePhase.PLAY;
         int clueCursor;
+        int nextClueWord;
+        final List<String> clueWords = new ArrayList<>();
         long clueRevision;
         final Map<Integer,ClueTurn> clueTurns = new LinkedHashMap<>();
         final Map<UUID,Attempt> attempts = new LinkedHashMap<>();

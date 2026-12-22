@@ -106,15 +106,10 @@ class JustOnePublicReadTest {
         com.fasterxml.jackson.databind.node.ObjectNode edited = (com.fasterxml.jackson.databind.node.ObjectNode)
                 mapper.readTree(editable);
         edited.put("name", "Bearbeitetes Just One");
-        io.restassured.RestAssured.given().contentType("application/json").body(edited.toString())
-                .put("/api/games/{id}", saved.id).then().statusCode(400);
-        var beforeCopies = games.findAll().size();
-        io.restassured.RestAssured.given().contentType("application/json").body(edited.toString())
-                .post("/api/games/{id}/copy", saved.id).then().statusCode(400);
-        assertEquals(beforeCopies, games.findAll().size());
         String legacy = io.restassured.RestAssured.given()
                 .post("/api/games/{id}/copy", saved.id).then().statusCode(200).extract().asString();
         assertEquals(5, mapper.readTree(legacy).path("fragen").get(0).path("antwortmoeglichkeiten").size());
+        ((com.fasterxml.jackson.databind.node.ObjectNode) edited.path("fragen").get(0)).remove("frage");
         ((com.fasterxml.jackson.databind.node.ArrayNode) edited.path("fragen").get(0).path("antwortmoeglichkeiten"))
                 .addObject().put("text", "Sechs");
         io.restassured.RestAssured.given().contentType("application/json").body(edited.toString())

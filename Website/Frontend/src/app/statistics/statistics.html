@@ -31,6 +31,14 @@
         [ngModel]="since()"
         (ngModelChange)="since.set($event)"
     /></label>
+    <button
+      type="button"
+      class="design-button design-button--secondary date-reset"
+      (click)="since.set('')"
+      [disabled]="!since()"
+    >
+      Datum zurücksetzen
+    </button>
     <button type="button" class="design-button" (click)="load()" [disabled]="loading()">
       <app-icon name="refresh" /> Aktualisieren
     </button>
@@ -60,6 +68,18 @@
   @if (loading()) {
     <p role="status">Statistik wird geladen …</p>
   } @else if (!error()) {
+    @if (canAssignClasses() && assignableClasses().length <= 1) {
+      <p class="hint">
+        @if (assignableClasses().length === 1) {
+          {{ assignableClasses()[0] }} ist derzeit die einzige Klasse mit zugeordneten
+          Schülerkonten.
+        } @else {
+          Derzeit sind keine Schülerkonten einer Klasse zugeordnet.
+        }
+        Weitere Klassen erscheinen, sobald sich Schüler daraus angemeldet haben und einer Klasse
+        zugeordnet sind.
+      </p>
+    }
     <section class="overview" aria-label="Zusammenfassung der Auswahl">
       <div>
         <span>{{ schoolClass() || (canAssignClasses() ? 'Alle Klassen' : 'Eigene Klasse') }}</span
@@ -105,7 +125,7 @@
                 <th scope="col">
                   {{
                     group.name === unassignedClass && canAssignClasses()
-                      ? 'Klassenzuordnung'
+                      ? 'Zuordnung und Verlauf'
                       : 'Verlauf'
                   }}
                 </th>
@@ -113,7 +133,8 @@
             </thead>
             <tbody>
               @for (student of group.students; track student.id) {
-                <tr [class.selected]="studentId() === student.id">
+                @let expanded = selected()?.id === student.id;
+                <tr [class.selected]="expanded">
                   <th scope="row">
                     <app-player-name [name]="student.name" [effect]="student.nameEffect" />
                   </th>
@@ -139,15 +160,72 @@
                           {{ assigning() === student.id ? 'Speichert …' : 'Zuordnen' }}
                         </button>
                       </form>
-                    } @else {
-                      <button
-                        type="button"
-                        class="design-button design-button--secondary"
-                        [attr.aria-pressed]="studentId() === student.id"
-                        (click)="studentId.set(studentId() === student.id ? '' : student.id)"
+                    }
+                    <button
+                      type="button"
+                      class="design-button design-button--secondary"
+                      [class.unassigned-history]="
+                        group.name === unassignedClass && canAssignClasses()
+                      "
+                      [attr.aria-expanded]="expanded"
+                      [attr.aria-controls]="'history-' + student.id"
+                      (click)="studentId.set(expanded ? '' : student.id)"
+                    >
+                      Spielverlauf
+                    </button>
+                  </td>
+                </tr>
+                <tr class="history-row" [id]="'history-' + student.id" [hidden]="!expanded">
+                  <td colspan="4">
+                    @if (expanded) {
+                      <section
+                        class="details"
+                        [attr.aria-labelledby]="'history-title-' + student.id"
                       >
-                        Spielverlauf
-                      </button>
+                        <h3 [id]="'history-title-' + student.id">
+                          Spielverlauf · {{ student.name }}
+                        </h3>
+                        <p>
+                          <strong>{{ points(student) | number: '1.0-0' }} Punkte</strong> ·
+                          {{ plays(student).length }} Spiele im gewählten Zeitraum
+                        </p>
+                        <h4>Spiele nach Häufigkeit</h4>
+                        @for (entry of frequencies(student); track entry.id) {
+                          <p>{{ gameTitleLabel(entry.name) }} · {{ entry.count }} Mal</p>
+                        }
+                        <div class="table-wrap">
+                          <table>
+                            <thead>
+                              <tr>
+                                <th scope="col">Spiel</th>
+                                <th scope="col">Modus</th>
+                                <th scope="col">Abgeschlossen</th>
+                                <th scope="col">Punkte</th>
+                                <th scope="col">Mitspieler</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              @for (play of plays(student); track play.sessionId) {
+                                <tr>
+                                  <td>{{ gameTitleLabel(play.game) }}</td>
+                                  <td>
+                                    {{ play.mode === 'SINGLEPLAYER' ? 'Solo' : 'Multiplayer' }}
+                                  </td>
+                                  <td>{{ play.finishedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
+                                  <td>{{ play.score }}</td>
+                                  <td>{{ play.players.join(', ') }}</td>
+                                </tr>
+                              } @empty {
+                                <tr>
+                                  <td colspan="5">
+                                    Noch keine abgeschlossenen Spiele im Zeitraum.
+                                  </td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                        </div>
+                      </section>
                     }
                   </td>
                 </tr>
@@ -166,49 +244,5 @@
         <option [value]="name"></option>
       }
     </datalist>
-  }
-  @if (selected(); as student) {
-    <section class="details">
-      <h2>
-        <app-player-name [name]="student.name" [effect]="student.nameEffect" /> ·
-        {{ student.schoolClass }}
-      </h2>
-      <p>
-        <strong>{{ points(student) | number: '1.0-0' }} Punkte</strong> ·
-        {{ plays(student).length }} Spiele im gewählten Zeitraum
-      </p>
-      <h3>Welche Spiele wurden wie oft gespielt?</h3>
-      @for (entry of frequencies(student); track entry.id) {
-        <p>{{ gameTitleLabel(entry.name) }} · {{ entry.count }} Mal</p>
-      }
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Spiel</th>
-              <th scope="col">Modus</th>
-              <th scope="col">Abgeschlossen</th>
-              <th scope="col">Punkte</th>
-              <th scope="col">Mitspieler</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (play of plays(student); track play.sessionId) {
-              <tr>
-                <td>{{ gameTitleLabel(play.game) }}</td>
-                <td>{{ play.mode === 'SINGLEPLAYER' ? 'Solo' : 'Multiplayer' }}</td>
-                <td>{{ play.finishedAt | date: 'dd.MM.yyyy HH:mm' }}</td>
-                <td>{{ play.score }}</td>
-                <td>{{ play.players.join(', ') }}</td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="5">Noch keine abgeschlossenen Spiele im Zeitraum.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
   }
 </main>

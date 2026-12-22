@@ -37,9 +37,12 @@ describe('CSV game import', () => {
     const singleQuestion = csvTemplate('TRUE_FALSE').split('\r\n').slice(0, 13).join('\r\n');
     expect(parseGameCsv(singleQuestion, false)).toHaveLength(1);
   });
-  it('requires a sixth term in a Clue Jam CSV', () => {
+  it('accepts Clue Jam cards of different sizes and an empty category', () => {
     const fiveTerms = csvTemplate('JUST_ONE').split('\r\n').slice(0, -1).join('\r\n');
-    expect(() => parseGameCsv(fiveTerms, true)).toThrow(/Küche.*5 von 6 benötigten Begriffe/);
+    expect(parseGameCsv(fiveTerms, true).map((card) => card.antwortmoeglichkeiten.length)).toEqual([6, 5]);
+    const unnamed = parseGameCsv('question;mode;position;text;solution\n;JUST_ONE;1;Mathe;', true);
+    expect(unnamed[0].frage).toBe('');
+    expect(unnamed[0].antwortmoeglichkeiten).toEqual([{ text: 'Mathe', ist_richtig: false }]);
   });
   it('supports quoted delimiters, escaped quotes, and multiline text', () => {
     const csv = csvTemplate('TRUE_FALSE').replace(

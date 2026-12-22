@@ -64,7 +64,7 @@ describe('Lobby', () => {
       sessionId: null,
       saveError: null,
       justOne: {
-        phase: 'NUMBER',
+        phase: 'CLUES',
         guesser: 'guesser',
         number: null,
         clues: [],
@@ -72,9 +72,6 @@ describe('Lobby', () => {
         guess: null,
         attempts: [],
         round: 0,
-        potSize: 6,
-        takenNumbers: [2],
-        drawTeam: 0,
         team: 0,
         submittedTeams: 0,
         reviewId: null,
@@ -84,13 +81,12 @@ describe('Lobby', () => {
     fixture.detectChanges();
   }
 
-  it('shows six positions and prevents selecting a taken card', () => {
-    showClueJam({});
-    const cards: NodeListOf<HTMLButtonElement> =
-      fixture.nativeElement.querySelectorAll('.clue-cards button');
-    expect(cards).toHaveLength(6);
-    expect(cards[1].disabled).toBe(true);
-    expect(cards[5].disabled).toBe(false);
+  it('starts on clues with the assigned card number and no manual card selection', () => {
+    showClueJam({ number: 2 });
+    const board = fixture.nativeElement.querySelector('.clue-board');
+    expect(board.textContent).toContain('Hinweise sammeln');
+    expect(board.querySelector('.clue-words').textContent).toContain('2');
+    expect(board.querySelector('.clue-cards')).toBeNull();
   });
 
   it('waits after a tip and sends the current review ID with the host verdict', async () => {
@@ -102,7 +98,6 @@ describe('Lobby', () => {
     showClueJam(
       {
         phase: 'DECISION',
-        drawTeam: null,
         team: 1,
         guesser: 'other',
         reviewId: 'attempt',

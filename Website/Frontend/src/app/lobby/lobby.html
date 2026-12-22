@@ -103,9 +103,6 @@
           <div class="brain-round-counter clue-round-stage">
             <strong>
               @switch (r.justOne?.phase) {
-                @case ('NUMBER') {
-                  Kartenauswahl
-                }
                 @case ('CLUES') {
                   Hinweise
                 }
@@ -341,6 +338,7 @@
         }
         @if (r.justOne; as j) {
           @if (clueGame && r.phase === 'PLAYING') {
+            @let roundTeams = j.roundTeams ?? r.teams.length;
             @let isGuesser = j.guesser !== null && multiplayer.connectionId === j.guesser;
             @let canGiveClue =
               j.team !== null &&
@@ -349,14 +347,11 @@
               !j.submitted.includes(multiplayer.connectionId || '');
             <section class="board-card brain-board clue-board" [attr.data-phase]="j.phase">
               <nav class="clue-progress" aria-label="Rundenphasen">
-                <span [attr.aria-current]="j.phase === 'NUMBER' ? 'step' : null"
-                  >Karten ziehen</span
-                >
                 <span
                   [attr.aria-current]="
                     j.phase === 'CLUES' ||
                     j.phase === 'GUESS' ||
-                    (j.phase === 'WAITING' && j.submittedTeams < r.teams.length)
+                    (j.phase === 'WAITING' && j.submittedTeams < roundTeams)
                       ? 'step'
                       : null
                   "
@@ -369,59 +364,16 @@
                   >Auswertung</span
                 >
               </nav>
-              @let shownTeam = activeClueTeam();
-              @if (shownTeam !== null) {
-                <div class="brain-turn" [style.--team-color]="teamColor(shownTeam)">
-                  Team {{ shownTeam + 1 }}
-                  @if (j.guesser && j.team === shownTeam) {
-                    · {{ playerName(j.guesser) }}
-                  }
-                </div>
-              }
-
-              @if (j.phase === 'NUMBER' && r.phase === 'PLAYING') {
-                <h2>
-                  {{ isGuesser ? 'Du ziehst' : 'Team ' + ((j.drawTeam ?? 0) + 1) + ' zieht' }}
-                </h2>
-                <p class="clue-status" role="status">
-                  {{ j.takenNumbers.length }} / {{ r.teams.length }} Teams haben gezogen
-                </p>
-                <div class="brain-cards clue-cards">
-                  @for (n of clueCardNumbers(j.potSize); track n) {
-                    <button
-                      type="button"
-                      class="brain-card"
-                      [class.resolved]="j.takenNumbers.includes(n)"
-                      [disabled]="
-                        busy() ||
-                        !isGuesser ||
-                        currentPlayer()?.team !== j.drawTeam ||
-                        j.takenNumbers.includes(n)
-                      "
-                      [attr.aria-label]="
-                        'Verdeckte Karte ' +
-                        n +
-                        (j.takenNumbers.includes(n) ? ', bereits gezogen' : '')
-                      "
-                      (click)="justOne('number', { number: n })"
-                    >
-                      <span class="brain-card-number">{{ n }}</span>
-                      @if (j.takenNumbers.includes(n)) {
-                        <small>Gezogen</small>
-                      }
-                    </button>
-                  }
-                </div>
-              } @else if (j.phase === 'WAITING' || (j.phase === 'DECISION' && !j.reviewId)) {
+              @if (j.phase === 'WAITING' || (j.phase === 'DECISION' && !j.reviewId)) {
                 <h2>
                   {{
-                    j.submittedTeams === r.teams.length
+                    j.submittedTeams === roundTeams
                       ? 'Der Host bewertet'
                       : 'Warten auf die Tipps'
                   }}
                 </h2>
                 <p class="clue-status" role="status">
-                  {{ j.submittedTeams }} von {{ r.teams.length }} Teams haben getippt.
+                  {{ j.submittedTeams }} von {{ roundTeams }} Teams haben getippt.
                 </p>
               } @else if (j.phase === 'RESULT') {
                 <h2>Runde ausgewertet</h2>
@@ -647,7 +599,7 @@
                 @if (r.phase !== 'LOBBY') {
                   <em>{{
                     team.eliminated
-                      ? 'ausgeschieden'
+                      ? clueGame ? 'zu wenige Spieler' : 'für diese Frage ausgeschieden'
                       : team.passed
                         ? 'für diese Runde ausgesetzt'
                         : r.phase === 'FINISHED'
@@ -655,9 +607,7 @@
                             ? 'Siegerteam'
                             : 'beendet'
                           : clueGame
-                            ? r.justOne?.phase === 'NUMBER' && team.number === r.justOne?.drawTeam
-                              ? 'zieht eine Karte'
-                              : r.justOne?.phase === 'DECISION' &&
+                            ? r.justOne?.phase === 'DECISION' &&
                                   team.number === r.justOne?.reviewTeam
                                 ? 'wird bewertet'
                                 : team.number === activeClueTeam()
