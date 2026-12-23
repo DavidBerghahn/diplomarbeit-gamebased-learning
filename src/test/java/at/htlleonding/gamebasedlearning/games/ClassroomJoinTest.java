@@ -15,6 +15,7 @@ import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotAuthorizedException;
 import jakarta.ws.rs.core.HttpHeaders;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -34,6 +35,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
@@ -113,6 +115,23 @@ class ClassroomJoinTest {
         }
     }
 
+    @Test
+    void newerLobbyBroadcastBeforeJoinReplyIsRetained() throws Exception {
+        var client = new Client(null, new LinkedBlockingQueue<>(), new AtomicReference<>());
+        var full = mapper.createObjectNode().put("type", "room_state");
+        var fullState = full.putObject("data").put("roomRevision", 3).putArray("players");
+        fullState.addObject().put("name", "first");
+        fullState.addObject().put("name", "second");
+        var reply = mapper.createObjectNode().put("type", "room_state").put("requestId", "join-request");
+        reply.putObject("data").put("roomRevision", 2).putArray("players").addObject().put("name", "first");
+        client.messages().add(full.toString());
+        client.messages().add(reply.toString());
+
+        receive(client, entry -> "join-request".equals(entry.path("requestId").asText()), "join reply");
+        assertRoster(client, Set.of("first", "second"));
+        assertEquals(3, client.latestRoomState().get().path("data").path("roomRevision").asInt());
+    }
+
     private String ticket(HttpClient http, String name) throws Exception {
         String value = api(http, name, "/api/smart10/ws-ticket", "POST").path("ticket").asText();
         assertFalse(value.isBlank(), "No ticket returned for " + name);
@@ -128,7 +147,8 @@ class ClassroomJoinTest {
         return mapper.readTree(result.body());
     }
 
-    private record Client(WebSocket socket, BlockingQueue<String> messages) {}
+    private record Client(WebSocket socket, BlockingQueue<String> messages,
+                          AtomicReference<JsonNode> latestRoomState) {}
 
     private Client openSocket(HttpClient http, BlockingQueue<WebSocket> sockets) throws Exception {
         var messages = new LinkedBlockingQueue<String>();
@@ -148,7 +168,7 @@ class ClassroomJoinTest {
                     }
                 }).get(15, TimeUnit.SECONDS);
         sockets.add(socket);
-        return new Client(socket, messages);
+        return new Client(socket, messages, new AtomicReference<>());
     }
 
     private void bind(Client client, String ticket) throws Exception {
@@ -162,15 +182,15 @@ class ClassroomJoinTest {
         client.socket().sendText(message.put("requestId", id).toString(), true).get(15, TimeUnit.SECONDS);
         JsonNode response = receive(client, entry -> id.equals(entry.path("requestId").asText()), type);
         assertNotEquals("error", response.path("type").asText(), response.toString());
-        if ("mp_join".equals(type) && response.path("data").path("players").isArray()) {
-            client.messages().add(response.toString());
-        }
         return response;
     }
 
     private void assertRoster(Client client, Set<String> expected) throws Exception {
-        JsonNode state = receive(client, entry -> "room_state".equals(entry.path("type").asText())
-                && entry.path("data").path("players").size() == expected.size(), "complete lobby");
+        JsonNode state = client.latestRoomState().get();
+        if (state == null || state.path("data").path("players").size() != expected.size()) {
+            state = receive(client, entry -> "room_state".equals(entry.path("type").asText())
+                    && entry.path("data").path("players").size() == expected.size(), "complete lobby");
+        }
         Set<String> names = new java.util.HashSet<>();
         state.path("data").path("players").forEach(player -> names.add(player.path("name").asText()));
         assertEquals(expected, names);
@@ -182,6 +202,11 @@ class ClassroomJoinTest {
             String message = client.messages().poll(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
             if (message == null) break;
             JsonNode entry = mapper.readTree(message);
+            if ("room_state".equals(entry.path("type").asText())) {
+                client.latestRoomState().updateAndGet(previous -> previous == null
+                        || entry.path("data").path("roomRevision").asLong() >= previous.path("data").path("roomRevision").asLong()
+                        ? entry : previous);
+            }
             if (matches.test(entry)) return entry;
         }
         throw new AssertionError("Timed out waiting for " + stage);
