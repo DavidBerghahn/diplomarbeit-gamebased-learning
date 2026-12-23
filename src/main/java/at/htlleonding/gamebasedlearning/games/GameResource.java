@@ -56,7 +56,7 @@ public class GameResource {
 
     @GET
     public List<com.fasterxml.jackson.databind.node.ObjectNode> findAll() {
-        return repository.findAll().stream().filter(GameAccess::publicGame).map(publicView::of).toList();
+        return publicView.ofAll(repository.findAll().stream().filter(GameAccess::publicGame).toList());
     }
 
     @GET
@@ -75,8 +75,7 @@ public class GameResource {
     @GET
     @Path("/type/{gameType}")
     public List<com.fasterxml.jackson.databind.node.ObjectNode> findByType(@PathParam("gameType") String gameType) {
-        return repository.findByType(gameType).stream().filter(GameAccess::publicGame)
-                .map(publicView::of).toList();
+        return publicView.ofAll(repository.findByType(gameType).stream().filter(GameAccess::publicGame).toList());
     }
 
     @GET

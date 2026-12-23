@@ -55,10 +55,10 @@ public class GameSocket {
             }
 
             return switch (type) {
-                case "get_games" -> response(requestId, "games", gameRepository.findAll().stream()
-                        .filter(GameAccess::publicGame).map(publicView::of).toList());
-                case "get_games_by_type" -> response(requestId, "games", gameRepository.findByType(request.path("gameType").asText()).stream()
-                        .filter(GameAccess::publicGame).map(publicView::of).toList());
+                case "get_games" -> response(requestId, "games", publicView.ofAll(gameRepository.findAll().stream()
+                        .filter(GameAccess::publicGame).toList()));
+                case "get_games_by_type" -> response(requestId, "games", publicView.ofAll(gameRepository.findByType(request.path("gameType").asText()).stream()
+                        .filter(GameAccess::publicGame).toList()));
                 case "get_game" -> gameResponse(requestId, request.path("id").asText());
                 default -> error(requestId, "Unbekannter WebSocket-Befehl: " + type);
             };

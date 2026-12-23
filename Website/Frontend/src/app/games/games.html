@@ -42,7 +42,9 @@
           >
           <h2 class="tile-title">{{ gameTitleLabel(game.name) }}</h2>
           <span>{{
-            game.spielbar === false ? 'Noch nicht spielbereit' : game.gespielte_runden + ' Runden'
+            game.spielbar === false
+              ? 'Noch nicht spielbereit'
+              : game.gespielte_runden + (game.gespielte_runden === 1 ? ' abgeschlossene Partie' : ' abgeschlossene Partien')
           }}</span>
         </div>
 

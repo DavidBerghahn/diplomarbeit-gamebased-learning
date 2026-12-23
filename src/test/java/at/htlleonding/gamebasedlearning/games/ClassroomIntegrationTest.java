@@ -102,6 +102,41 @@ class ClassroomIntegrationTest {
         assertEquals(46,store.totalPoints(user.id));
         assertThrows(IllegalArgumentException.class,()->solo.finish(UUID.randomUUID(),start.roundId()));
     }
+    @Test void publicGamesCountStoredSessionsOnceAcrossModesAndVersions() {
+        var host = user(UserRole.TEACHER);
+        var player = user(UserRole.STUDENT);
+        var teammate = user(UserRole.STUDENT);
+        var brain = game("Smart10", host);
+        var clue = game("JustOne", host);
+        var unplayed = game("Smart10", host);
+        var soloGame = solo.start(player.id, brain.id);
+        for (var card : soloGame.questions().getFirst().cards()) {
+            solo.answer(player.id, soloGame.roundId(), card.id(), mapper.getNodeFactory().booleanNode(true));
+        }
+        solo.finish(player.id, soloGame.roundId());
+        brain.name = "Neue Version";
+        var edited = games.update(brain.id, brain).orElseThrow();
+        assertNotEquals(brain.currentVersionId, edited.currentVersionId);
+
+        var started = Instant.now().minusSeconds(10);
+        var teams = List.of(new CompletedRoundStore.Team("Team 1", 1, 1));
+        var players = List.of(
+                new CompletedRoundStore.Participant(player.id, "Team 1", 1, 1, started, List.of()),
+                new CompletedRoundStore.Participant(teammate.id, "Team 1", 1, 1, started, List.of()));
+        var brainSession = new CompletedRoundStore.Round(UUID.randomUUID(), CompletedRoundStore.State.COMPLETED,
+                edited.id, edited.currentVersionId, host.id, "MULTIPLAYER", started, Instant.now(), teams, players);
+        var clueSession = new CompletedRoundStore.Round(UUID.randomUUID(), CompletedRoundStore.State.COMPLETED,
+                clue.id, clue.currentVersionId, host.id, "MULTIPLAYER", started, Instant.now(), teams, players);
+        assertEquals(store.saveSmart10(brainSession), store.saveSmart10(brainSession));
+        store.saveJustOne(clueSession, List.of());
+        solo.start(player.id, unplayed.id);
+
+        var response = io.restassured.RestAssured.given().get("/api/games").then().statusCode(200).extract().jsonPath();
+        assertEquals(2, response.getInt("find { it.id == '" + brain.id + "' }.gespielte_runden"));
+        assertEquals(1, response.getInt("find { it.id == '" + clue.id + "' }.gespielte_runden"));
+        assertEquals(0, response.getInt("find { it.id == '" + unplayed.id + "' }.gespielte_runden"));
+    }
+
     @Test void milestonesCountCompletedParticipationsAndExposeOnlyTheEquippedEffectInTheLobby() {
         var player = user(UserRole.STUDENT);
         var host = user(UserRole.TEACHER);
