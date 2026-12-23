@@ -41,6 +41,9 @@ class PdfSmart10SourceTest {
     void reusesOnlyOwnerTextAndRetriesExcludedQuestionAndStatements() throws Exception {
         var fixtures = new PdfSmart10Test();
         var service = fixtures.service();
+        var eightTrue = List.of(true, true, true, true, false, false, true, true, true, true, false, false);
+        var planCalls = new AtomicInteger();
+        service.truthPlanner = () -> planCalls.getAndIncrement() == 0 ? PdfSmart10Test.fixtureTruthPlan() : eightTrue;
         var owner = UUID.randomUUID();
         var calls = new AtomicInteger();
         var exhausted = new java.util.concurrent.atomic.AtomicBoolean();
@@ -63,6 +66,11 @@ class PdfSmart10SourceTest {
                     var positions = new java.util.ArrayList<Integer>();
                     tuples.forEach(tuple -> positions.add(tuple.path("properties").path("position").path("const").asInt()));
                     requested.add(positions);
+                    if (call <= 5) for (var tuple : tuples) {
+                        var fields = tuple.path("properties");
+                        int position = fields.path("position").path("const").asInt();
+                        assertEquals(eightTrue.get(position - 1), fields.path("answer").path("const").asBoolean());
+                    }
                     var allowed = new java.util.ArrayList<List<Integer>>();
                     for (var tuple : tuples) {
                         var ids = new java.util.ArrayList<Integer>();
@@ -89,6 +97,7 @@ class PdfSmart10SourceTest {
                         int position = fields.path("position").path("const").asInt();
                         var card = (ObjectNode) proposal.path("cards").get(position - 1).deepCopy();
                         card.remove("source");
+                        card.put("answer", fields.path("answer").path("const").asBoolean());
                         card.put("sourceId", fields.path("sourceId").path("enum").get(0).asInt());
                         if (exhausted.get() || call == 3 && position == 5)
                             card.put("statement", proposal.path("cards").get(0).path("statement").asText().toUpperCase(java.util.Locale.ROOT) + " !");
@@ -128,10 +137,11 @@ class PdfSmart10SourceTest {
             assertTrue(prompts.get(2).contains("Voriger Versuch ungültig"));
             assertTrue(prompts.get(2).contains("Zusätzlicher eindeutig neuer Befund Nummer 1"));
             assertTrue(prompts.get(2).contains(proposal.path("cards").get(0).path("statement").asText().toUpperCase(java.util.Locale.ROOT)));
-            for (int i = 0; i < 12; i++) {
-                var card = followUp.proposal().path("cards").get(i);
-                assertEquals(i + 1, card.path("position").asInt());
-                assertEquals(i % 2 == 0, card.path("answer").asBoolean());
+            PdfSmart10Test.assertShuffledBrainCards(followUp.proposal().path("cards"));
+            for (var card : followUp.proposal().path("cards")) {
+                int originalPosition = Integer.parseInt(card.path("statement").asText()
+                        .replace("Zusätzlicher eindeutig neuer Befund Nummer ", ""));
+                assertEquals(eightTrue.get(originalPosition - 1), card.path("answer").asBoolean());
             }
             exhausted.set(true);
             assertEquals(502, assertThrows(WebApplicationException.class,

@@ -317,6 +317,8 @@ class PdfSmart10StreamHttpTest {
         });server.start();
         PdfSmart10Service service=ClientProxy.unwrap(generator);
         String originalUrl=service.baseUrl;
+        var originalPlanner=service.truthPlanner;
+        service.truthPlanner=PdfSmart10Test::fixtureTruthPlan;
         try {
             service.baseUrl=PdfSmart10ProgressTest.url(server);
             var request=HttpRequest.newBuilder(root.resolve(path)).header("Content-Type","application/json")
@@ -349,6 +351,6 @@ class PdfSmart10StreamHttpTest {
                 given().delete("/api/ai/smart10/sources/{sourceId}", sourceId).then().statusCode(204);
                 given().delete("/api/ai/smart10/sources/{sourceId}", sourceId).then().statusCode(410);
             }
-        } finally {release.countDown();service.baseUrl=originalUrl;server.stop(0);}
+        } finally {release.countDown();service.baseUrl=originalUrl;service.truthPlanner=originalPlanner;server.stop(0);}
     }
 }

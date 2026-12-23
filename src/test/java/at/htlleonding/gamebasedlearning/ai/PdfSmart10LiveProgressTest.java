@@ -13,6 +13,7 @@ class PdfSmart10LiveProgressTest {
     void realOllamaGeneratesDifferentFollowUp() throws Exception {
         var fixtures = new PdfSmart10Test();
         var service = fixtures.service();
+        service.truthPlanner = PdfSmart10Service::randomTruthPlan;
         service.model = System.getProperty("ollama.test.model", "qwen3.5:4b-q4_K_M");
         service.baseUrl = System.getProperty("ollama.test.url", "http://127.0.0.1:11434");
         service.timeout = 600;
@@ -50,6 +51,7 @@ class PdfSmart10LiveProgressTest {
     void realOllamaProducesIntermediateCardCounts() throws Exception {
         var fixtures=new PdfSmart10Test();
         var service=fixtures.service();
+        service.truthPlanner=PdfSmart10Service::randomTruthPlan;
         service.model=System.getProperty("ollama.test.model", "qwen3.5:4b-q4_K_M");
         service.baseUrl=System.getProperty("ollama.test.url", "http://127.0.0.1:11434");service.timeout=600;
         service.numThread=Integer.getInteger("ollama.test.threads",0);

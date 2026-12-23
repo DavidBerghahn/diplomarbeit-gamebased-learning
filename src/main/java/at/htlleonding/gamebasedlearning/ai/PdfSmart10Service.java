@@ -58,6 +58,7 @@ public class PdfSmart10Service {
     private static final int MAX_TEXT_BYTES = 36_000;
 
     @Inject ObjectMapper mapper;
+    java.util.function.Supplier<List<Boolean>> truthPlanner = PdfSmart10Service::randomTruthPlan;
     Consumer<String> followUpDiagnostics; // Optional in the local benchmark only.
     @ConfigProperty(name="gamebased.ollama.enabled", defaultValue="false") boolean enabled;
     @ConfigProperty(name="gamebased.ollama.url") String baseUrl;
@@ -197,6 +198,7 @@ public class PdfSmart10Service {
         boolean reuse = prepared.sourceId() != null;
         try {
             var pages = source.pages();
+            List<Boolean> truthPlan = clueJam ? List.of() : List.copyOf(truthPlanner.get());
             JsonNode schema=mapper.readTree(resource("smart10.schema.json"));
             String systemTemplate = resource("smart10-system.txt");
             String system = systemTemplate.replace("{{SOURCE_RULES}}", """
@@ -204,15 +206,14 @@ public class PdfSmart10Service {
                     dieser Seite, das die Lösung belegt oder die falsche Aussage klar widerlegt.
                     Erfinde niemals Zitate oder Seiten. Benutze nur die markierten ausgewählten Seiten.""").replace("{{CARD_RULES}}", """
                     Erzeuge genau eine zentrale Smart10-Frage mit 12 inhaltlich unterschiedlichen Aussagen:
-                    genau 6 wahr (answer=true), genau 6 falsch (answer=false). Positionen sind 1 bis 12.
-                    Ungerade Positionen 1,3,5,7,9,11 sind wahr; gerade Positionen 2,4,6,8,10,12 sind falsch.""");
+                    Positionen sind 1 bis 12. Verwende die vorgegebenen Wahr/Falsch-Werte; die Antwort muss zum Inhalt passen.""");
             String batchSystem = clueJam ? resource("clue-jam-system.txt") : systemTemplate.replace("{{CARD_RULES}}",
-                    "Erzeuge nur die geforderten Kartenpositionen. Ungerade Positionen sind wahr, gerade falsch.")
+                    "Erzeuge nur die geforderten Kartenpositionen mit den vorgegebenen Wahr/Falsch-Werten.")
                     .replace("{{SOURCE_RULES}}", """
                             Wähle für jede Karte eine nummerierte Quellenstelle [ID] aus diesem Abschnitt,
                             die die Aussage belegt oder widerlegt. Gib in sourceId nur deren Zahl aus.
                             Erfinde keine IDs. Gib keine Seitenzahl und kein abgeschriebenes Zitat aus.""");
-            String fullPrompt = singlePrompt(excerpt(pages), schema);
+            String fullPrompt = truthInstructions(truthPlan, positions(new Batch(pages, 1, CARDS))) + singlePrompt(excerpt(pages), schema);
             boolean singleFits = fits(system, fullPrompt);
             if (mode == BenchmarkMode.SINGLE && !singleFits)
                 throw fail(400, "Der Auszug überschreitet das Kontextbudget einer Einzelanfrage.");
@@ -242,7 +243,7 @@ public class PdfSmart10Service {
             for (int i = 0; sourced && !followUp && i < batches.size(); i++) {
                 var candidates = clueJam ? clueCandidates.get(i).keySet() : Set.<String>of();
                 // The retry prompt is the longer variant. Check all batches before contacting Ollama.
-                String prompt = batchPrompt(batches.get(i), batchSources.get(i), true, clueJam, heading && i == 0, newHeading, candidates);
+                String prompt = truthInstructions(truthPlan, positions(batches.get(i))) + batchPrompt(batches.get(i), batchSources.get(i), true, clueJam, heading && i == 0, newHeading, candidates);
                 // Reserve up to four bytes per question character and space for its label.
                 int questionBytes = newHeading && i > 0 ? 1625 : 0;
                 if (bytes(batchSystem) + bytes(prompt) + questionBytes + OUTPUT + 512 > CONTEXT)
@@ -284,14 +285,14 @@ public class PdfSmart10Service {
                                 cards, partial, attempt);
                         Map<Integer,SourcePassage> offered = new LinkedHashMap<>();
                         sourceChoices.values().forEach(ids -> ids.forEach(id -> offered.put(id, sources.get(id))));
-                        var format = format(schema, missing, needsHeading, offered, Map.of());
+                        var format = format(schema, missing, needsHeading, offered, Map.of(), truthPlan);
                         var tuples = format.path("properties").path("cards").path("items");
                         for (int n = 0; n < missing.size(); n++) {
                             var ids = (ArrayNode) tuples.get(n).path("properties").path("sourceId").path("enum");
                             ids.removeAll();
                             sourceChoices.get(missing.get(n)).forEach(ids::add);
                         }
-                        String instructions = batchPrompt(batch, offered, retry, false, needsHeading, true, Set.of(), missing);
+                        String instructions = truthInstructions(truthPlan, missing) + batchPrompt(batch, offered, retry, false, needsHeading, true, Set.of(), missing);
                         if (!needsHeading) instructions = "\nGemeinsame Frage: " + proposal.path("question").asText() + "\n" + instructions;
                         String focus = "Nur Positionen " + missing + ": neue belegte Fakten. Wahr: andere Aspekte. Falsch: ein anderes konkretes Detail.\n";
                         int room = CONTEXT - OUTPUT - 512 - bytes(batchSystem) - bytes(instructions) - bytes(focus);
@@ -322,7 +323,7 @@ public class PdfSmart10Service {
                                         throw new InvalidProposal("Quellen-ID ist für diese Position nicht zugelassen.");
                                     resolveSources(one, offered);
                                     var checked = new HashSet<>(statements);
-                                    validateCards(one, batch.pages(), position, 1, checked, new ArrayList<>(), true, false);
+                                    validateCards(one, batch.pages(), position, 1, checked, new ArrayList<>(), true, truthPlan);
                                     exclusions.validate(null, one, acceptedStatements);
                                     partial.put(position, card);
                                     statements = checked;
@@ -348,13 +349,13 @@ public class PdfSmart10Service {
                     continue;
                 }
 
-                ObjectNode format = format(schema, batch, batchHeading, sources, candidates);
+                ObjectNode format = format(schema, batch, batchHeading, sources, candidates, truthPlan);
                 for (int attempt = 0; attempt < 2; attempt++) {
                     boolean retry = attempt > 0;
                     Boolean retryFlag = retry ? Boolean.TRUE : null;
                     if (retry) report(progress, "GENERATING", visible[0], batchNumber, batchCount, retryFlag);
                     String instructions = sourced
-                            ? batchPrompt(batch, sources, retry, clueJam, batchHeading, newHeading, candidates.keySet()) : fullPrompt;
+                            ? truthInstructions(truthPlan, positions(batch)) + batchPrompt(batch, sources, retry, clueJam, batchHeading, newHeading, candidates.keySet()) : fullPrompt;
                     String systemPrompt = sourced ? batchSystem : system;
                     if (sourced && newHeading && !batchHeading) {
                         String questionContext = "\nGemeinsame Frage: " + proposal.path("question").asText() + "\n";
@@ -375,7 +376,7 @@ public class PdfSmart10Service {
                         else if (sourced) resolveSources(batchCards, sources);
                         if (clueJam) validateClueCards(batchCards, batch.pages(), batch.first(), batch.size(), candidateStatements);
                         else validateCards(batchCards, batch.pages(), batch.first(), batch.size(),
-                                candidateStatements, new ArrayList<>(), sourced);
+                                candidateStatements, new ArrayList<>(), sourced, truthPlan);
                         if (clueJam) exclusions.validateClue(batchHeading ? raw.path("question").asText() : null, batchCards);
                         else if (owner != null) exclusions.validate(batchHeading ? raw.path("question").asText() : null,
                                 batchCards, acceptedStatements);
@@ -403,6 +404,8 @@ public class PdfSmart10Service {
                 exclusions.validateClue(proposal.path("question").asText(), cards);
                 warnings = new ArrayList<>();
             } else {
+                validateCards(cards, pages, 1, CARDS, new HashSet<>(), new ArrayList<>(), false, truthPlan);
+                shuffleBrainCards(cards);
                 warnings = validate(proposal, pages);
                 if (owner != null) exclusions.validate(proposal.path("question").asText(), cards, List.of());
             }
@@ -419,6 +422,47 @@ public class PdfSmart10Service {
         catch(java.net.ConnectException error) { throw fail(503,"Ollama ist nicht erreichbar. Bitte den lokalen Ollama-Dienst starten."); }
         catch(IOException error) { throw fail(502,"Die KI-Antwort konnte nicht gelesen werden oder Ollama ist nicht erreichbar."); }
         catch(Exception error) { throw fail(502,"Die KI konnte keinen gültigen Vorschlag erzeugen."); }
+    }
+
+    static List<Boolean> randomTruthPlan() {
+        var random = ThreadLocalRandom.current();
+        List<Boolean> plan = new ArrayList<>(CARDS);
+        do {
+            plan.clear();
+            for (int i = 0; i < CARDS; i++) plan.add(random.nextBoolean());
+        } while (!plan.contains(true) || !plan.contains(false));
+        return List.copyOf(plan);
+    }
+
+    private static String truthInstructions(List<Boolean> plan, List<Integer> positions) {
+        if (plan.isEmpty()) return "";
+        return "Vorgegebene Antworten je Position: " + positions.stream()
+                .map(position -> position + "=" + (plan.get(position - 1) ? "WAHR" : "FALSCH"))
+                .collect(java.util.stream.Collectors.joining(", ")) + ".\n";
+    }
+
+    private static void shuffleBrainCards(ArrayNode cards) {
+        List<JsonNode> shuffled = new ArrayList<>();
+        cards.forEach(shuffled::add);
+        // Keep each generated solution; randomize the finished cards before
+        // validation produces position-specific warnings for the editor.
+        do {
+            Collections.shuffle(shuffled, ThreadLocalRandom.current());
+        } while (shuffled.size() == CARDS && isAlternating(shuffled));
+        cards.removeAll();
+        for (int i = 0; i < shuffled.size(); i++) {
+            ObjectNode card = (ObjectNode) shuffled.get(i);
+            card.put("position", i + 1);
+            cards.add(card);
+        }
+    }
+
+    private static boolean isAlternating(List<JsonNode> cards) {
+        for (int i = 1; i < cards.size(); i++) {
+            if (cards.get(i).path("answer").asBoolean() == cards.get(i - 1).path("answer").asBoolean())
+                return false;
+        }
+        return true;
     }
 
     private static PdfSourceCache.Source readUpload(Input input) {
@@ -767,12 +811,12 @@ public class PdfSmart10Service {
         return end;
     }
 
-    private ObjectNode format(JsonNode schema, Batch batch, boolean heading, Map<Integer,SourcePassage> sources, Map<String,SourcePassage> candidates) {
-        return format(schema, positions(batch), heading, sources, candidates);
+    private ObjectNode format(JsonNode schema, Batch batch, boolean heading, Map<Integer,SourcePassage> sources, Map<String,SourcePassage> candidates, List<Boolean> truthPlan) {
+        return format(schema, positions(batch), heading, sources, candidates, truthPlan);
     }
 
     private ObjectNode format(JsonNode schema, List<Integer> positions, boolean heading,
-                              Map<Integer,SourcePassage> sources, Map<String,SourcePassage> candidates) {
+                              Map<Integer,SourcePassage> sources, Map<String,SourcePassage> candidates, List<Boolean> truthPlan) {
         boolean clueJam = !candidates.isEmpty();
         ObjectNode format = schema.deepCopy();
         ObjectNode properties = (ObjectNode) format.path("properties");
@@ -806,7 +850,7 @@ public class PdfSmart10Service {
                 }
             }
             ((ObjectNode) fields.path("position")).put("const", position);
-            if (!clueJam) ((ObjectNode) fields.path("answer")).put("const", position % 2 == 1);
+            if (!clueJam) ((ObjectNode) fields.path("answer")).put("const", truthPlan.get(position - 1));
             tuple.add(ordered);
         }
         return format;
@@ -1005,12 +1049,12 @@ public class PdfSmart10Service {
 
     private static void validateCards(JsonNode cards, Map<Integer,String> pages, int first, int count,
                                       Set<String> statements, List<String> warnings, boolean sequential) {
-        validateCards(cards, pages, first, count, statements, warnings, sequential, true);
+        validateCards(cards, pages, first, count, statements, warnings, sequential, List.of());
     }
 
     private static void validateCards(JsonNode cards, Map<Integer,String> pages, int first, int count,
                                       Set<String> statements, List<String> warnings, boolean sequential,
-                                      boolean checkBalance) {
+                                      List<Boolean> truthPlan) {
         if (!cards.isArray() || cards.size() != count)
             throw new InvalidProposal("Die KI hat nicht die erwartete Anzahl an Karten geliefert.");
         Set<Integer> positions = new HashSet<>();
@@ -1018,7 +1062,8 @@ public class PdfSmart10Service {
         for(JsonNode card:cards) {
             var source=card.path("source"); int position=card.path("position").asInt();
             if(!card.path("position").isInt() || position<first || position>=first+count
-                    || (sequential && (position != first + positions.size() || card.path("answer").asBoolean() != (position % 2 == 1)))
+                    || (sequential && position != first + positions.size())
+                    || (!truthPlan.isEmpty() && card.path("answer").asBoolean() != truthPlan.get(position - 1))
                     || !positions.add(position)
                     || !card.path("answer").isBoolean() || !text(card.path("statement"),10,400)
                     || !text(card.path("explanation"),10,600) || !source.path("page").isInt()
@@ -1030,7 +1075,8 @@ public class PdfSmart10Service {
             if(card.path("answer").asBoolean()) truths++;
             else if(quote.toLowerCase(Locale.ROOT).contains(canonical)) warnings.add("Karte "+position+": Falsch markierte Aussage steht so im Zitat. Inhalt besonders prüfen.");
         }
-        if (checkBalance && truths != count / 2) throw new InvalidProposal("Die KI muss gleich viele wahre und falsche Aussagen liefern.");
+        if (first == 1 && count == CARDS && (truths == 0 || truths == CARDS))
+            throw new InvalidProposal("Die KI muss mindestens eine wahre und eine falsche Aussage liefern.");
     }
     private static void validateClueCards(JsonNode cards, Map<Integer,String> pages, int first,
                                           int count, Set<String> words) {

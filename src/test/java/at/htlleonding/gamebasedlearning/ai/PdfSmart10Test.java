@@ -17,8 +17,28 @@ class PdfSmart10Test {
     final ObjectMapper mapper=new ObjectMapper();
     byte[] pdf() throws Exception { return Files.readAllBytes(Path.of("output/pdf/smart10-unterrichtsbeispiel.pdf")); }
     PdfSmart10Service service() { var service=new PdfSmart10Service();service.mapper=mapper;service.enabled=true;
+        service.truthPlanner = PdfSmart10Test::fixtureTruthPlan;
         service.model="test-local";service.timeout=5;return service; }
     JsonNode proposal() throws Exception { return mapper.readTree(Files.readString(Path.of("tools/ollama-smart10/examples/model-output.json"))).path("proposal"); }
+    static List<Boolean> fixtureTruthPlan() {
+        return java.util.stream.IntStream.rangeClosed(1, 12).mapToObj(i -> i % 2 == 1).toList();
+    }
+
+    static void assertShuffledBrainCards(JsonNode cards) {
+        assertEquals(12, cards.size());
+        int trueCount = 0;
+        boolean alternating = true;
+        for (int i = 0; i < cards.size(); i++) {
+            JsonNode card = cards.get(i);
+            assertEquals(i + 1, card.path("position").asInt());
+            if (card.path("answer").asBoolean()) trueCount++;
+            if (i > 0 && card.path("answer").asBoolean() == cards.get(i - 1).path("answer").asBoolean())
+                alternating = false;
+        }
+        assertTrue(trueCount > 0 && trueCount < 12);
+        assertFalse(alternating, "The displayed answers must not follow an alternating pattern");
+    }
+
     @Test void extractsOnlySelectedPagesAndRejectsBadInputs() throws Exception {
         var pages=PdfSmart10Service.extract(pdf(),"2");
         assertEquals(Set.of(2),pages.keySet());assertFalse(pages.get(2).contains("x = 5"));
@@ -56,12 +76,67 @@ class PdfSmart10Test {
         try {
             var service=service();service.baseUrl="http://127.0.0.1:"+server.getAddress().getPort();
             var result=service.generate(new PdfSmart10Service.Input("test.pdf",Base64.getEncoder().encodeToString(pdf()),null));
-            assertEquals(12,result.proposal().path("cards").size());assertEquals(64,result.sha256().length());
+            assertShuffledBrainCards(result.proposal().path("cards"));
+            assertEquals(64,result.sha256().length());
+            for (var card : result.proposal().path("cards")) {
+                var original = java.util.stream.StreamSupport.stream(output.path("cards").spliterator(), false)
+                        .filter(candidate -> candidate.path("statement").equals(card.path("statement")))
+                        .findFirst().orElseThrow();
+                assertEquals(original.path("answer"), card.path("answer"));
+                assertEquals(original.path("source"), card.path("source"));
+                assertEquals(original.path("explanation"), card.path("explanation"));
+            }
             assertFalse(captured.get().path("stream").asBoolean());
             assertEquals(12,captured.get().path("format").path("properties").path("cards").path("items").size());
             assertTrue(result.seconds()>0);
         } finally {server.stop(0);}
     }
+    @Test void generatesVariablePlansAndAcceptsEightTrueFourFalse() throws Exception {
+        Set<Integer> counts = new HashSet<>();
+        for (int i = 0; i < 128; i++) {
+            var plan = PdfSmart10Service.randomTruthPlan();
+            assertEquals(12, plan.size());
+            assertTrue(plan.contains(true) && plan.contains(false));
+            counts.add((int) plan.stream().filter(Boolean::booleanValue).count());
+        }
+        assertTrue(counts.size() > 1);
+
+        var pages = PdfSmart10Service.extract(pdf(), "1-2");
+        var output = (ObjectNode) proposal().deepCopy();
+        var cards = output.path("cards");
+        ((ObjectNode) cards.get(1)).put("answer", true);
+        ((ObjectNode) cards.get(3)).put("answer", true);
+        PdfSmart10Service.validate(output, pages);
+        var plan = new ArrayList<Boolean>();
+        cards.forEach(card -> plan.add(card.path("answer").asBoolean()));
+        var service = service();
+        service.truthPlanner = () -> List.copyOf(plan);
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/api/chat", exchange -> {
+            try {
+                var request = mapper.readTree(exchange.getRequestBody());
+                var tuples = request.path("format").path("properties").path("cards").path("items");
+                for (int i = 0; i < 12; i++)
+                    assertEquals(plan.get(i), tuples.get(i).path("properties").path("answer").path("const").asBoolean());
+                var raw = mapper.createObjectNode().put("done", true);
+                raw.putObject("message").put("content", output.toString());
+                byte[] body = mapper.writeValueAsBytes(raw);
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+            } finally { exchange.close(); }
+        });
+        server.start();
+        try {
+            service.baseUrl = PdfSmart10ProgressTest.url(server);
+            var result = service.generate(new PdfSmart10Service.Input("test.pdf", Base64.getEncoder().encodeToString(pdf()), null));
+            assertEquals(8, java.util.stream.StreamSupport.stream(result.proposal().path("cards").spliterator(), false)
+                    .filter(card -> card.path("answer").asBoolean()).count());
+            assertShuffledBrainCards(result.proposal().path("cards"));
+            cards.forEach(card -> ((ObjectNode) card).put("answer", true));
+            assertThrows(WebApplicationException.class, () -> PdfSmart10Service.validate(output, pages));
+        } finally { server.stop(0); service.close(); }
+    }
+
     @Test void disabledAndInvalidUploadsAreRejectedBeforeNetwork() {
         var service=service();service.enabled=false;
         assertEquals(503,assertThrows(WebApplicationException.class,()->service.generate(null)).getResponse().getStatus());
@@ -86,7 +161,7 @@ class PdfSmart10Test {
     @Test
     @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="ollama.test.live",matches="true")
     void realOllamaGeneratesFromPdfThroughBackendService() throws Exception {
-        var service=service();service.model="qwen3.5:4b-q4_K_M";service.baseUrl="http://127.0.0.1:11434";service.timeout=600;
+        var service=service();service.truthPlanner=PdfSmart10Service::randomTruthPlan;service.model="qwen3.5:4b-q4_K_M";service.baseUrl="http://127.0.0.1:11434";service.timeout=600;
         service.numThread=Integer.getInteger("ollama.test.threads",0);
         var result=service.generate(new PdfSmart10Service.Input("smart10-unterrichtsbeispiel.pdf",Base64.getEncoder().encodeToString(pdf()),"1-2"));
         assertEquals(12,result.proposal().path("cards").size());

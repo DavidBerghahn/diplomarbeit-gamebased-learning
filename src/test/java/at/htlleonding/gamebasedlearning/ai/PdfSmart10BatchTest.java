@@ -40,13 +40,13 @@ class PdfSmart10BatchTest {
             var result = service.generate(input(3, 52), events::add);
             assertEquals(QUESTION, result.proposal().path("question").asText());
             var cards = result.proposal().path("cards");
-            assertEquals(12, cards.size());
-            for (int i = 0; i < cards.size(); i++) {
-                assertEquals(i + 1, cards.get(i).path("position").asInt());
-                assertEquals(i % 2 == 0, cards.get(i).path("answer").asBoolean());
-                var card = cards.get(i);
+            PdfSmart10Test.assertShuffledBrainCards(cards);
+            for (JsonNode card : cards) {
+                int originalPosition = Integer.parseInt(card.path("statement").asText()
+                        .replace("Eindeutige Aussage Nummer ", ""));
+                assertEquals(originalPosition % 2 == 1, card.path("answer").asBoolean());
                 assertFalse(card.has("sourceId"));
-                var request = requests.get(i < 4 ? 0 : i < 8 ? 2 : 3);
+                var request = requests.get(originalPosition <= 4 ? 0 : originalPosition <= 8 ? 2 : 3);
                 String prompt = prompt(request);
                 var passage = PASSAGE.matcher(prompt);
                 assertTrue(passage.find());
@@ -342,7 +342,7 @@ class PdfSmart10BatchTest {
                     var fields = spec.path("properties");
                     int position = fields.path("position").path("const").asInt();
                     ObjectNode card = cards.addObject().put("position", position)
-                            .put("answer", position % 2 == 1)
+                            .put("answer", fields.path("answer").path("const").asBoolean())
                             .put("statement", "Eindeutige Aussage Nummer " + position)
                             .put("explanation", "Diese Aussage wird mit dem Testfakt geprueft.");
                     boolean invalid = injectInvalid && position == 5 && (attempt == 2 || alwaysInvalid);

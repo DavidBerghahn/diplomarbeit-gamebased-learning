@@ -7,8 +7,14 @@ Das System SHALL textreiche Seitenauszüge innerhalb eines begrenzten Eingabebud
 #### Scenario: Mehrere Abschnitte ergeben ein Spiel
 
 - **WHEN** ein erlaubter PDF-Auszug mehrere Modellanfragen erfordert
-- **THEN** liefert das System zwölf fortlaufend nummerierte Karten mit sechs wahren und sechs falschen Aussagen unter einer gemeinsamen Frage
+- **THEN** liefert das System zwölf fortlaufend nummerierte Karten mit einer zufällig gewählten Verteilung wahrer und falscher Aussagen unter einer gemeinsamen Frage mit zufällig gemischter Reihenfolge der Lösungen
 - **AND** die Quellenseiten entsprechen den physischen PDF-Seiten der jeweils übermittelten Abschnitte.
+
+#### Scenario: Unterschiedliche Anzahl wahrer und falscher Aussagen
+
+- **WHEN** eine Brain-12-Fragekarte aus einem PDF erzeugt wird
+- **THEN** enthält sie genau zwölf Aussagen, darunter mindestens eine wahre und eine falsche Aussage
+- **AND** das zufällige Verhältnis kann beispielsweise acht wahre und vier falsche Aussagen betragen; bei Wiederholungen bleiben die bereits geprüften Lösungen erhalten.
 
 #### Scenario: Quellenstelle über eine ID ausgewählt
 
