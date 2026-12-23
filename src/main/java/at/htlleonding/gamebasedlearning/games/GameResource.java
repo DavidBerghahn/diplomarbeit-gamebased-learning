@@ -156,6 +156,13 @@ public class GameResource {
         return repository.findAll().stream().filter(game -> GameAccess.owns(game, user)).toList();
     }
 
+    @GET
+    @Path("/manage")
+    public List<Game> manageable(@Context HttpHeaders headers) {
+        AppUser user = requireTeacher(headers);
+        return repository.findAll().stream().filter(game -> GameAccess.canManage(game, user)).toList();
+    }
+
     public record StatusRequest(String status) { }
     @GET
     @Path("/{id}/editor")

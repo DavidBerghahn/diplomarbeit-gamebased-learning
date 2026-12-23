@@ -435,6 +435,35 @@ class ClassroomIntegrationTest {
         assertThrows(jakarta.ws.rs.NotFoundException.class,()->resource.findById(null,created.id));
         assertFalse(resource.mine(null).stream().anyMatch(g->g.id.equals(created.id)));
     }
+    @Test void personalGameListsRespectOwnershipEvenForAdministrators() {
+        AppUser first = user(UserRole.ADMIN), second = user(UserRole.ADMIN), teacher = user(UserRole.TEACHER);
+        first.username = "it220269";
+        second.username = "it220240";
+        Game firstGame = game("Smart10", first);
+        Game secondGame = game("Smart10", second);
+        Game teacherGame = game("Smart10", teacher);
+        GameResource resource = new GameResource();
+        resource.repository = games;
+        resource.userService = users;
+        resource.mapper = mapper;
+        resource.authProvider = auth(second);
+        QuarkusTransaction.requiringNew().run(() -> resource.status(null, secondGame.id, new GameResource.StatusRequest("PRIVATE")));
+        em.clear();
+        assertEquals(List.of(secondGame.id), resource.mine(null).stream().map(g -> g.id).toList());
+        resource.authProvider = auth(first);
+        assertEquals(List.of(firstGame.id), resource.mine(null).stream().map(g -> g.id).toList());
+        assertTrue(resource.manageable(null).stream().map(g -> g.id).toList()
+                .containsAll(List.of(firstGame.id, secondGame.id, teacherGame.id)));
+        assertEquals(secondGame.id, resource.editor(null, secondGame.id).path("id").asText());
+        resource.authProvider = auth(teacher);
+        assertEquals(List.of(teacherGame.id), resource.mine(null).stream().map(g -> g.id).toList());
+        assertEquals(List.of(teacherGame.id), resource.manageable(null).stream().map(g -> g.id).toList());
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> resource.editor(null, secondGame.id));
+        resource.authProvider = auth(user(UserRole.STUDENT));
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> resource.mine(null));
+        assertThrows(jakarta.ws.rs.ForbiddenException.class, () -> resource.manageable(null));
+    }
+
     @Test void editorCopyUsesSourceIdsOnlyForSolutionLookupAndSavesNewCardIds() {
         AppUser owner = user(UserRole.TEACHER);
         Game source = game("Smart10", owner);

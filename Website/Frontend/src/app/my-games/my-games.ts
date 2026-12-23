@@ -4,6 +4,7 @@ import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { GameRestService } from '../game-rest.service';
+import { AuthService } from '../auth.service';
 import { Game, GameStatus } from '../model/game.model';
 
 @Component({
@@ -20,6 +21,9 @@ export class MyGames implements OnInit {
   readonly gameTitleLabel = gameTitleLabel;
   readonly gameTypeLabel = gameTypeLabel;
   private readonly gameRestService = inject(GameRestService);
+  private readonly auth = inject(AuthService);
+  readonly admin = signal(false);
+  readonly showAll = signal(false);
   readonly showCreatedNotice = signal(
     (inject(Router).currentNavigation()?.extras.info as { gameCreated?: boolean } | undefined)
       ?.gameCreated === true,
@@ -60,16 +64,33 @@ export class MyGames implements OnInit {
 
   ngOnInit(): void {
     void this.loadGames();
+    void this.auth
+      .loadProfile()
+      .then((profile) => {
+        this.admin.set(profile?.active === true && profile.role === 'ADMIN');
+      })
+      .catch(() => this.admin.set(false));
+  }
+
+  async selectScope(showAll: boolean): Promise<void> {
+    if (!this.admin() || this.loading() || this.busyGameId() || this.showAll() === showAll) return;
+    this.showAll.set(showAll);
+    this.openMenuId.set(null);
+    this.actionError.set('');
+    await this.loadGames();
   }
 
   async loadGames(): Promise<void> {
     this.loading.set(true);
     this.error.set('');
     try {
-      this.games.set(await this.gameRestService.getMyGames());
+      const games = this.showAll()
+        ? await this.gameRestService.getManageableGames()
+        : await this.gameRestService.getMyGames();
+      this.games.set(games);
     } catch (error) {
       this.error.set(
-        error instanceof Error ? error.message : 'Meine Spiele konnten nicht geladen werden.',
+        error instanceof Error ? error.message : 'Die Spiele konnten nicht geladen werden.',
       );
     } finally {
       this.loading.set(false);

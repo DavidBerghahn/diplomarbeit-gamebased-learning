@@ -81,3 +81,9 @@ Das Spielstudio SHALL Spieltyp und Brain-12-Modi mit Beispielen anzeigen, Fäche
 - **WHEN** eine berechtigte Person das Drei-Punkte-Menü einer Karte in „Meine Spiele“ öffnet
 - **THEN** sind Bearbeiten, gegebenenfalls Kopieren, Sichtbarkeitswechsel und Löschen erreichbar
 - **AND** nach bestätigtem Löschen verschwindet das Spiel aus der Bibliothek, während abgeschlossene Runden und deren Punkte erhalten bleiben.
+
+#### Scenario: Persönliche Spiele und allgemeine Spieleverwaltung
+
+- **WHEN** eine Lehrkraft oder ein Administrator „Meine Spiele“ öffnet
+- **THEN** enthält die Liste ausschließlich Spiele mit der eigenen gespeicherten Eigentümer-ID
+- **AND** ein aktiver Administrator kann zu „Alle Spiele“ wechseln und auch fremde, private oder besitzerlose Spiele verwalten.

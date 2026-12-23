@@ -10,6 +10,12 @@
 .my-games-header {
   margin-bottom: 0.75rem;
 }
+.game-scope {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+}
 .game-section + .game-section {
   margin-top: 1.75rem;
 }

@@ -31,6 +31,7 @@ describe('CreateGame', () => {
             copyGame: vi.fn(),
             updateGame: vi.fn().mockImplementation(async (_id, game) => game),
             createGame: vi.fn().mockImplementation(async (game) => game),
+            getManageableGames: vi.fn().mockResolvedValue([]),
             getMyGames: vi.fn().mockResolvedValue([]),
           },
         },
@@ -221,7 +222,7 @@ describe('CreateGame', () => {
       ],
     };
     const games = TestBed.inject(GameRestService);
-    vi.mocked(games.getMyGames).mockResolvedValue([source]);
+    vi.mocked(games.getManageableGames).mockResolvedValue([source]);
     vi.mocked(games.copyGame).mockResolvedValue({ ...source, id: 'new-copy' });
     vi.mocked(TestBed.inject(ApiService).request).mockResolvedValue(source);
 

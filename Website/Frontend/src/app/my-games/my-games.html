@@ -1,8 +1,33 @@
 <main class="design-page my-games-page">
   <header class="my-games-header">
-    <h1>Meine Spiele</h1>
+    <h1>{{ showAll() ? 'Alle Spiele' : 'Meine Spiele' }}</h1>
     <a routerLink="/createGame" class="design-button"><app-icon name="plus" /> Spiel erstellen</a>
   </header>
+
+  @if (admin()) {
+    <div class="game-scope" role="group" aria-label="Spieleverwaltung auswählen">
+      <button
+        type="button"
+        class="design-button"
+        [class.design-button--secondary]="showAll()"
+        [attr.aria-pressed]="!showAll()"
+        [disabled]="loading() || busyGameId() !== null"
+        (click)="selectScope(false)"
+      >
+        Meine Spiele
+      </button>
+      <button
+        type="button"
+        class="design-button"
+        [class.design-button--secondary]="!showAll()"
+        [attr.aria-pressed]="showAll()"
+        [disabled]="loading() || busyGameId() !== null"
+        (click)="selectScope(true)"
+      >
+        Alle Spiele
+      </button>
+    </div>
+  }
 
   @if (showCreatedNotice()) {
     <div class="success-notice" role="status">
@@ -22,7 +47,7 @@
   }
 
   @if (loading()) {
-    <p role="status">Meine Spiele werden geladen …</p>
+    <p role="status">Spiele werden geladen …</p>
   } @else if (error()) {
     <section class="state-card">
       <p role="alert">{{ error() }}</p>
@@ -85,6 +110,9 @@
                   <p>{{ game.beschreibung }}</p>
                 }
               </div>
+              @if (showAll()) {
+                <div class="card-meta">{{ game.besitzerId ? game.lehrer || 'Unbekannt' : 'Ohne zugeordneten Besitzer' }}</div>
+              }
               <div class="card-meta">
                 {{ game.fach || 'Kein Fach' }} · {{ game.fragen.length }}
                 {{ game.spiel_typ === 'JustOne' ? (game.fragen.length === 1 ? 'Begriffskarte' : 'Begriffskarten') : game.spiel_typ === 'Smart10' ? (game.fragen.length === 1 ? 'Fragekarte' : 'Fragekarten') : (game.fragen.length === 1 ? 'Frage' : 'Fragen') }}

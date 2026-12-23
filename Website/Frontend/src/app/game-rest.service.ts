@@ -23,6 +23,10 @@ export class GameRestService {
     return this.request<Game[]>('/api/games/mine');
   }
 
+  getManageableGames(): Promise<Game[]> {
+    return this.request<Game[]>('/api/games/manage');
+  }
+
   getGame(id: string): Promise<Game> {
     return this.request<Game>(`/api/games/${encodeURIComponent(id)}`);
   }

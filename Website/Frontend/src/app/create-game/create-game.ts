@@ -908,13 +908,13 @@ export class CreateGame implements OnInit {
       return;
     }
     this.newQuestion();
-    const [publicGames, ownGames] = await Promise.allSettled([
+    const [publicGames, manageableGames] = await Promise.allSettled([
       this.games.getPublicGames(),
-      this.games.getMyGames(),
+      this.games.getManageableGames(),
     ]);
     this.catalog = [
       ...new Map(
-        [publicGames, ownGames]
+        [publicGames, manageableGames]
           .flatMap((result) => (result.status === 'fulfilled' ? result.value : []))
           .map((game) => [game.id, game]),
       ).values(),
@@ -935,7 +935,7 @@ export class CreateGame implements OnInit {
       this.gameName = `${title.slice(0, 152)} (Kopie)`;
       this.goToStep(2);
       await this.loadLibrary();
-    } else if (publicGames.status === 'rejected' && ownGames.status === 'rejected') {
+    } else if (publicGames.status === 'rejected' && manageableGames.status === 'rejected') {
       this.saveError = 'Der Spielekatalog konnte nicht geladen werden.';
     }
     this.changeDetector.markForCheck();
