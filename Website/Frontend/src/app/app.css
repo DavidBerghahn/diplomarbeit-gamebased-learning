@@ -83,3 +83,29 @@
     padding: 0.5rem;
   }
 }
+
+.connection-status {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.35rem 1rem;
+  align-items: center;
+  padding: 0.7rem 1rem;
+  color: var(--app-navy);
+  background: #e8f2f9;
+  border-bottom: 1px solid var(--app-border);
+  font-size: 0.9rem;
+}
+.connection-countdown {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.connection-status progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 0.3rem;
+  accent-color: var(--app-navy);
+}

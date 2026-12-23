@@ -50,6 +50,7 @@ public class GameSocket {
             if (type.startsWith("mp_")) {
                 if (connection == null) throw new IllegalArgumentException("Connection required");
                 tickets.actor(connection.id());
+                if ("mp_ping".equals(type)) return response(requestId, "pong", Map.of());
                 return multiplayerResponse(requestId, type, objectMapper.readTree(message), connection);
             }
 
@@ -77,6 +78,7 @@ public class GameSocket {
         Map<String, Object> data = switch (type) {
             case "mp_create" -> multiplayerGameService.createRoom(connection, request);
             case "mp_join" -> multiplayerGameService.joinRoom(connection, request);
+            case "mp_resume" -> multiplayerGameService.resumeRoom(connection, request);
             case "mp_start" -> multiplayerGameService.startRoom(connection, request);
             case "mp_select_card" -> multiplayerGameService.selectCard(connection, request);
             case "mp_answer" -> multiplayerGameService.answer(connection, request);

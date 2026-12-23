@@ -123,10 +123,10 @@ Bei Smart10-Mehrspieler SHALL ein korrekt beantworteter Zug den Teamwert um eins
 - **THEN** lauten ihre Platzierungen `1, 1, 3` und alle Mitglieder erhalten jeweils den Wert ihres Teams
 
 ### Requirement: Nur regulären Abschluss einmalig bestätigen
-Nur eine nach den Spielregeln regulär abgeschlossene Smart10-Runde SHALL mit Teams, Teilnehmern und Kartenantworten atomar gespeichert werden. Abbruch, Verbindungsverlust oder Serverneustart vor dem Abschluss MUST ohne dauerhaftes Rundenergebnis bleiben; ein regulärer Zugtimeout allein ist kein Abbruch. Der Server SHALL pro logischer Runde einen stabilen Abschluss-Schlüssel verwenden. Gleiche Wiederholungen SHALL dasselbe Ergebnis liefern; abweichende Wiederholungen MUST abgewiesen werden. Die Oberfläche SHALL Speicherung erst nach bestätigtem Commit mit Ergebniskennung anzeigen. Bei einem Speicherfehler SHALL der unveränderte finale Inhalt samt Schlüssel für einen erneuten Versuch verfügbar bleiben, solange die laufende Serverinstanz ihn hält.
+Nur eine nach den Spielregeln regulär abgeschlossene Smart10-Runde SHALL mit Teams, Teilnehmern und Kartenantworten atomar gespeichert werden. Abbruch, endgültiger Verbindungsverlust einer laufenden Brain-12-Runde oder Serverneustart vor dem Abschluss MUST ohne dauerhaftes Rundenergebnis bleiben; ein regulärer Zugtimeout allein ist kein Abbruch. Der Server SHALL pro logischer Runde einen stabilen Abschluss-Schlüssel verwenden. Gleiche Wiederholungen SHALL dasselbe Ergebnis liefern; abweichende Wiederholungen MUST abgewiesen werden. Die Oberfläche SHALL Speicherung erst nach bestätigtem Commit mit Ergebniskennung anzeigen. Bei einem Speicherfehler SHALL der unveränderte finale Inhalt samt Schlüssel für einen erneuten Versuch verfügbar bleiben, solange die laufende Serverinstanz ihn hält.
 
 #### Scenario: Transportabbruch gegenüber Spieltimeout
-- **WHEN** eine Spielverbindung vor dem regulären Ende verloren geht, gegenüber einem regulären Zugtimeout mit späterem Spielende
+- **WHEN** eine Spielverbindung vor dem regulären Ende endgültig verloren geht, gegenüber einem regulären Zugtimeout mit späterem Spielende
 - **THEN** entsteht im ersten Fall kein Ergebnis und im zweiten Fall kann ein reguläres Ergebnis mit null Punkten entstehen
 
 #### Scenario: Speicherfehler und Retry
@@ -231,3 +231,27 @@ Die Statistik SHALL Schüler nach ihrer aktuellen gespeicherten Klasse filtern u
 #### Scenario: Keine verlässliche Klassenangabe
 - **WHEN** weder Schulkonto noch gespeichertes Profil eine Klasse angeben
 - **THEN** wird der Schüler mit seinen Punkten als „Ohne Klasse“ angezeigt, bis eine Zuordnung ergänzt wurde; keine Klasse wird automatisch erfunden
+
+### Requirement: Wiederverbindung und begrenzte Wartezeit
+
+Bei kurzzeitigem Transportverlust SHALL die Anwendung eine Raumteilnahme für 60 Sekunden halten und mit einem neuen authentifizierten WebSocket-Ticket wiederaufnehmen können. Nur die getrennte, zuvor gebundene Benutzeridentität SHALL ihre Teilnahme wiedererlangen. Der Browser SHALL eine Wartezeit von höchstens 60 Sekunden pro Spielserveraktion anzeigen und ausstehende Aktionen bei Unterbrechung nicht automatisch wiederholen. Die Wiederverbindung SHALL automatisch für höchstens eine Minute versucht werden. Spielzugfristen gelten weiterhin. Explizites Verlassen führt bei erreichbarem Server auch über eine frisch authentifizierte Verbindung die bisherige Abgangsregel aus. Ist der Server nicht erreichbar, greift die serverseitige Ablauffrist. Ein bereits geschlossener Raum SHALL durch verspätete Zustandsnachrichten nicht erneut angezeigt werden.
+
+#### Scenario: Temporärer Transportverlust
+- **WHEN** ein Host oder Gast innerhalb der Frist mit derselben Identität einen Raum wiederaufnimmt
+- **THEN** erhält er seinen aktuellen personalisierten Zustand mit unveränderter Teamzuordnung und denselben bereits verbuchten Aktionen; es entsteht keine zusätzliche Teilnahme
+
+#### Scenario: Verbindungsfrist verstreicht
+- **WHEN** ein Teilnehmer einer laufenden Brain-12-Runde nicht innerhalb von 60 Sekunden wieder verbunden ist
+- **THEN** greift die Abbruchregel; der Client beendet die Wiederverbindungsversuche und meldet das Ergebnis
+
+#### Scenario: Unzulässiger Wiederbeitritt
+- **WHEN** ein fremder Benutzer oder eine zweite noch aktive Verbindung eine Wiederaufnahme versucht
+- **THEN** wird der Versuch ohne Änderung der Raumteilnahme abgewiesen
+
+### Requirement: Unabhängige WebSocket-Zustellung
+
+Der Server SHALL personalisierte Zustände geordnet pro Empfänger zustellen, ohne auf langsame Netzwerkempfänger innerhalb der Spielsperre zu warten. Der Client SHALL älteren Zustand anhand der Raumrevision verwerfen.
+
+#### Scenario: Mehrere gleichzeitig aktive Spieler
+- **WHEN** 30 simulierte Teilnehmer gleichzeitig Spielaktionen über authentifizierte WebSockets ausführen
+- **THEN** erhalten sie gültige personalisierte Zustände und können die Runde regulär abschließen, ohne Teilnehmer oder Ergebnisse zu duplizieren

@@ -4,6 +4,7 @@ import { AppIcon } from './app-icon';
 import { AdminViewService } from './admin-view.service';
 import { AuthService, UserProfile } from './auth.service';
 import { AiJobsService } from './ai-jobs.service';
+import { MultiplayerWebSocketService } from './multiplayer-websocket.service';
 
 @Component({
   selector: 'app-root',
@@ -15,6 +16,7 @@ export class App {
   private readonly router = inject(Router, { optional: true });
   private readonly auth = inject(AuthService);
   protected readonly aiJobs = inject(AiJobsService);
+  protected readonly multiplayer = inject(MultiplayerWebSocketService);
   private readonly adminView = inject(AdminViewService);
   private readonly profile = signal<UserProfile | null>(null);
 

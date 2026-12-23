@@ -31,11 +31,11 @@ Nach der automatischen Zuteilung SHALL jedes Team unabhängig von den anderen Te
 
 ### Requirement: Gastabgang während einer Partie
 
-Bei Verbindungsverlust oder Verlassen eines Gasts SHALL der Server den Gast aus Team und Spielerliste entfernen und die Partie mit den spielfähigen Teams fortsetzen. Teams unter zwei Mitgliedern SHALL keine neuen Versuche beginnen. Bereits abgegebene Tipps und ihre Hinweise bleiben bewertbar. Geht der Ratende nach der Zuteilung, SHALL der Server dessen noch offenen Versuch überspringen, da die anderen Teammitglieder den Zielbegriff sehen konnten. Fällt der Host aus, SHALL die Partie abgebrochen werden.
+Bei endgültigem Verbindungsverlust nach 60 Sekunden oder explizitem Verlassen eines Gasts SHALL der Server den Gast aus Team und Spielerliste entfernen und die Partie mit den spielfähigen Teams fortsetzen. Teams unter zwei Mitgliedern SHALL keine neuen Versuche beginnen. Bereits abgegebene Tipps und ihre Hinweise bleiben bewertbar. Geht der Ratende nach der Zuteilung, SHALL der Server dessen noch offenen Versuch überspringen, da die anderen Teammitglieder den Zielbegriff sehen konnten. Fällt der Host endgültig aus, SHALL die Partie abgebrochen werden. Ein kurzzeitiger Transportverlust SHALL wie in `smart10-session-persistence` eine authentifizierte Wiederaufnahme der bestehenden Teilnahme erlauben.
 
 #### Scenario: Ein Team kann nach dem Gastabgang nicht mehr raten
 
-- **WHEN** ein Mitglied eines Zweierteams während der Hinweissammlung die Verbindung verliert und ein anderes Team noch spielfähig ist
+- **WHEN** ein Mitglied eines Zweierteams während der Hinweissammlung endgültig die Verbindung verliert und ein anderes Team noch spielfähig ist
 - **THEN** kann das andere Team seine Hinweise und seinen Tipp abgeben und der Host kann den Versuch bewerten und die Partie fortsetzen oder regulär beenden.
 
 ### Requirement: Ein Host-Urteil für den gesamten Teamversuch

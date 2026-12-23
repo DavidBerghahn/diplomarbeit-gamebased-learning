@@ -5,6 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { AdminViewService } from './admin-view.service';
 import { AuthService, UserProfile } from './auth.service';
 import { ApiService } from './api.service';
+import { MultiplayerWebSocketService } from './multiplayer-websocket.service';
 
 @Component({ template: '' })
 class Page {}
@@ -35,6 +36,22 @@ describe('App', () => {
     await fixture.whenStable();
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.querySelector('router-outlet')).not.toBeNull();
+  });
+
+  it('shows and removes the server countdown on the page', () => {
+    const fixture = TestBed.createComponent(App);
+    const service = TestBed.inject(MultiplayerWebSocketService);
+    service.waitingSeconds.set(42);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[role="timer"]').textContent).toContain('42 s');
+    service.reconnecting.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.connection-status').textContent).toContain(
+      'wiederhergestellt',
+    );
+    service.waitingSeconds.set(null);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.connection-status')).toBeNull();
   });
 
   it('shows the shared class statistics link on application pages', async () => {

@@ -14,3 +14,5 @@
 ## 3. Abnahme
 
 - [x] 3.1 Backendtests, Frontendtests und Build ausführen. Den Mehrspielerablauf und die Brain-12-Regression prüfen, die ältere Clue-Jam-Regel in OpenSpec angleichen und den Stand unabhängig reviewen lassen.
+
+- [x] 3.2 Wiederverbindung eines Gasts und Hosts einschließlich konsistenter Ratender-/Hinweisgeber-Identität und bestehenden Abgangsregeln nach Ablauf der Frist prüfen.

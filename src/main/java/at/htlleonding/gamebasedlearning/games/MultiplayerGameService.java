@@ -10,6 +10,11 @@ import jakarta.inject.Inject;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +25,15 @@ import java.util.concurrent.ThreadLocalRandom;
 
 @ApplicationScoped
 public class MultiplayerGameService {
+    private static final long RECONNECT_SECONDS = 60;
+    private static final int MAX_PENDING_MESSAGES = 128;
+    private static final org.jboss.logging.Logger LOG = org.jboss.logging.Logger.getLogger(MultiplayerGameService.class);
+    private final ExecutorService delivery;
+
+    public MultiplayerGameService() { this(Executors.newVirtualThreadPerTaskExecutor()); }
+
+    MultiplayerGameService(ExecutorService delivery) { this.delivery = delivery; }
+
 
     @Inject
     ObjectMapper objectMapper;
@@ -33,19 +47,24 @@ public class MultiplayerGameService {
     @jakarta.annotation.PostConstruct
     void startClock() { clock.scheduleAtFixedRate(this::tick, 1, 1, java.util.concurrent.TimeUnit.SECONDS); }
     @jakarta.annotation.PreDestroy
-    void stopClock() { clock.shutdownNow(); }
+    void stopClock() { clock.shutdownNow(); delivery.shutdownNow(); }
     private synchronized void tick() {
         for (Room room : List.copyOf(rooms.values())) {
             try {
                 if (!Instant.now().isBefore(room.createdAt.plusSeconds(86400))) {
                     close(room, "Der Spielcode ist nach 24 Stunden abgelaufen.");
-                } else if (!room.justOne && expireTurn(room)) broadcast(room);
-            } catch (Exception ignored) { /* A failing room must not stop other room clocks. */ }
+                } else {
+                    expireDisconnected(room);
+                    if (rooms.get(room.code) == room && !room.justOne && expireTurn(room)) broadcast(room);
+                }
+            } catch (Exception error) { LOG.warn("Multiplayer room maintenance failed"); }
         }
     }
 
     private final Map<String, Room> rooms = new ConcurrentHashMap<>();
     private final Map<String, WebSocketConnection> connections = new ConcurrentHashMap<>();
+    private final Map<String, Outbox> outboxes = new ConcurrentHashMap<>();
+
 
     public synchronized Map<String, Object> createRoom(WebSocketConnection connection, JsonNode request) {
         Smart10Tickets.Actor actor = tickets.actor(connection.id());
@@ -86,6 +105,7 @@ public class MultiplayerGameService {
             assignPlayer(room, host);
         }
         register(connection);
+        room.revision = 1;
         rooms.put(code, room);
         return snapshot(room, connection.id());
     }
@@ -108,10 +128,11 @@ public class MultiplayerGameService {
     }
 
     public synchronized Map<String, Object> startRoom(WebSocketConnection connection, JsonNode request) {
-        Room room = room(request);
+        Room room = memberRoom(connection, request);
         if (!room.hostId.equals(connection.id())) throw new IllegalStateException("Nur der Host darf das Spiel starten.");
         if (room.phase != Phase.LOBBY) throw new IllegalStateException("Round already started");
         if (room.players.isEmpty()) throw new IllegalStateException("Mindestens ein Spieler wird benötigt.");
+        if (!room.disconnected.isEmpty()) throw new IllegalStateException("Bitte warten, bis alle Teilnehmer wieder verbunden sind.");
         if (room.teams.values().stream().anyMatch(team -> team.members.isEmpty()))
             throw new IllegalStateException("Teams must contain active players");
         int min = room.teams.values().stream().mapToInt(team -> team.members.size()).min().orElse(0);
@@ -152,7 +173,7 @@ public class MultiplayerGameService {
     }
 
     public synchronized Map<String, Object> selectCard(WebSocketConnection connection, JsonNode request) {
-        Room room = room(request);
+        Room room = memberRoom(connection, request);
         if (expireTurn(room)) return snapshotAndBroadcast(room, connection);
         Team team = currentTeam(room);
         requireLeader(room, team, connection);
@@ -168,7 +189,7 @@ public class MultiplayerGameService {
     }
 
     public synchronized Map<String, Object> answer(WebSocketConnection connection, JsonNode request) {
-        Room room = room(request);
+        Room room = memberRoom(connection, request);
         if (expireTurn(room)) return snapshotAndBroadcast(room, connection);
         Team team = currentTeam(room);
         requireLeader(room, team, connection);
@@ -201,7 +222,7 @@ public class MultiplayerGameService {
     }
 
     public synchronized Map<String, Object> pass(WebSocketConnection connection, JsonNode request) {
-        Room room = room(request);
+        Room room = memberRoom(connection, request);
         if (expireTurn(room)) return snapshotAndBroadcast(room, connection);
         Team team = currentTeam(room);
         requireLeader(room, team, connection);
@@ -213,11 +234,66 @@ public class MultiplayerGameService {
     }
 
     public synchronized void leave(WebSocketConnection connection) {
-        connections.remove(connection.id());
-        rooms.values().forEach(room -> {
-            if (room.phase == Phase.FINISHED) return; // Keep the final roster and teamleaders for the summary.
-            leaveActiveRoom(room, connection.id());
-        });
+        String id = connection.id();
+        connections.remove(id);
+        Outbox outbox = outboxes.remove(id);
+        if (outbox != null) outbox.cancel();
+        for (Room room : List.copyOf(rooms.values())) {
+            if (room.departed.contains(id)) continue;
+            if (room.hostId.equals(id) || room.players.containsKey(id))
+                room.disconnected.putIfAbsent(id, Instant.now().plusSeconds(RECONNECT_SECONDS));
+        }
+    }
+
+    private void expireDisconnected(Room room) {
+        Instant now = Instant.now();
+        for (var entry : List.copyOf(room.disconnected.entrySet())) {
+            if (now.isBefore(entry.getValue())) continue;
+            room.disconnected.remove(entry.getKey());
+            if (room.phase == Phase.FINISHED) room.departed.add(entry.getKey());
+            else leaveActiveRoom(room, entry.getKey());
+            if (rooms.get(room.code) != room) return;
+        }
+    }
+
+    public synchronized Map<String,Object> resumeRoom(WebSocketConnection connection, JsonNode request) {
+        Room room = room(request);
+        String oldId = disconnectedMember(room, connection);
+        String id = connection.id();
+        if (room.hostId.equals(id) || room.players.containsKey(id))
+            throw new IllegalStateException("Verbindung besitzt bereits eine Raumteilnahme.");
+        register(connection);
+        room.disconnected.remove(oldId);
+        if (room.hostId.equals(oldId)) room.hostId = id;
+        Player player = room.players.remove(oldId);
+        if (player != null) {
+            player.id = id;
+            room.players.put(id, player);
+        }
+        for (Team team : room.teams.values()) {
+            int index = team.members.indexOf(oldId);
+            if (index >= 0) team.members.set(index, id);
+            if (oldId.equals(team.leader)) team.leader = id;
+        }
+        var priorAnswers = room.answers.remove(oldId);
+        if (priorAnswers != null) room.answers.put(id, priorAnswers);
+        for (ClueTurn turn : room.clueTurns.values()) {
+            if (oldId.equals(turn.guesser)) turn.guesser = id;
+            Clue clue = turn.clues.remove(oldId);
+            if (clue != null) turn.clues.put(id, clue);
+        }
+        return snapshotAndBroadcast(room, connection);
+    }
+
+    private String disconnectedMember(Room room, WebSocketConnection connection) {
+        Smart10Tickets.Actor actor = tickets.actor(connection.id());
+        String oldId = room.hostUserId.equals(actor.userId()) ? room.hostId
+                : room.players.values().stream().filter(player -> player.userId.equals(actor.userId()))
+                        .map(player -> player.id).findFirst().orElse(null);
+        if (oldId == null || !room.disconnected.containsKey(oldId) || room.departed.contains(oldId)
+                || connections.containsKey(oldId))
+            throw new IllegalStateException("Keine getrennte Raumteilnahme für dieses Konto verfügbar.");
+        return oldId;
     }
 
     private void leaveActiveRoom(Room room, String connectionId) {
@@ -225,6 +301,7 @@ public class MultiplayerGameService {
             close(room, "Der Host hat den Raum verlassen. Das Spiel wurde abgebrochen.");
             return;
         }
+        room.disconnected.remove(connectionId);
         Player player = room.players.get(connectionId);
         if (player == null) return;
         if (!room.justOne && room.phase == Phase.PLAYING) {
@@ -270,6 +347,7 @@ public class MultiplayerGameService {
     }
 
     private void register(WebSocketConnection connection) {
+        if (!connection.isOpen()) throw new IllegalStateException("Verbindung wurde geschlossen.");
         connections.put(connection.id(), connection);
     }
 
@@ -282,6 +360,15 @@ public class MultiplayerGameService {
         return code;
     }
 
+    private Room memberRoom(WebSocketConnection connection, JsonNode request) {
+        Room room = room(request);
+        String id = connection.id();
+        if ((!room.hostId.equals(id) && !room.players.containsKey(id))
+                || room.disconnected.containsKey(id) || room.departed.contains(id))
+            throw new IllegalArgumentException("Nicht im Raum");
+        return room;
+    }
+
     private Room room(JsonNode request) {
         String code = request.path("code").asText();
         Room room = rooms.get(code);
@@ -290,6 +377,8 @@ public class MultiplayerGameService {
             close(room, "Spielcode abgelaufen.");
             throw new IllegalStateException("Spielcode abgelaufen.");
         }
+        expireDisconnected(room);
+        if (rooms.get(code) != room) throw new IllegalStateException("Spielraum nicht gefunden.");
         return room;
     }
 
@@ -404,15 +493,17 @@ public class MultiplayerGameService {
 
     private Map<String, Object> snapshotAndBroadcast(Room room, WebSocketConnection connection) {
         if (room.justOne) room.clueRevision++;
-        Map<String, Object> snapshot = snapshot(room, null);
+        room.revision++;
+        Map<String, Object> snapshot = snapshot(room, connection.id());
         broadcast(room, snapshot);
-        if (room.justOne) snapshot.put("justOne", justOneView(room, connection.id()));
         return snapshot;
     }
 
     private Map<String, Object> snapshot(Room room, String viewer) {
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("code", room.code);
+        snapshot.put("roomRevision", room.revision);
+        if (viewer != null) snapshot.put("selfId", viewer);
         snapshot.put("gameId", room.gameId);
         snapshot.put("gameName", room.game.path("name").asText(room.justOne ? "Clue Jam" : "Brain 12"));
         snapshot.put("phase", room.phase.name());
@@ -476,25 +567,80 @@ public class MultiplayerGameService {
         return result;
     }
 
-    private void broadcast(Room room) { broadcast(room, snapshot(room, null)); }
+    private void broadcast(Room room) { room.revision++; broadcast(room, snapshot(room, null)); }
 
     private void broadcast(Room room, Map<String, Object> snapshot) {
+        java.util.stream.Stream.concat(room.players.keySet().stream(), java.util.stream.Stream.of(room.hostId))
+                .distinct().filter(id -> !room.departed.contains(id)).map(connections::get).filter(java.util.Objects::nonNull)
+                .forEach(connection -> {
+                    Map<String,Object> personal = new LinkedHashMap<>(snapshot);
+                    if (room.justOne) personal.put("justOne", justOneView(room, connection.id()));
+                    personal.put("selfId", connection.id());
+                    enqueue(connection, Map.of("type", "room_state", "data", personal));
+                });
+    }
+
+    private void enqueue(WebSocketConnection connection, Map<String,?> event) {
         try {
-            java.util.stream.Stream.concat(room.players.keySet().stream(), java.util.stream.Stream.of(room.hostId))
-                    .distinct().map(connections::get).filter(connection -> connection != null && connection.isOpen())
-                    .forEach(connection -> {
-                        try {
-                            Map<String,Object> personal = new LinkedHashMap<>(snapshot);
-                            if (room.justOne) personal.put("justOne", justOneView(room, connection.id()));
-                            personal.put("selfId", connection.id());
-                            connection.sendTextAndAwait(objectMapper.writeValueAsString(Map.of("type", "room_state", "data", personal)));
-                        } catch (Exception ignored) { }
-                    });
-        } catch (Exception ignored) { }
+            // Serialize while the room snapshot is consistent; network I/O runs off the game lock.
+            String message = objectMapper.writeValueAsString(event);
+            outboxes.computeIfAbsent(connection.id(), id -> new Outbox(connection)).offer(message);
+        } catch (Exception error) { LOG.warn("Multiplayer message delivery could not be queued"); }
+    }
+
+    private final class Outbox {
+        private final WebSocketConnection connection;
+        private final ArrayDeque<String> pending = new ArrayDeque<>();
+        private boolean sending;
+        private boolean cancelled;
+
+        Outbox(WebSocketConnection connection) { this.connection = connection; }
+
+        synchronized void offer(String message) {
+            if (cancelled) return;
+            if (pending.size() >= MAX_PENDING_MESSAGES) {
+                cancel();
+                LOG.warn("Multiplayer client exceeded pending message limit");
+                delivery.execute(this::disconnectSlowClient);
+                return;
+            }
+            pending.addLast(message);
+            if (!sending) {
+                sending = true;
+                delivery.execute(this::drain);
+            }
+        }
+
+        synchronized void cancel() { cancelled = true; pending.clear(); }
+
+        private void drain() {
+            while (true) {
+                String message;
+                synchronized (this) {
+                    if (cancelled || pending.isEmpty()) { sending = false; return; }
+                    message = pending.removeFirst();
+                }
+                try {
+                    if (!connection.isOpen()) { disconnectSlowClient(); return; }
+                    connection.sendText(message).await().atMost(java.time.Duration.ofSeconds(10));
+                } catch (Exception error) {
+                    LOG.warn("Multiplayer client message delivery failed");
+                    disconnectSlowClient();
+                    return;
+                }
+            }
+        }
+
+        private void disconnectSlowClient() {
+            cancel();
+            leave(connection);
+            try { connection.close().subscribe().with(ignored -> {}, error -> LOG.warn("Multiplayer connection close failed")); }
+            catch (Exception error) { LOG.warn("Multiplayer connection close failed"); }
+        }
     }
 
     public synchronized Map<String, Object> retrySave(WebSocketConnection connection, JsonNode request) {
-        Room room = room(request);
+        Room room = memberRoom(connection, request);
         if (!room.hostId.equals(connection.id()) || room.phase != Phase.FINISHED || room.finalPayload == null)
             throw new IllegalStateException("No finalized result available for retry");
         persist(room);
@@ -543,7 +689,7 @@ public class MultiplayerGameService {
     private String teamName(int number) { return "Team " + (number + 1); }
 
     public synchronized Map<String,Object> chooseTeam(WebSocketConnection connection, JsonNode request) {
-        Room room = room(request);
+        Room room = memberRoom(connection, request);
         if (room.phase != Phase.LOBBY) throw new IllegalStateException("Teams können nur in der Lobby geändert werden.");
         String playerId = request.path("playerId").asText(connection.id());
         boolean host = room.hostId.equals(connection.id());
@@ -561,19 +707,20 @@ public class MultiplayerGameService {
 
     public synchronized Map<String,Object> leaveRoom(WebSocketConnection connection, JsonNode request) {
         Room room = room(request);
-        if (!room.hostId.equals(connection.id()) && !room.players.containsKey(connection.id()))
-            throw new IllegalArgumentException("Nicht im Raum");
-        if (room.phase != Phase.FINISHED) leaveActiveRoom(room, connection.id());
+        String id = connection.id();
+        if ((!room.hostId.equals(id) && !room.players.containsKey(id))
+                || room.disconnected.containsKey(id) || room.departed.contains(id))
+            id = disconnectedMember(room, connection);
+        if (room.phase != Phase.FINISHED) leaveActiveRoom(room, id);
+        else { room.disconnected.remove(id); room.departed.add(id); }
         return new LinkedHashMap<>(Map.of("closed", true));
     }
 
     private void close(Room room, String reason) {
         rooms.remove(room.code);
         java.util.stream.Stream.concat(room.players.keySet().stream(), java.util.stream.Stream.of(room.hostId))
-                .distinct().map(connections::get).filter(c -> c != null && c.isOpen()).forEach(c -> {
-                    try { c.sendTextAndAwait(objectMapper.writeValueAsString(Map.of("type","room_closed","message",reason))); }
-                    catch (Exception ignored) { }
-                });
+                .distinct().filter(id -> !room.departed.contains(id)).map(connections::get).filter(java.util.Objects::nonNull)
+                .forEach(c -> enqueue(c, Map.of("type", "room_closed", "code", room.code, "message", reason)));
     }
 
     private void prepareJustOne(Room room) {
@@ -651,7 +798,7 @@ public class MultiplayerGameService {
     }
 
     public synchronized Map<String,Object> justOne(WebSocketConnection connection, JsonNode request) {
-        Room room = room(request);
+        Room room = memberRoom(connection, request);
         String action = request.path("action").asText();
         boolean host = room.hostId.equals(connection.id());
         if (!room.justOne || (!host && !room.players.containsKey(connection.id())))
@@ -740,7 +887,7 @@ public class MultiplayerGameService {
     private static final class ClueTurn {
         final UUID id = UUID.randomUUID();
         final int team;
-        final String guesser;
+        String guesser;
         final UUID guesserUserId;
         final int number;
         final String word;
@@ -803,12 +950,15 @@ public class MultiplayerGameService {
         final String gameId;
         final JsonNode game;
         final Smart10Snapshot pinned;
-        final String hostId;
+        String hostId;
         final UUID hostUserId;
         final UUID completionKey = UUID.randomUUID();
         final Instant createdAt = Instant.now();
         final int teamCount;
         final String assignmentMode;
+        long revision;
+        final Map<String,Instant> disconnected = new LinkedHashMap<>();
+        final Set<String> departed = new HashSet<>();
         final Map<String, Player> players = new LinkedHashMap<>();
         final Map<Integer, Team> teams = new LinkedHashMap<>();
         final Map<String, Boolean> resolvedCards = new LinkedHashMap<>();
@@ -847,7 +997,7 @@ public class MultiplayerGameService {
     }
 
     private static final class Player {
-        final String id;
+        String id;
         final UUID userId;
         final String name;
         final String nameEffect;
@@ -874,7 +1024,7 @@ public class MultiplayerGameService {
         Map<String, Object> asMap() {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("number", number);
-            result.put("members", members);
+            result.put("members", List.copyOf(members));
             result.put("leader", leader);
             result.put("points", points);
             result.put("eliminated", eliminated);

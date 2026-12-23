@@ -39,6 +39,17 @@ Quelle ist das von David übergebene Protokoll von Frau Prof. Ivcevic. Die Rück
 **Brain-12-Folgegenerierung (22. Dezember):** Bei mehreren Fragekarten aus identischem PDF/Seitenbereich werden gültige einzelne Aussagen auch bei einem Duplikat in derselben Gruppe beibehalten. Nur fehlende Positionen werden mit begrenzten Wiederholungen und gezielt ausgewählten Originalquellen angefragt. Die Prüfung von Quellen, Duplikaten, 12 Karten und 6/6 Wahr/Falsch bleibt aktiv. Zwei Versuche mit dem kurzen synthetischen Beispiel scheiterten vor der letzten Korrektur. Der anschließende echte LeoCloud-Ollama-Test mit dem früheren 12-Karten-Vorschlag aus Seiten 1–3 von `Beispiel_Lernstoff_Programmiersprachen.pdf` war erfolgreich (identischer PDF-SHA, 12 neue Karten, 6 wahr/6 falsch, Quellen auf Seiten 1–3, 325,1 Sekunden, zwei Prüfhinweise für die Lehrkraft). Der Test lief mit lokalem korrigiertem Generator gegen den echten Ollama-Dienst, ohne Spielinhalte in der produktiven Datenbank zu speichern. 34 gezielte KI-Tests und unabhängiger Nachreview erfolgreich.
 
 
+**Zufällige Wahr/Falsch-Verteilung (22. Dezember):** Für jede KI-generierte Brain-12-Fragekarte gelten zwölf unabhängig zufällig gewählte Boolean-Lösungen, mindestens eine je Antwortart. Der Plan bleibt für Teilgruppen und Wiederholungen stabil; die fertigen Karten werden zufällig gemischt und neu nummeriert. Die vorherige 6/6-Regel gilt nur für den bereits erfolgten Modelltest. Der neue 8/4-Fall wurde mit simuliertem Modell im Backend für Einzel- und Folgejobs geprüft.
+
+
+## WebSocket-Stabilität (23. Dezember 2026)
+
+- Für Brain 12 und Clue Jam hält der Server getrennte Raumteilnahmen 60 Sekunden. Host und Gäste können sich mit neuem Ticket als derselbe Schulbenutzer wieder verbinden. Zugfristen laufen weiter. Ein ausdrücklicher Abgang versucht bei erreichbarem Server auch während der Wiederverbindung die Teilnahme zu beenden; wenn der Server die alte Verbindung noch nicht als getrennt registriert hat, wiederholt der Browser diesen Abgang begrenzt.
+- Das bisherige Antwortlimit von 15 Sekunden beträgt nun eine Minute. Beim Warten und Wiederverbinden erscheinen Countdown und Fortschrittsanzeige. Ein abgerissener Spielbefehl wird nicht automatisch wiederholt. Raumzustände werden pro Empfänger geordnet asynchron zugestellt und verspätete Zustände anhand der Revision verworfen. Die Spielsperre bleibt für atomare Zustandsänderungen einschließlich Ergebnisverbuchung bestehen.
+- Lokale vollständige Prüfung: 123 Backendtests bestanden (10 übersprungen), 143 Frontendtests und Produktionsbuild bestanden. 30 simulierte Schüler nutzten echte lokale WebSockets; Brain 12 mit 90 gemessenen Beitritts-, Ping- und Spielaktionen (p95 14,6 ms), Clue Jam mit 25 parallelen Hinweisen und fünf parallelen Tipps (p95 53,1 ms). Beide Testpartien wurden jeweils einmal mit 30 Teilnehmern in der Testdatenbank gespeichert. Personalisierte Clue-Jam-Broadcasts wurden für alle 30 Clients geprüft.
+- CPU-Konfiguration des API-Deployments: Request 1 Kern, Limit 2 Kerne. Der Rollout erfolgt nach erfolgreicher GitHub-CI. Die lokalen Lastmessungen sind keine reale Klassenmessung auf LeoCloud.
+
+
 ## Clue Jam aus PDF und Ganz-PDF-Auswahl (16. Dezember)
 
 - Lokaler Branch `codex/clue-jam-pdf`, Basis `9d259c8`. Der Editor verwendet für Clue Jam und Brain 12 standardmäßig das ganze PDF. „Seitenbereich auswählen“ begrenzt den Auszug bei Bedarf. Die bestehenden Upload-, Text- und Zeitgrenzen gelten weiterhin. Die Datei wird nicht abgelegt.

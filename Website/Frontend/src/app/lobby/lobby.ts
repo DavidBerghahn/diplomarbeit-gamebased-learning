@@ -119,25 +119,21 @@ export class Lobby implements OnInit, OnDestroy {
 
   async createLobby(): Promise<void> {
     const game = this.game();
-    if (!game) return;
+    if (!game || this.busy() || this.multiplayer.reconnecting()) return;
     if (game.spielbar === false) {
       this.error.set(game.startHinweis || 'Dieses Spiel ist noch nicht spielbereit.');
       return;
     }
-    try {
-      await this.multiplayer.createRoom(
+    await this.run(() =>
+      this.multiplayer.createRoom(
         game,
         this.profileName(),
         this.teamCount(),
         this.assignmentMode(),
         this.configuredSeconds(),
         this.hostPlays(),
-      );
-    } catch (error) {
-      this.error.set(
-        error instanceof Error ? error.message : 'Der Spielraum konnte nicht geöffnet werden.',
-      );
-    }
+      ),
+    );
   }
 
   async startGame(): Promise<void> {
@@ -261,15 +257,17 @@ export class Lobby implements OnInit, OnDestroy {
   }
 
   private async run(action: () => Promise<MultiplayerRoomState>): Promise<void> {
-    if (this.busy()) return;
+    if (this.busy() || this.multiplayer.reconnecting()) return;
     this.busy.set(true);
     this.error.set('');
     try {
       await action();
     } catch (error) {
-      this.error.set(
-        error instanceof Error ? error.message : 'Der Multiplayer-Befehl ist fehlgeschlagen.',
-      );
+      if (!this.multiplayer.reconnecting()) {
+        this.error.set(
+          error instanceof Error ? error.message : 'Der Multiplayer-Befehl ist fehlgeschlagen.',
+        );
+      }
     } finally {
       this.busy.set(false);
     }

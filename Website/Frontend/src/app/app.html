@@ -45,5 +45,24 @@
       </nav>
     </aside>
   }
-  <div class="app-content"><router-outlet></router-outlet></div>
+  <div class="app-content">
+    @if (multiplayer.waitingSeconds() !== null) {
+      <div class="connection-status">
+        <span role="status">{{
+          multiplayer.reconnecting()
+            ? 'Spielverbindung wird wiederhergestellt …'
+            : 'Warte auf den Spielserver …'
+        }}</span>
+        <span class="connection-countdown" role="timer" aria-label="Verbleibende Wartezeit"
+          >{{ multiplayer.waitingSeconds() }} s</span
+        >
+        <progress
+          max="60"
+          [value]="multiplayer.waitingSeconds()"
+          aria-label="Verbleibende Wartezeit"
+        ></progress>
+      </div>
+    }
+    <router-outlet></router-outlet>
+  </div>
 </div>

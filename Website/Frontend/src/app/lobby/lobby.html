@@ -72,7 +72,7 @@
         <button
           type="button"
           class="primary-action"
-          [disabled]="selectedGame.spielbar === false"
+          [disabled]="busy() || multiplayer.reconnecting() || selectedGame.spielbar === false"
           (click)="createLobby()"
         >
           Spielraum öffnen
@@ -191,7 +191,7 @@
         @if (isHost()) {
           <button
             type="button"
-            [disabled]="busy() || (uneven() && !allowUneven())"
+            [disabled]="busy() || multiplayer.reconnecting() || (uneven() && !allowUneven())"
             (click)="startGame()"
           >
             Spiel starten
@@ -228,7 +228,11 @@
                   [class.resolved]="card.state === 'resolved'"
                   [class.selected]="r.selectedCard === card.id"
                   [disabled]="
-                    busy() || !isCurrentLeader() || card.state !== 'open' || r.selectedCard !== null
+                    busy() ||
+                    multiplayer.reconnecting() ||
+                    !isCurrentLeader() ||
+                    card.state !== 'open' ||
+                    r.selectedCard !== null
                   "
                   (click)="selectCard(card.id)"
                 >
@@ -256,7 +260,7 @@
               <p>Wähle eine offene Karte.</p>
               <button
                 type="button"
-                [disabled]="busy()"
+                [disabled]="busy() || multiplayer.reconnecting()"
                 class="design-button design-button--secondary pass-button"
                 (click)="passTurn()"
               >
@@ -267,14 +271,14 @@
                 <button
                   type="button"
                   class="design-button"
-                  [disabled]="busy()"
+                  [disabled]="busy() || multiplayer.reconnecting()"
                   (click)="answerTrueFalse(true)"
                 >
                   Wahr</button
                 ><button
                   type="button"
                   class="design-button design-button--secondary"
-                  [disabled]="busy()"
+                  [disabled]="busy() || multiplayer.reconnecting()"
                   (click)="answerTrueFalse(false)"
                 >
                   Falsch
@@ -294,7 +298,7 @@
               ><button
                 type="button"
                 class="design-button"
-                [disabled]="busy()"
+                [disabled]="busy() || multiplayer.reconnecting()"
                 (click)="r.currentQuestion.mode === 'ORDERING' ? answerOrdering() : answerText()"
               >
                 Antwort abgeben
@@ -327,7 +331,11 @@
             } @else if (r.saveError) {
               <p role="alert">{{ r.saveError }}</p>
               @if (isHost()) {
-                <button type="button" [disabled]="busy()" (click)="retrySave()">
+                <button
+                  type="button"
+                  [disabled]="busy() || multiplayer.reconnecting()"
+                  (click)="retrySave()"
+                >
                   Speicherung erneut versuchen
                 </button>
               }
@@ -367,9 +375,7 @@
               @if (j.phase === 'WAITING' || (j.phase === 'DECISION' && !j.reviewId)) {
                 <h2>
                   {{
-                    j.submittedTeams === roundTeams
-                      ? 'Der Host bewertet'
-                      : 'Warten auf die Tipps'
+                    j.submittedTeams === roundTeams ? 'Der Host bewertet' : 'Warten auf die Tipps'
                   }}
                 </h2>
                 <p class="clue-status" role="status">
@@ -462,7 +468,7 @@
                         <button
                           type="submit"
                           class="design-button"
-                          [disabled]="busy() || !clueDraft().trim()"
+                          [disabled]="busy() || multiplayer.reconnecting() || !clueDraft().trim()"
                         >
                           Hinweise abgeben
                         </button>
@@ -481,7 +487,7 @@
                         <button
                           type="submit"
                           class="design-button"
-                          [disabled]="busy() || !guessDraft().trim()"
+                          [disabled]="busy() || multiplayer.reconnecting() || !guessDraft().trim()"
                         >
                           Tipp abgeben
                         </button>
@@ -497,7 +503,7 @@
                         <button
                           type="button"
                           class="design-button clue-valid-button"
-                          [disabled]="busy()"
+                          [disabled]="busy() || multiplayer.reconnecting()"
                           (click)="justOne('judge', { reviewId: j.reviewId, correct: true })"
                         >
                           Gültig · +1 Punkt
@@ -505,7 +511,7 @@
                         <button
                           type="button"
                           class="design-button clue-invalid-button"
-                          [disabled]="busy()"
+                          [disabled]="busy() || multiplayer.reconnecting()"
                           (click)="justOne('judge', { reviewId: j.reviewId, correct: false })"
                         >
                           Ungültig · kein Punkt
@@ -519,7 +525,7 @@
                     <button
                       type="button"
                       class="design-button"
-                      [disabled]="busy()"
+                      [disabled]="busy() || multiplayer.reconnecting()"
                       (click)="justOne('next')"
                     >
                       Nächste Karte
@@ -554,7 +560,7 @@
                       <button
                         type="button"
                         class="design-button design-button--secondary"
-                        [disabled]="busy()"
+                        [disabled]="busy() || multiplayer.reconnecting()"
                         (click)="justOne('invalidate', { attemptId: attempt.id })"
                       >
                         Versuch löschen
@@ -599,7 +605,9 @@
                 @if (r.phase !== 'LOBBY') {
                   <em>{{
                     team.eliminated
-                      ? clueGame ? 'zu wenige Spieler' : 'für diese Frage ausgeschieden'
+                      ? clueGame
+                        ? 'zu wenige Spieler'
+                        : 'für diese Frage ausgeschieden'
                       : team.passed
                         ? 'für diese Runde ausgesetzt'
                         : r.phase === 'FINISHED'
@@ -608,13 +616,13 @@
                             : 'beendet'
                           : clueGame
                             ? r.justOne?.phase === 'DECISION' &&
-                                  team.number === r.justOne?.reviewTeam
-                                ? 'wird bewertet'
-                                : team.number === activeClueTeam()
-                                  ? r.justOne?.phase === 'CLUES'
-                                    ? 'sammelt Hinweise'
-                                    : 'rät'
-                                  : ''
+                              team.number === r.justOne?.reviewTeam
+                              ? 'wird bewertet'
+                              : team.number === activeClueTeam()
+                                ? r.justOne?.phase === 'CLUES'
+                                  ? 'sammelt Hinweise'
+                                  : 'rät'
+                                : ''
                             : team.number === r.currentTeam
                               ? 'am Zug'
                               : 'wartet'
@@ -644,7 +652,11 @@
                   }
                 </div>
                 @if (r.phase === 'LOBBY' && r.assignmentMode === 'self' && currentPlayer()) {
-                  <button type="button" [disabled]="busy()" (click)="chooseTeam(team.number)">
+                  <button
+                    type="button"
+                    [disabled]="busy() || multiplayer.reconnecting()"
+                    (click)="chooseTeam(team.number)"
+                  >
                     Diesem Team beitreten
                   </button>
                 }

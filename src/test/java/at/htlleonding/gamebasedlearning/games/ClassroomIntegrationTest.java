@@ -54,7 +54,7 @@ class ClassroomIntegrationTest {
                 new Class[]{WebSocketConnection.class},(proxy,method,args)->switch(method.getName()) {
                     case "id" -> id;
                     case "isOpen" -> true;
-                    case "sendTextAndAwait" -> {messages.add(args[0].toString());yield null;}
+                    case "sendText" -> {messages.add(args[0].toString());yield io.smallrye.mutiny.Uni.createFrom().voidItem();}
                     case "toString" -> id;
                     case "hashCode" -> id.hashCode();
                     case "equals" -> proxy==args[0];
@@ -63,7 +63,14 @@ class ClassroomIntegrationTest {
         tickets.bind(id,tickets.issue(user));return new Client(connection,messages);
     }
     private MultiplayerGameService engine() {
-        MultiplayerGameService engine=new MultiplayerGameService();engine.games=games;engine.loader=loader;
+        MultiplayerGameService engine=new MultiplayerGameService(new java.util.concurrent.AbstractExecutorService() {
+            @Override public void execute(Runnable task) { task.run(); }
+            @Override public void shutdown() { }
+            @Override public List<Runnable> shutdownNow() { return List.of(); }
+            @Override public boolean isShutdown() { return false; }
+            @Override public boolean isTerminated() { return false; }
+            @Override public boolean awaitTermination(long time, java.util.concurrent.TimeUnit unit) { return true; }
+        });engine.games=games;engine.loader=loader;
         engine.tickets=tickets;engine.feature=feature;engine.store=store;engine.objectMapper=mapper;return engine;
     }
     private ObjectNode request(String code) {return mapper.createObjectNode().put("code",code);}
@@ -549,7 +556,7 @@ class ClassroomIntegrationTest {
             assertThrows(IllegalArgumentException.class,()->engine.createRoom(host.connection(),create(game,1,true).put("turnSeconds",121)));
             String code=engine.createRoom(host.connection(),create(game,1,true)).get("code").toString();
             engine.startRoom(host.connection(),request(code));
-            engine.leave(host.connection());
+            engine.leaveRoom(host.connection(),request(code));
             assertEquals(0,QuarkusTransaction.requiringNew().call(()->((Number)em.createNativeQuery(
                     "select count(*) from game_sessions where game_id=?1").setParameter(1,game.id).getSingleResult()).intValue()));
         } finally {engine.stopClock();}
@@ -604,7 +611,9 @@ class ClassroomIntegrationTest {
             engine.startRoom(host.connection(),request(code).put("allowUneven",true));
             expire(engine,code,"createdAt");
             assertThrows(IllegalStateException.class,()->engine.pass(host.connection(),request(code)));
-            assertTrue(host.messages().getLast().contains("room_closed"));
+            JsonNode closed = mapper.readTree(host.messages().getLast());
+            assertEquals("room_closed", closed.path("type").asText());
+            assertEquals(code, closed.path("code").asText());
         } finally {engine.stopClock();}
     }
 
@@ -638,7 +647,7 @@ class ClassroomIntegrationTest {
             assertEquals(0,store.totalPoints(tickets.actor(a.connection().id()).userId()));
             assertEquals(0,store.totalPoints(tickets.actor(b.connection().id()).userId()));
             assertEquals(0, statisticsPlay(owner, firstStudent, UUID.fromString(finished.path("sessionId").asText())).score());
-            engine.leave(b.connection());
+            engine.leaveRoom(b.connection(),request(code));
             assertEquals(2,mapper.valueToTree(engine.retrySave(host.connection(),request(code))).path("players").size());
             assertThrows(jakarta.ws.rs.ForbiddenException.class,()->store.invalidateJustOne(UUID.fromString(finished.path("sessionId").asText()),UUID.fromString(attempt),tickets.actor(a.connection().id()).userId()));
         } finally {engine.stopClock();}
@@ -771,7 +780,7 @@ class ClassroomIntegrationTest {
             }
             engine.startRoom(host.connection(), request(code));
             // Both teams have started collecting hints. Only Team 1 can continue after this loss.
-            engine.leave(players.get(1).connection());
+            engine.leaveRoom(players.get(1).connection(),request(code));
             JsonNode state = mapper.readTree(host.messages().getLast()).path("data");
             assertEquals("PLAYING", state.path("phase").asText());
             assertEquals(4, state.path("players").size());
@@ -782,7 +791,7 @@ class ClassroomIntegrationTest {
             engine.justOne(players.get(2).connection(), clueAction(code, "clue").put("text", "Hinweis"));
             engine.justOne(players.get(4).connection(), clueAction(code, "clue").put("text", "Begriff"));
             engine.justOne(guesser.connection(), clueAction(code, "guess").put("text", word));
-            engine.leave(players.get(2).connection());
+            engine.leaveRoom(players.get(2).connection(),request(code));
             assertEquals(2, clueView(host).path("clues").size(), "Submitted hints survive through review");
             JsonNode finished = mapper.valueToTree(engine.justOne(host.connection(), clueAction(code, "judge")
                     .put("reviewId", clueView(host).path("reviewId").asText()).put("correct", true)));
@@ -809,7 +818,7 @@ class ClassroomIntegrationTest {
             for (Client player : players.subList(0, 10)) engine.joinRoom(player.connection(), request(fiveTeams));
             engine.startRoom(host.connection(), request(fiveTeams));
             assertEquals(5, clueView(host).path("roundTeams").asInt());
-            engine.leave(host.connection());
+            engine.leaveRoom(host.connection(),request(fiveTeams));
             assertTrue(players.getFirst().messages().getLast().contains("room_closed"));
             assertThrows(IllegalStateException.class, () -> engine.retrySave(host.connection(), request(fiveTeams)));
             assertEquals(0, store.totalPoints(tickets.actor(players.get(1).connection().id()).userId()));
@@ -940,6 +949,436 @@ class ClassroomIntegrationTest {
         } finally {host.sendClose(1000,"done").join();player.sendClose(1000,"done").join();}
     }
 
+    @Test void reconnectsHostAndParticipantWithoutDuplicatePersistence() throws Exception {
+        AppUser owner = user(UserRole.TEACHER), student = user(UserRole.STUDENT);
+        Game game = game("Smart10", owner);
+        var hostMessages = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
+        var playerMessages = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
+        var intruderMessages = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
+        var resumedHostMessages = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
+        var resumedPlayerMessages = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
+        var host = websocket(hostMessages);
+        var player = websocket(playerMessages);
+        var intruder = websocket(intruderMessages);
+        var resumedHost = websocket(resumedHostMessages);
+        var resumedPlayer = websocket(resumedPlayerMessages);
+        try {
+            send(host, hostMessages, mapper.createObjectNode().put("type", "bind_ticket").put("ticket", tickets.issue(owner)));
+            var created = send(host, hostMessages, create(game, 1, false).put("turnSeconds", 120).put("type", "mp_create")).path("data");
+            String code = created.path("code").asText();
+            send(player, playerMessages, mapper.createObjectNode().put("type", "bind_ticket").put("ticket", tickets.issue(student)));
+            var joined = send(player, playerMessages, request(code).put("type", "mp_join")).path("data");
+            String oldPlayer = joined.path("selfId").asText();
+            var started = send(host, hostMessages, request(code).put("type", "mp_start")).path("data");
+            send(intruder, intruderMessages, mapper.createObjectNode().put("type", "bind_ticket").put("ticket", tickets.issue(user(UserRole.STUDENT))));
+            assertEquals("error", exchange(intruder, intruderMessages, request(code).put("type", "mp_resume")).path("type").asText());
+            send(resumedPlayer, resumedPlayerMessages, mapper.createObjectNode().put("type", "bind_ticket").put("ticket", tickets.issue(student)));
+            assertEquals("error", exchange(resumedPlayer, resumedPlayerMessages, request(code).put("type", "mp_resume")).path("type").asText());
+            String card = started.path("currentQuestion").path("cards").get(0).path("id").asText();
+            send(player, playerMessages, request(code).put("type", "mp_select_card").put("cardId", card));
+            send(player, playerMessages, request(code).put("type", "mp_answer").put("answer", true));
+            player.sendClose(1000, "test reconnect").join();
+            var resumed = awaitResume(resumedPlayer, resumedPlayerMessages, code).path("data");
+            assertNotEquals(oldPlayer, resumed.path("selfId").asText());
+            assertEquals(1, resumed.path("players").size());
+            assertEquals(resumed.path("selfId"), resumed.path("teams").get(0).path("leader"));
+            assertEquals(1, resumed.path("teams").get(0).path("points").asInt());
+            assertEquals(student.displayName, resumed.path("lastAnswer").path("answeredBy").asText());
+            assertTrue(resumed.path("roomRevision").asLong() > started.path("roomRevision").asLong());
+
+            send(resumedHost, resumedHostMessages, mapper.createObjectNode().put("type", "bind_ticket").put("ticket", tickets.issue(owner)));
+            host.sendClose(1000, "test reconnect").join();
+            var newHost = awaitResume(resumedHost, resumedHostMessages, code).path("data");
+            assertEquals(newHost.path("selfId"), newHost.path("hostId"));
+            assertEquals("pong", send(resumedHost, resumedHostMessages, request(code).put("type", "mp_ping")).path("type").asText());
+            var finished = send(resumedPlayer, resumedPlayerMessages, request(code).put("type", "mp_pass")).path("data");
+            assertPersistedScore(finished, game, owner, student);
+            send(resumedPlayer, resumedPlayerMessages, request(code).put("type", "mp_leave"));
+            assertEquals("error", exchange(resumedPlayer, resumedPlayerMessages, request(code).put("type", "mp_resume")).path("type").asText());
+            assertEquals(1, QuarkusTransaction.requiringNew().call(() -> ((Number) em.createNativeQuery(
+                    "select count(*) from game_sessions where game_id=?1").setParameter(1, game.id).getSingleResult()).intValue()));
+        } finally {
+            host.abort(); player.abort(); intruder.abort(); resumedHost.abort(); resumedPlayer.abort();
+        }
+    }
+
+    @Test void thirtyConcurrentStudentsJoinActAndFinishViaRealSockets() throws Exception {
+        AppUser owner = user(UserRole.TEACHER);
+        Game game = game("Smart10", owner);
+        var hostMessages = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
+        var host = websocket(hostMessages);
+        var sockets = new ArrayList<java.net.http.WebSocket>();
+        var queues = new ArrayList<java.util.concurrent.LinkedBlockingQueue<JsonNode>>();
+        var students = new ArrayList<AppUser>();
+        var latencies = new java.util.concurrent.ConcurrentLinkedQueue<Long>();
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            send(host, hostMessages, mapper.createObjectNode().put("type", "bind_ticket").put("ticket", tickets.issue(owner)));
+            String code = send(host, hostMessages, create(game, 2, false).put("turnSeconds", 120).put("type", "mp_create"))
+                    .path("data").path("code").asText();
+            for (int i = 0; i < 30; i++) {
+                students.add(user(UserRole.STUDENT));
+                var queue = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
+                queues.add(queue);
+                sockets.add(websocket(queue));
+            }
+            List<java.util.concurrent.Future<JsonNode>> joins = new ArrayList<>();
+            for (int i = 0; i < 30; i++) {
+                int index = i;
+                joins.add(pool.submit(() -> {
+                    var ws = sockets.get(index); var queue = queues.get(index);
+                    send(ws, queue, mapper.createObjectNode().put("type", "bind_ticket").put("ticket", tickets.issue(students.get(index))));
+                    long start = System.nanoTime();
+                    var joined = send(ws, queue, request(code).put("type", "mp_join")).path("data");
+                    latencies.add(System.nanoTime() - start);
+                    return joined;
+                }));
+            }
+            Map<String,Integer> ids = new HashMap<>();
+            for (int i = 0; i < 30; i++) ids.put(joins.get(i).get(20, java.util.concurrent.TimeUnit.SECONDS).path("selfId").asText(), i);
+            var active = send(host, hostMessages, request(code).put("type", "mp_start")).path("data");
+            assertEquals(30, active.path("players").size());
+            for (int turn = 0; turn < 2; turn++) {
+                int team = active.path("currentTeam").asInt();
+                int leader = ids.get(active.path("teams").get(team).path("leader").asText());
+                List<java.util.concurrent.Future<?>> actions = new ArrayList<>();
+                for (int i = 0; i < 30; i++) {
+                    if (i == leader) continue;
+                    int index = i;
+                    actions.add(pool.submit(() -> {
+                        long start = System.nanoTime();
+                        assertEquals("pong", send(sockets.get(index), queues.get(index), request(code).put("type", "mp_ping")).path("type").asText());
+                        latencies.add(System.nanoTime() - start);
+                        return null;
+                    }));
+                }
+                var queue = queues.get(leader); var ws = sockets.get(leader);
+                String card = "";
+                for (var option : active.path("currentQuestion").path("cards")) {
+                    if ("open".equals(option.path("state").asText())) { card = option.path("id").asText(); break; }
+                }
+                long start = System.nanoTime();
+                send(ws, queue, request(code).put("type", "mp_select_card").put("cardId", card));
+                active = send(ws, queue, request(code).put("type", "mp_answer").put("answer", true)).path("data");
+                latencies.add(System.nanoTime() - start);
+                for (var action : actions) action.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            for (int turn = 0; turn < 2; turn++) {
+                int team = active.path("currentTeam").asInt();
+                int leader = ids.get(active.path("teams").get(team).path("leader").asText());
+                active = send(sockets.get(leader), queues.get(leader), request(code).put("type", "mp_pass")).path("data");
+            }
+            assertEquals("FINISHED", active.path("phase").asText());
+            UUID session = UUID.fromString(active.path("sessionId").asText());
+            QuarkusTransaction.requiringNew().run(() -> {
+                assertEquals(1, ((Number) em.createNativeQuery("select count(*) from game_sessions where game_id=?1")
+                        .setParameter(1, game.id).getSingleResult()).intValue());
+                assertEquals(30, ((Number) em.createNativeQuery("select count(*) from session_participants where session_id=?1")
+                        .setParameter(1, session).getSingleResult()).intValue());
+                assertEquals(30, ((Number) em.createNativeQuery("select count(distinct user_id) from session_participants where session_id=?1")
+                        .setParameter(1, session).getSingleResult()).intValue());
+            });
+            var ordered = latencies.stream().sorted().toList();
+            System.out.printf(java.util.Locale.ROOT, "30-client WebSocket test: %d actions; p50 %.1f ms; p95 %.1f ms; max %.1f ms%n",
+                    ordered.size(), ordered.get(ordered.size()/2)/1e6, ordered.get((int)(ordered.size()*.95))/1e6,
+                    ordered.getLast()/1e6);
+        } finally { host.abort(); sockets.forEach(java.net.http.WebSocket::abort); }
+    }
+
+    @Test void thirtyClueJamStudentsSendParallelHintsAndGuessesAndReceivePersonalBroadcasts() throws Exception {
+        AppUser owner = user(UserRole.TEACHER);
+        Game game = game("JustOne", owner, 6);
+        var hostQueue = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
+        var host = websocket(hostQueue);
+        var sockets = new ArrayList<java.net.http.WebSocket>();
+        var queues = new ArrayList<java.util.concurrent.LinkedBlockingQueue<JsonNode>>();
+        var ids = new ArrayList<String>();
+        var students = new ArrayList<AppUser>();
+        var latencies = new java.util.concurrent.ConcurrentLinkedQueue<Long>();
+        try (var pool = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor()) {
+            send(host, hostQueue, mapper.createObjectNode().put("type", "bind_ticket").put("ticket", tickets.issue(owner)));
+            String code = send(host, hostQueue, create(game, 5, false).put("type", "mp_create"))
+                    .path("data").path("code").asText();
+
+            for (int i = 0; i < 30; i++) {
+                var student = user(UserRole.STUDENT);
+                students.add(student);
+                var queue = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
+                queues.add(queue);
+                var ws = websocket(queue);
+                sockets.add(ws);
+                send(ws, queue, mapper.createObjectNode().put("type", "bind_ticket").put("ticket", tickets.issue(student)));
+                ids.add(send(ws, queue, request(code).put("type", "mp_join")).path("data").path("selfId").asText());
+            }
+            var started = send(host, hostQueue, request(code).put("type", "mp_start")).path("data");
+            long startRevision = started.path("roomRevision").asLong();
+            var players = started.path("players");
+            Map<String,Integer> teamById = new HashMap<>();
+            players.forEach(player -> teamById.put(player.path("id").asText(), player.path("team").asInt()));
+            var guessers = new HashSet<String>();
+            var words = new HashMap<Integer,String>();
+            for (int i = 0; i < 30; i++) {
+                var state = awaitRoomBroadcast(queues.get(i), code, startRevision, ids.get(i));
+                int team = teamById.get(ids.get(i));
+                var clue = state.path("justOne");
+                assertEquals(team, clue.path("team").asInt());
+                if (ids.get(i).equals(clue.path("guesser").asText())) {
+                    guessers.add(ids.get(i));
+                    assertFalse(clue.has("word"));
+                } else {
+                    assertTrue(clue.path("word").isTextual());
+                    String previous = words.putIfAbsent(team, clue.path("word").asText());
+                    if (previous != null) assertEquals(previous, clue.path("word").asText());
+                }
+            }
+            assertEquals(5, guessers.size());
+            assertEquals(5, new HashSet<>(words.values()).size());
+
+            // Capture broadcasts separately so the request/reply helper never consumes evidence.
+            var broadcastQueues = new ArrayList<java.util.concurrent.LinkedBlockingQueue<JsonNode>>();
+            for (int i = 0; i < 30; i++) broadcastQueues.add(new java.util.concurrent.LinkedBlockingQueue<>());
+            // Listener keeps queues for each client; use an exchange which retains unsolicited states.
+            var hints = new ArrayList<java.util.concurrent.Future<JsonNode>>();
+            var launchHints = new java.util.concurrent.CountDownLatch(1);
+            for (int i = 0; i < 30; i++) {
+                int index = i;
+                if (guessers.contains(ids.get(i))) continue;
+                hints.add(pool.submit(() -> {
+                    launchHints.await();
+                    long start = System.nanoTime();
+                    var result = exchangeCollect(sockets.get(index), queues.get(index), broadcastQueues.get(index),
+                            clueAction(code, "clue").put("type", "mp_just_one").put("text", "Hinweis" + index));
+                    latencies.add(System.nanoTime() - start);
+                    assertEquals("room_state", result.path("type").asText(), result.toString());
+                    return result.path("data");
+                }));
+            }
+            launchHints.countDown();
+            long hintsRevision = startRevision;
+            for (var hint : hints) hintsRevision = Math.max(hintsRevision,
+                    hint.get(15, java.util.concurrent.TimeUnit.SECONDS).path("roomRevision").asLong());
+            assertEquals(25, hints.size());
+            assertEquals(startRevision + 25, hintsRevision);
+            for (int i = 0; i < 30; i++) {
+                var state = awaitCollectedBroadcast(queues.get(i), broadcastQueues.get(i), code, hintsRevision, ids.get(i));
+                var clue = state.path("justOne");
+                int team = teamById.get(ids.get(i));
+                assertEquals("GUESS", clue.path("phase").asText());
+                assertEquals(5, clue.path("submitted").size());
+                if (guessers.contains(ids.get(i))) {
+                    assertFalse(clue.has("word"));
+                    assertEquals(5, clue.path("clues").size());
+                } else {
+                    assertEquals(words.get(team), clue.path("word").asText());
+                    assertEquals(0, clue.path("clues").size());
+                }
+            }
+
+            var guesses = new ArrayList<java.util.concurrent.Future<JsonNode>>();
+            var launchGuesses = new java.util.concurrent.CountDownLatch(1);
+            for (int i = 0; i < 30; i++) {
+                int index = i;
+                if (!guessers.contains(ids.get(i))) continue;
+                guesses.add(pool.submit(() -> {
+                    launchGuesses.await();
+                    long start = System.nanoTime();
+                    var result = exchangeCollect(sockets.get(index), queues.get(index), broadcastQueues.get(index),
+                            clueAction(code, "guess").put("type", "mp_just_one")
+                                    .put("text", words.get(teamById.get(ids.get(index)))));
+                    latencies.add(System.nanoTime() - start);
+                    assertEquals("room_state", result.path("type").asText(), result.toString());
+                    return result.path("data");
+                }));
+            }
+            launchGuesses.countDown();
+            long guessRevision = hintsRevision;
+            for (var guess : guesses) guessRevision = Math.max(guessRevision,
+                    guess.get(15, java.util.concurrent.TimeUnit.SECONDS).path("roomRevision").asLong());
+            assertEquals(hintsRevision + 5, guessRevision);
+            for (int i = 0; i < 30; i++) {
+                var state = awaitCollectedBroadcast(queues.get(i), broadcastQueues.get(i), code, guessRevision, ids.get(i));
+                assertEquals("DECISION", state.path("justOne").path("phase").asText());
+                assertFalse(state.path("justOne").has("word"));
+                assertTrue(state.path("justOne").path("guess").isNull());
+            }
+            var review = awaitRoomBroadcast(hostQueue, code, guessRevision, started.path("hostId").asText());
+            for (int i = 0; i < 5; i++) {
+                assertTrue(words.containsValue(review.path("justOne").path("word").asText()));
+                review = send(host, hostQueue, clueAction(code, "judge").put("type", "mp_just_one")
+                        .put("reviewId", review.path("justOne").path("reviewId").asText())
+                        .put("correct", true)).path("data");
+            }
+            assertEquals("FINISHED", review.path("phase").asText());
+            long finalRevision = review.path("roomRevision").asLong();
+            for (int i = 0; i < 30; i++) {
+                var state = awaitRoomBroadcast(queues.get(i), code, finalRevision, ids.get(i));
+                assertEquals("FINISHED", state.path("phase").asText());
+                assertEquals(review.path("sessionId"), state.path("sessionId"));
+                assertFalse(state.path("justOne").has("word"));
+            }
+            UUID session = UUID.fromString(review.path("sessionId").asText());
+            QuarkusTransaction.requiringNew().run(() -> {
+                assertEquals(1, ((Number) em.createNativeQuery("select count(*) from game_sessions where game_id=?1")
+                        .setParameter(1, game.id).getSingleResult()).intValue());
+                assertEquals(30, ((Number) em.createNativeQuery("select count(distinct user_id) from session_participants where session_id=?1")
+                        .setParameter(1, session).getSingleResult()).intValue());
+                assertEquals(30, ((Number) em.createNativeQuery("select count(*) from session_participants where session_id=?1 and score=1")
+                        .setParameter(1, session).getSingleResult()).intValue());
+            });
+            var ordered = latencies.stream().sorted().toList();
+            System.out.printf(java.util.Locale.ROOT, "30-client Clue Jam test: %d simultaneous game actions; p50 %.1f ms; p95 %.1f ms; max %.1f ms%n",
+                    ordered.size(), ordered.get(ordered.size()/2)/1e6, ordered.get((int)(ordered.size()*.95))/1e6, ordered.getLast()/1e6);
+        } finally { host.abort(); sockets.forEach(java.net.http.WebSocket::abort); }
+    }
+
+    private JsonNode exchangeCollect(java.net.http.WebSocket socket, java.util.concurrent.BlockingQueue<JsonNode> queue,
+                                     java.util.concurrent.BlockingQueue<JsonNode> broadcasts, ObjectNode request) throws Exception {
+        String id = UUID.randomUUID().toString();
+        socket.sendText(request.put("requestId", id).toString(), true).join();
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            var message = queue.poll(1, java.util.concurrent.TimeUnit.SECONDS);
+            if (message == null) continue;
+            if (id.equals(message.path("requestId").asText())) return message;
+            if ("room_state".equals(message.path("type").asText()) && !message.has("requestId")) broadcasts.add(message);
+        }
+        throw new AssertionError("Missing WebSocket action response");
+    }
+
+    private JsonNode awaitCollectedBroadcast(java.util.concurrent.BlockingQueue<JsonNode> queue,
+                                             java.util.concurrent.BlockingQueue<JsonNode> broadcasts,
+                                             String code, long revision, String id) throws Exception {
+        JsonNode message;
+        long previous = -1;
+        while ((message = broadcasts.poll()) != null) {
+            var state = message.path("data");
+            if (!code.equals(state.path("code").asText())) continue;
+            assertTrue(state.path("roomRevision").asLong() >= previous);
+            previous = state.path("roomRevision").asLong();
+            assertEquals(id, state.path("selfId").asText());
+            if (previous == revision) return state;
+        }
+        return awaitRoomBroadcast(queue, code, revision, id, previous);
+    }
+
+    private JsonNode awaitRoomBroadcast(java.util.concurrent.BlockingQueue<JsonNode> queue,
+                                       String code, long revision, String id) throws Exception {
+        return awaitRoomBroadcast(queue, code, revision, id, -1);
+    }
+
+    private JsonNode awaitRoomBroadcast(java.util.concurrent.BlockingQueue<JsonNode> queue,
+                                       String code, long revision, String id, long previous) throws Exception {
+        long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            var message = queue.poll(1, java.util.concurrent.TimeUnit.SECONDS);
+            if (message == null || !"room_state".equals(message.path("type").asText()) || message.has("requestId")) continue;
+            var state = message.path("data");
+            if (!code.equals(state.path("code").asText())) continue;
+            long actual = state.path("roomRevision").asLong();
+            assertTrue(actual >= previous, "Broadcast revisions must be ordered");
+            previous = actual;
+            assertEquals(id, state.path("selfId").asText());
+            if (actual == revision) return state;
+        }
+        throw new AssertionError("Missing personalized broadcast revision " + revision);
+    }
+
+    private JsonNode awaitResume(java.net.http.WebSocket socket, java.util.concurrent.BlockingQueue<JsonNode> messages,
+                                 String code) throws Exception {
+        long until = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+        do {
+            var response = exchange(socket, messages, request(code).put("type", "mp_resume"));
+            if ("room_state".equals(response.path("type").asText())) return response;
+            Thread.sleep(25);
+        } while (System.nanoTime() < until);
+        throw new AssertionError("Resume did not succeed in grace period");
+    }
+
+    @Test void clueJamResumePreservesGuesserAndSubmittedHintVisibility() throws Exception {
+        var engine = engine();
+        try {
+            AppUser owner = user(UserRole.TEACHER), guesserUser = user(UserRole.STUDENT), helperUser = user(UserRole.STUDENT);
+            var host = client(owner);
+            var guesser = client(guesserUser);
+            var helper = client(helperUser);
+            String code = engine.createRoom(host.connection(), create(game("JustOne", owner, 6), 1, false)).get("code").toString();
+            engine.joinRoom(guesser.connection(), request(code));
+            engine.joinRoom(helper.connection(), request(code));
+            engine.startRoom(host.connection(), request(code));
+            assertEquals(guesser.connection().id(), clueView(guesser).path("guesser").asText());
+            engine.justOne(helper.connection(), clueAction(code, "clue").put("text", "Hinweis"));
+            engine.leave(helper.connection());
+            var newHelper = client(helperUser);
+            engine.resumeRoom(newHelper.connection(), request(code));
+            assertEquals(newHelper.connection().id(), clueView(guesser).path("submitted").get(0).asText());
+            assertThrows(IllegalArgumentException.class,
+                    () -> engine.justOne(newHelper.connection(), clueAction(code, "clue").put("text", "Zwei")));
+            engine.leave(guesser.connection());
+            var newGuesser = client(guesserUser);
+            engine.resumeRoom(newGuesser.connection(), request(code));
+            var state = clueView(newGuesser);
+            assertEquals(newGuesser.connection().id(), state.path("guesser").asText());
+            assertFalse(state.has("word"));
+            assertEquals("Hinweis", state.path("clues").get(0).path("text").asText());
+            engine.justOne(newGuesser.connection(), clueAction(code, "guess").put("text", "Test"));
+            var finished = mapper.valueToTree(engine.justOne(host.connection(), clueAction(code, "judge")
+                    .put("reviewId", clueView(host).path("reviewId").asText()).put("correct", true)));
+            assertPersistedScore(finished, games.findById(finished.path("gameId").asText()).orElseThrow(), owner, guesserUser, helperUser);
+        } finally { engine.stopClock(); }
+    }
+
+    @Test void freshBoundConnectionCanLeaveOnlyItsDisconnectedMembership() throws Exception {
+        var engine = engine();
+        try {
+            AppUser owner = user(UserRole.TEACHER), student = user(UserRole.STUDENT);
+            var host = client(owner);
+            var oldGuest = client(student);
+            var newGuest = client(student);
+            var foreign = client(user(UserRole.STUDENT));
+            String code = engine.createRoom(host.connection(), create(game("Smart10", owner), 1, false)).get("code").toString();
+            engine.joinRoom(oldGuest.connection(), request(code));
+            assertThrows(IllegalStateException.class, () -> engine.leaveRoom(newGuest.connection(), request(code)));
+            engine.leave(oldGuest.connection());
+            assertThrows(IllegalStateException.class, () -> engine.leaveRoom(foreign.connection(), request(code)));
+            engine.leaveRoom(newGuest.connection(), request(code));
+            engine.leave(oldGuest.connection()); // Late close must not recreate membership.
+            assertThrows(IllegalStateException.class, () -> engine.resumeRoom(newGuest.connection(), request(code)));
+            engine.joinRoom(newGuest.connection(), request(code));
+            var newHost = client(owner);
+            assertThrows(IllegalStateException.class, () -> engine.leaveRoom(newHost.connection(), request(code)));
+            engine.leave(host.connection());
+            engine.leaveRoom(newHost.connection(), request(code));
+            engine.leave(host.connection());
+            assertThrows(IllegalStateException.class, () -> engine.resumeRoom(newHost.connection(), request(code)));
+            var closed = mapper.readTree(newGuest.messages().getLast());
+            assertEquals("room_closed", closed.path("type").asText());
+            assertEquals(code, closed.path("code").asText());
+        } finally { engine.stopClock(); }
+    }
+
+    @Test void disconnectedMembershipExpiresAndExplicitLeaveDoesNotResume() throws Exception {
+        var engine = engine();
+        try {
+            AppUser owner = user(UserRole.TEACHER), student = user(UserRole.STUDENT);
+            var host = client(owner);
+            var guest = client(student);
+            String code = engine.createRoom(host.connection(), create(game("Smart10", owner), 1, false)).get("code").toString();
+            engine.joinRoom(guest.connection(), request(code));
+            engine.leave(guest.connection());
+            Field rooms = MultiplayerGameService.class.getDeclaredField("rooms");
+            rooms.setAccessible(true);
+            Object room = ((Map<?,?>) rooms.get(engine)).get(code);
+            Field disconnected = room.getClass().getDeclaredField("disconnected");
+            disconnected.setAccessible(true);
+            @SuppressWarnings("unchecked") var deadlines = (Map<String,Instant>) disconnected.get(room);
+            deadlines.put(guest.connection().id(), Instant.now().minusSeconds(1));
+            var replacement = client(student);
+            assertThrows(IllegalStateException.class, () -> engine.resumeRoom(replacement.connection(), request(code)));
+            engine.joinRoom(replacement.connection(), request(code));
+            engine.leaveRoom(replacement.connection(), request(code));
+            assertThrows(IllegalStateException.class, () -> engine.resumeRoom(client(student).connection(), request(code)));
+        } finally { engine.stopClock(); }
+    }
+
     private void assertPersistedScore(JsonNode result, Game game, AppUser viewer, AppUser... players) {
         int endScore = result.path("teams").get(0).path("points").asInt();
         assertEquals(1, endScore);
@@ -977,7 +1416,7 @@ class ClassroomIntegrationTest {
                 .findFirst().orElseThrow();
     }
 
-    @Test void closingAClueJamGuestSocketUpdatesTheOtherPlayers() throws Exception {
+    @Test void explicitClueJamGuestLeaveUpdatesTheOtherPlayers() throws Exception {
         AppUser owner = user(UserRole.TEACHER);
         Game game = game("JustOne", owner, 6);
         var hostMessages = new java.util.concurrent.LinkedBlockingQueue<JsonNode>();
@@ -996,9 +1435,18 @@ class ClassroomIntegrationTest {
                 send(guest, messages, request(code).put("type", "mp_join"));
             }
             send(host, hostMessages, request(code).put("type", "mp_start"));
+            guests.get(1).sendText(request(code).put("type", "mp_leave").toString(), true).join();
             guests.get(1).sendClose(1000, "test disconnect").join();
-            JsonNode update = hostMessages.poll(5, java.util.concurrent.TimeUnit.SECONDS);
-            assertNotNull(update, "Host did not receive a room update after the disconnect");
+            JsonNode update = null;
+            long deadline = System.nanoTime() + java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
+            while (System.nanoTime() < deadline) {
+                var message = hostMessages.poll(1, java.util.concurrent.TimeUnit.SECONDS);
+                if (message != null && message.path("data").path("players").size() == 4) {
+                    update = message;
+                    break;
+                }
+            }
+            assertNotNull(update, "Host did not receive the explicit leave update");
             assertEquals("room_state", update.path("type").asText(), update.toString());
             assertEquals("PLAYING", update.path("data").path("phase").asText());
             assertEquals(4, update.path("data").path("players").size());
@@ -1021,13 +1469,19 @@ class ClassroomIntegrationTest {
                 }).join();
     }
     private JsonNode send(java.net.http.WebSocket socket,java.util.concurrent.BlockingQueue<JsonNode> messages,ObjectNode request) throws Exception {
+        JsonNode response = exchange(socket, messages, request);
+        assertNotEquals("error",response.path("type").asText(),response.toString());
+        return response;
+    }
+
+    private JsonNode exchange(java.net.http.WebSocket socket,java.util.concurrent.BlockingQueue<JsonNode> messages,ObjectNode request) throws Exception {
         String id=UUID.randomUUID().toString();request.put("requestId",id);
         socket.sendText(request.toString(),true).join();
         long until=System.nanoTime()+java.util.concurrent.TimeUnit.SECONDS.toNanos(5);
         while(System.nanoTime()<until){
             JsonNode response=messages.poll(1,java.util.concurrent.TimeUnit.SECONDS);
             if(response!=null && id.equals(response.path("requestId").asText())){
-                assertNotEquals("error",response.path("type").asText(),response.toString());return response;
+                return response;
             }
         }
         throw new AssertionError("WebSocket response timed out");

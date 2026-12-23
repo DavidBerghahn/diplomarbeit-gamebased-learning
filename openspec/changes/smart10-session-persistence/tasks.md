@@ -34,7 +34,10 @@
 - [ ] 5.3 Zugregeln prüfen: +1 bei richtig, null plus Ausscheiden für die aktuelle Gruppenfrage bei falsch oder regulärem Zugtimeout. Beim Wechsel zur nächsten Gruppenfrage Teams reaktivieren und Teamwerte beibehalten. Regulär erst nach der letzten Gruppenfrage enden.
 - [ ] 5.4 Kartenantworten für alle drei Modi anhand des serverseitigen Snapshots bewerten und mit konkreter Karten-ID erfassen; Tests prüfen Fremd-/Doppelkarte, Antwortdaten und Boolean-Richtigkeit ohne akzeptierten Clientscore.
 - [ ] 5.5 Beim regulären Ende Teams nach Endwert mit Competition Ranking platzieren und jedem Mitglied exakt den Teamwert einschließlich null zuordnen; Tests prüfen `1, 1, 3`, Nullteams, keine Boni und keine künstlichen Mindestpunkte.
-- [ ] 5.6 Transportabbruch vor regulärem Ende und Neustart als Rundenabbruch ohne Store-Aufruf behandeln, Zugtimeout dagegen als Spielregel; Tests prüfen beide Fälle und unveränderte Nullpunkt-Endwerte nach regulärem Abschluss.
+- [ ] 5.6 Endgültigen Transportabbruch vor regulärem Ende und Neustart als Rundenabbruch ohne Store-Aufruf behandeln, Zugtimeout dagegen als Spielregel; Tests prüfen beide Fälle und unveränderte Nullpunkt-Endwerte nach regulärem Abschluss.
+
+- [x] 5.7 Wiederaufnahme der bestehenden Teilnahme für Hosts und Gäste binnen 60 Sekunden, Ticketbindung, expliziten Abgang und endgültigen Verlust prüfen. Frontend-Countdown und automatische Wiederverbindung einschließlich Ablauf testen.
+- [x] 5.8 Begrenzte asynchrone Zustellung mit Raumrevisionen implementieren und reale WebSocket-Testverbindungen mit 30 aktiven simulierten Teilnehmern bis zum regulären Abschluss prüfen. API-CPU im Manifest auf Request 1 und Limit 2 anheben.
 
 ## 6. Atomare Speicherung und Rückmeldung
 
