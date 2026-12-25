@@ -826,3 +826,8 @@ body {
     min-height: 4.3rem;
   }
 }
+
+.app-content .design-page.solo-page.brain-live-page .brain-board .panel-heading h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 1.8vw, 1.6rem);
+}

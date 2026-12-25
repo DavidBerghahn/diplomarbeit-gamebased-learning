@@ -1,14 +1,14 @@
-<main class="design-page quizbattle-page">
-  <header class="brain-round-bar turn-banner">
-    <div class="brain-round-name">
+<main class="design-page quizbattle-page brain-live-page">
+  <header class="brain-match-header turn-banner">
+    <div class="brain-match-heading">
       <h1 class="brain-brand">Brain 12</h1>
       <span>Demo</span>
     </div>
-    <div class="brain-round-meta">
+    <div class="brain-match-meta">
       <strong>Runde {{ currentRound() }}</strong>
       <span>{{ gameOver() ? 'Spiel beendet' : currentTeam().name + ' ist am Zug' }}</span>
     </div>
-    <div class="brain-round-counter answer-timer" role="timer" aria-label="Restzeit">
+    <div class="active-clock answer-timer" role="timer" aria-label="Restzeit">
       <span>Restzeit</span><strong>{{ turnClock(answerSecondsRemaining()) }}</strong>
     </div>
   </header>
@@ -125,9 +125,9 @@
         }
       </div>
     </aside>
-    <aside class="information-area" aria-label="Spielinformationen">
+    <details class="information-area">
+      <summary>Spielinformationen</summary>
       <div class="info-header">
-        <h2>Spielinformationen</h2>
         <p>
           Wählt reihum eine Antwort. Wenn ihr nicht sicher seid, könnt ihr aussetzen und seid für
           diese Runde raus.
@@ -154,6 +154,6 @@
           </div>
         </dl>
       </section>
-    </aside>
+    </details>
   </section>
 </main>

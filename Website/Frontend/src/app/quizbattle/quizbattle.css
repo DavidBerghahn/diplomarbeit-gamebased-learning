@@ -98,3 +98,37 @@
     grid-template-areas: 'board' 'score' 'info';
   }
 }
+
+.game-shell {
+  margin-top: 0.75rem;
+}
+.answer-panel {
+  margin-block: 0.55rem;
+  padding: 0.55rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.answer-panel h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.answer-panel p {
+  margin: 0;
+  font-size: 0.85rem;
+  flex: 1 1 12rem;
+}
+.answer-panel .answer-button,
+.pass-button {
+  min-height: 2.2rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.85rem;
+}
+.information-area {
+  padding: 0.55rem 0.8rem;
+}
+.information-area summary {
+  cursor: pointer;
+  font-weight: 700;
+}

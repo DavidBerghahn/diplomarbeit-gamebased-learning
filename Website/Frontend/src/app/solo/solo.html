@@ -1,4 +1,4 @@
-<main class="design-page solo-page">
+<main class="design-page solo-page" [class.brain-live-page]="!loading() && !finished() && currentQuestion()">
   @if (error()) {
     <p role="alert">{{ error() }}</p>
   }
@@ -45,16 +45,16 @@
       </div>
     </section>
   } @else if (currentQuestion(); as question) {
-    <header class="brain-round-bar">
-      <div class="brain-round-name">
+    <header class="brain-match-header">
+      <div class="brain-match-heading">
         <h1 class="brain-brand">Brain 12</h1>
         <span>{{ gameTitleLabel(game().name) }}</span>
       </div>
-      <div class="brain-round-meta">
+      <div class="brain-match-meta">
         <strong>Frage {{ currentQuestionIndex() + 1 }} / {{ questions().length }}</strong>
         <span>Solo</span>
       </div>
-      <div class="brain-round-counter">
+      <div class="solo-score">
         <span>Punkte</span><strong>{{ score() }}</strong>
       </div>
     </header>
