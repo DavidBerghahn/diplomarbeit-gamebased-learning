@@ -104,29 +104,29 @@ Ein regulär abgeschlossenes Smart10-Solospiel SHALL den Teilnehmer-Endwert serv
 - **THEN** wird genau der serverseitig berechnete Wert mit ihren Kartenantworten als abgeschlossenes Ergebnis gespeichert
 
 ### Requirement: Mehrspieler-Endwerte einschließlich null
-Bei Smart10-Mehrspieler SHALL ein korrekt beantworteter Zug den Teamwert um eins erhöhen; Falschantwort und regulärer Zugtimeout SHALL den Teamwert auf null setzen und das Team für die laufende Gruppenfrage eliminieren. Beim Wechsel zur nächsten Gruppenfrage SHALL der Server alle Teams reaktivieren und die aktuellen Teamwerte beibehalten. Sobald alle Karten aufgelöst sind oder kein Team an der laufenden Gruppenfrage teilnehmen kann, SHALL der Server zur nächsten Gruppenfrage wechseln oder nach der letzten Gruppenfrage regulär abschließen. Jedes aktive Teammitglied SHALL den tatsächlichen finalen Teamwert einschließlich null als eigenen Teilnehmer-Endwert erhalten. Teams SHALL absteigend nach Endwert platziert werden; Gleichstände teilen einen Platz und überspringen die folgenden Platznummern. Ein zusätzlicher Bonus oder ein künstlicher Mindestpunktwert MUST unterbleiben.
+Bei Smart10-Mehrspieler SHALL ein korrekt beantworteter Zug die aktuellen Blockpunkte des Teams um eins erhöhen. Falschantwort und regulärer Zugtimeout SHALL nur die aktuellen, ungesicherten Blockpunkte auf null setzen und das Team für die laufende Gruppenfrage eliminieren. Die gesicherten Punkte vergangener Blöcke bleiben erhalten. Beim Passen und spätestens beim Ende des Frageblocks SHALL der Server verbleibende Blockpunkte genau einmal sichern. Beim Wechsel zur nächsten Gruppenfrage SHALL der Server Teams mit verbleibenden Spielern reaktivieren und neue Blockpunkte bei null beginnen lassen. Sobald alle Karten aufgelöst sind oder kein Team an der laufenden Gruppenfrage teilnehmen kann, SHALL der Server zur nächsten Gruppenfrage wechseln oder nach der letzten Gruppenfrage regulär abschließen. Jedes aktive Teammitglied SHALL den tatsächlichen finalen Teamwert einschließlich null als eigenen Teilnehmer-Endwert erhalten. Teams SHALL absteigend nach Endwert platziert werden; Gleichstände teilen einen Platz und überspringen die folgenden Platznummern. Ein zusätzlicher Bonus oder ein künstlicher Mindestpunktwert MUST unterbleiben.
 
 #### Scenario: Timeout mit null Punkten
-- **WHEN** der reguläre Zugtimeout ein Team auf null setzt und die Runde anschließend nach den Spielregeln endet
+- **WHEN** der reguläre Zugtimeout die ungesicherten Punkte eines Teams ohne zuvor gesicherte Punkte auf null setzt und die Runde anschließend nach den Spielregeln endet
 - **THEN** erhält jedes aktive Mitglied dieses Teams einen finalen Teilnehmerwert von null und die Runde kann gespeichert werden
 
 #### Scenario: Elimination über Fragenwechsel
 - **WHEN** ein Team durch Falschantwort oder Zugtimeout eliminiert wird und ein anderes Team die nächste Gruppenfrage erreicht
-- **THEN** darf das ausgeschiedene Team bei der nächsten Gruppenfrage wieder spielen. Die Teamwerte werden beim Fragenwechsel nicht verändert.
+- **THEN** darf das ausgeschiedene Team bei der nächsten Gruppenfrage wieder spielen. Zuvor gesicherte Punkte bleiben erhalten; verbleibende Blockpunkte werden gesichert.
 
 #### Scenario: Alle Teams eliminiert
 - **WHEN** alle Teams vor der letzten Gruppenfrage eliminiert sind
-- **THEN** wechselt der Server zur nächsten Gruppenfrage und reaktiviert alle Teams
+- **THEN** wechselt der Server zur nächsten Gruppenfrage und reaktiviert alle besetzten Teams
 
 #### Scenario: Gleichstand
 - **WHEN** zwei Teams denselben höchsten Endwert und ein drittes Team einen niedrigeren Endwert haben
 - **THEN** lauten ihre Platzierungen `1, 1, 3` und alle Mitglieder erhalten jeweils den Wert ihres Teams
 
 ### Requirement: Nur regulären Abschluss einmalig bestätigen
-Nur eine nach den Spielregeln regulär abgeschlossene Smart10-Runde SHALL mit Teams, Teilnehmern und Kartenantworten atomar gespeichert werden. Abbruch, endgültiger Verbindungsverlust einer laufenden Brain-12-Runde oder Serverneustart vor dem Abschluss MUST ohne dauerhaftes Rundenergebnis bleiben; ein regulärer Zugtimeout allein ist kein Abbruch. Der Server SHALL pro logischer Runde einen stabilen Abschluss-Schlüssel verwenden. Gleiche Wiederholungen SHALL dasselbe Ergebnis liefern; abweichende Wiederholungen MUST abgewiesen werden. Die Oberfläche SHALL Speicherung erst nach bestätigtem Commit mit Ergebniskennung anzeigen. Bei einem Speicherfehler SHALL der unveränderte finale Inhalt samt Schlüssel für einen erneuten Versuch verfügbar bleiben, solange die laufende Serverinstanz ihn hält.
+Nur eine nach den Spielregeln regulär abgeschlossene Smart10-Runde SHALL mit Teams, Teilnehmern und Kartenantworten atomar gespeichert werden. Abbruch der gesamten Partie (Hostabgang oder keine verbleibenden Spieler) oder Serverneustart vor dem Abschluss MUST ohne dauerhaftes Rundenergebnis bleiben; ein regulärer Zugtimeout allein ist kein Abbruch. Der Server SHALL pro logischer Runde einen stabilen Abschluss-Schlüssel verwenden. Gleiche Wiederholungen SHALL dasselbe Ergebnis liefern; abweichende Wiederholungen MUST abgewiesen werden. Die Oberfläche SHALL Speicherung erst nach bestätigtem Commit mit Ergebniskennung anzeigen. Bei einem Speicherfehler SHALL der unveränderte finale Inhalt samt Schlüssel für einen erneuten Versuch verfügbar bleiben, solange die laufende Serverinstanz ihn hält.
 
 #### Scenario: Transportabbruch gegenüber Spieltimeout
-- **WHEN** eine Spielverbindung vor dem regulären Ende endgültig verloren geht, gegenüber einem regulären Zugtimeout mit späterem Spielende
+- **WHEN** die gesamte Partie vor dem regulären Ende abgebrochen wird, gegenüber einem regulären Zugtimeout mit späterem Spielende
 - **THEN** entsteht im ersten Fall kein Ergebnis und im zweiten Fall kann ein reguläres Ergebnis mit null Punkten entstehen
 
 #### Scenario: Speicherfehler und Retry
@@ -149,7 +149,7 @@ Der Server SHALL Codes innerhalb der einzelnen aktiven Instanz atomar reserviere
 
 #### Scenario: Kein Client meldet den Timeout
 - **WHEN** die Zugfrist ohne weiteren Clientbefehl verstreicht
-- **THEN** verliert das Team seine Punkte, scheidet aus und alle verbundenen Clients erhalten den Folgezustand
+- **THEN** verliert das Team nur seine ungesicherten Blockpunkte, scheidet für diese Frage aus und alle verbundenen Clients erhalten den Folgezustand
 
 ### Requirement: Transparente Teamverwaltung
 Zufallszuweisung SHALL die Teamgrößen höchstens um eins unterscheiden lassen. Freie Wahl SHALL Selbstwechsel erlauben; der Host SHALL Spieler umverteilen können und stärkere Ungleichverteilung ausdrücklich bestätigen müssen. Kein Team darf leer starten. Teamleiter SHALL zufällig ausgelost und im Abschluss angezeigt werden.
@@ -241,8 +241,8 @@ Bei kurzzeitigem Transportverlust SHALL die Anwendung eine Raumteilnahme für 60
 - **THEN** erhält er seinen aktuellen personalisierten Zustand mit unveränderter Teamzuordnung und denselben bereits verbuchten Aktionen; es entsteht keine zusätzliche Teilnahme
 
 #### Scenario: Verbindungsfrist verstreicht
-- **WHEN** ein Teilnehmer einer laufenden Brain-12-Runde nicht innerhalb von 60 Sekunden wieder verbunden ist
-- **THEN** greift die Abbruchregel; der Client beendet die Wiederverbindungsversuche und meldet das Ergebnis
+- **WHEN** ein Gast einer laufenden Brain-12-Partie nicht innerhalb von 60 Sekunden wieder verbunden ist
+- **THEN** endet dessen Teilnahme und die übrigen Spieler können weiterspielen; der getrennte Client beendet die Wiederverbindungsversuche. Bei endgültigem Hostabgang oder wenn keine Spieler verbleiben, bricht die Partie ab.
 
 #### Scenario: Unzulässiger Wiederbeitritt
 - **WHEN** ein fremder Benutzer oder eine zweite noch aktive Verbindung eine Wiederaufnahme versucht
@@ -255,3 +255,27 @@ Der Server SHALL personalisierte Zustände geordnet pro Empfänger zustellen, oh
 #### Scenario: Mehrere gleichzeitig aktive Spieler
 - **WHEN** 30 simulierte Teilnehmer gleichzeitig Spielaktionen über authentifizierte WebSockets ausführen
 - **THEN** erhalten sie gültige personalisierte Zustände und können die Runde regulär abschließen, ohne Teilnehmer oder Ergebnisse zu duplizieren
+
+### Requirement: Gesicherte Blockpunkte und Gastabgang
+
+Der Server SHALL die gesicherten Punkte abgeschlossener Frageblöcke bis zum regulären Spielende halten. `points` SHALL die Summe aus `securedPoints` und `blockPoints` bezeichnen. Die Zwischenstände bleiben im flüchtigen aktiven Raum; nur regulär abgeschlossene Partien werden dauerhaft gespeichert. Ein Gastabgang SHALL die verbleibenden Teams weiterspielen lassen. Ein ausscheidender Teamleiter SHALL ersetzt werden; bei seinem Abgang während seines noch nicht abgelaufenen Zugs erhält der neue Teamleiter die volle Zugzeit und eine bereits gewählte Karte bleibt ausgewählt. Eine bereits abgelaufene Zugfrist SHALL vor einer Fristerneuerung ausgewertet werden. Leere Teams SHALL aus der Zugfolge ausscheiden und beim folgenden Frageblock nicht reaktiviert werden. Beim regulären Abschluss SHALL die Speicherung nur verbleibende Teilnehmer und besetzte Teams berücksichtigen. Die Abschlussanzeige SHALL dieselben besetzten Teams berücksichtigen.
+
+#### Scenario: Fehler im späteren Frageblock
+- **WHEN** ein Team bereits fünf gesicherte Punkte besitzt und in einem späteren Frageblock nach zwei richtigen Antworten eine falsche Antwort gibt oder die Zugzeit verpasst
+- **THEN** bleiben fünf gesicherte Punkte erhalten und ausschließlich die zwei aktuellen Blockpunkte gehen verloren
+
+#### Scenario: Gast oder Teamleiter verlässt die Partie
+- **WHEN** ein Gast den Raum ausdrücklich verlässt oder seine Wiederverbindungsfrist verstreicht
+- **THEN** entfernt der Server die Teilnahme und setzt die Partie mit den verbleibenden Spielern fort; ein verwaistes Team wird übersprungen, ansonsten wird ein fehlender Teamleiter neu besetzt
+
+#### Scenario: Keine verbleibenden Mitspieler
+- **WHEN** alle aktiven Spieler den Raum verlassen haben und nur ein beobachtender Host übrig ist
+- **THEN** wird die Partie abgebrochen und kein Teilresultat gespeichert
+
+### Requirement: Kompakte Brain-12-Spielansicht
+
+Die aktive Multiplayer-Ansicht SHALL die Karten, Zugaktionen, den Countdown des aktuellen Teams, den aktuellen Teamleiter sowie Gesamt-, gesicherte und aktuelle Blockpunkte der Teams gemeinsam anzeigen. Der aktive Zug SHALL mit ausgeschriebenem Teamnamen und Teamfarbe erkennbar sein. Bei normaler Laptopbreite SHALL die Ansicht die verfügbare Breite für die Spielaktion nutzen; die Teilnehmerliste kann pro Team aufgeklappt werden.
+
+#### Scenario: Spielzug wechselt
+- **WHEN** der Server den nächsten aktiven Teamzug meldet
+- **THEN** aktualisiert sich die deutlich sichtbare Team- und Leiteranzeige direkt neben dem Countdown und den Spielkarten.

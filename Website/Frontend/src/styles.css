@@ -483,3 +483,346 @@ body {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Compact live layout for Brain 12. Other games keep their existing layout. */
+.app-layout .app-content main.design-page.brain-live-page {
+  width: 100%;
+  max-width: 100rem;
+  min-height: 100dvh;
+  padding: clamp(0.7rem, 1.4vw, 1.3rem);
+}
+.brain-match-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.25rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--app-border);
+  border-radius: var(--app-radius);
+  background: var(--app-navy);
+  color: #fff;
+}
+.brain-match-heading,
+.brain-match-meta {
+  min-width: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+.app-content .design-page.brain-live-page .brain-match-heading h1 {
+  font-size: clamp(1.5rem, 2.7vw, 2.15rem);
+  line-height: 1;
+  color: white;
+}
+.app-content .design-page.brain-live-page .brain-match-heading h1::after {
+  display: none;
+}
+.brain-match-heading span,
+.brain-match-meta span {
+  font-size: 0.8rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.brain-match-meta strong {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.app-content .design-page.brain-live-page .brain-leave {
+  min-height: 2.3rem;
+  padding: 0.45rem 0.75rem;
+  font-size: 0.85rem;
+}
+.app-content .design-page.brain-live-page .game-grid.brain-play-grid {
+  margin-top: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 26%);
+  gap: 0.75rem;
+}
+.app-content .design-page.brain-live-page .brain-board {
+  padding: 0.85rem;
+  margin-bottom: 0;
+}
+.brain-active-turn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(5.5rem, auto);
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 0.75rem;
+  border: 2px solid var(--team-color);
+  border-inline-start-width: 0.6rem;
+  border-radius: var(--app-radius);
+  background: color-mix(in srgb, var(--team-color) 13%, white);
+  color: var(--app-navy);
+}
+.brain-active-turn.own-turn {
+  box-shadow: 0 0 0 1px var(--team-color);
+}
+.active-team,
+.active-leader,
+.active-clock {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+  overflow-wrap: anywhere;
+}
+.active-team > span,
+.active-leader > span,
+.active-clock > span {
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.15;
+}
+.active-team > strong {
+  font: 800 clamp(1.6rem, 3vw, 2.4rem)/1 var(--app-display);
+  text-transform: uppercase;
+}
+.active-leader > strong {
+  font-size: clamp(0.95rem, 1.5vw, 1.25rem);
+  line-height: 1.2;
+}
+.leader-you {
+  display: inline-block;
+  background: var(--app-navy);
+  color: white;
+  border-radius: 0.2rem;
+  padding: 0.15rem 0.3rem;
+  font-size: 0.7rem;
+  vertical-align: middle;
+}
+.active-clock {
+  min-width: 5.2rem;
+  text-align: center;
+}
+.active-clock strong {
+  font: 800 clamp(1.6rem, 3vw, 2.2rem)/1 var(--app-display);
+  font-variant-numeric: tabular-nums;
+}
+.active-clock progress {
+  width: 100%;
+  height: 0.35rem;
+  accent-color: var(--team-color);
+}
+.app-content .design-page.brain-live-page .brain-play-grid .brain-board h2 {
+  margin: 0 0 0.65rem;
+  font-size: clamp(1.15rem, 2.15vw, 1.8rem);
+  line-height: 1.18;
+}
+.app-content .design-page.brain-live-page .answer-feedback {
+  padding: 0.4rem 0.65rem;
+  margin: 0 0 0.55rem;
+  line-height: 1.2;
+  font-size: 0.85rem;
+}
+.app-content .design-page.brain-live-page .answer-feedback span {
+  font-size: 0.78rem;
+  overflow-wrap: anywhere;
+}
+.app-content .design-page.brain-live-page .brain-cards {
+  gap: 0.45rem;
+}
+.app-content .design-page.brain-live-page .brain-cards .brain-card {
+  min-height: 4.65rem;
+  padding: 0.45rem 0.5rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  justify-items: start;
+  gap: 0.15rem 0.45rem;
+  text-align: start;
+}
+.app-content .design-page.brain-live-page .brain-card .brain-card-number {
+  font-size: clamp(1.3rem, 2.15vw, 1.8rem);
+}
+.app-content .design-page.brain-live-page .brain-card-text {
+  font-size: clamp(0.78rem, 1.1vw, 0.96rem);
+  line-height: 1.23;
+}
+.app-content .design-page.brain-live-page .brain-card small {
+  grid-column: 2;
+  font-size: 0.73rem;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.brain-inline-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  min-height: 3rem;
+  margin-top: 0.65rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--app-border);
+}
+.brain-inline-controls .brain-turn-hint {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.25;
+  color: var(--app-ink);
+  opacity: 1;
+}
+.brain-inline-controls .design-button {
+  min-height: 2.3rem;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.85rem;
+}
+.app-content .design-page.brain-live-page .brain-inline-controls .pass-button {
+  width: auto;
+  max-width: 100%;
+  margin-top: 0;
+}
+.brain-inline-controls label {
+  flex: 1 1 12rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.brain-inline-controls label input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0.45rem;
+}
+.app-content .design-page.brain-live-page .brain-scoreboard {
+  padding: 0.65rem;
+}
+.app-content .design-page.brain-live-page .brain-scoreboard .brain-score-title {
+  margin: 0 0 0.45rem;
+  padding: 0.4rem 0.55rem;
+  font-size: 1.4rem;
+}
+.app-content .design-page.brain-live-page .score-list {
+  gap: 0.4rem;
+}
+.app-content .design-page.brain-live-page .brain-team-score {
+  gap: 0.4rem;
+  align-items: start;
+  padding: 0.45rem 0.5rem;
+  border-inline-start: 0.4rem solid var(--team-color);
+}
+.app-content .design-page.brain-live-page .brain-team-score.current {
+  border-color: var(--team-color);
+  background: color-mix(in srgb, var(--team-color) 10%, white);
+  box-shadow: 0 0 0 1px var(--team-color);
+}
+.app-content .design-page.brain-live-page .brain-team-score.out {
+  opacity: 1;
+  filter: none;
+  color: var(--app-muted);
+}
+.brain-score-body {
+  display: grid;
+  min-width: 0;
+  gap: 0.15rem;
+  flex: 1;
+}
+.brain-score-name,
+.team-score-details {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.15rem 0.4rem;
+  min-width: 0;
+}
+.brain-score-name > strong {
+  font-size: 0.98rem;
+  white-space: nowrap;
+}
+.team-turn-badge {
+  padding: 0.12rem 0.32rem;
+  background: var(--app-navy);
+  color: white;
+  border-radius: 0.2rem;
+  font-weight: 700;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+.own-team-label,
+.team-score-status {
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.own-team-label {
+  color: var(--app-navy);
+}
+.team-leader-info {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: 0.8rem;
+}
+.team-leader-info span {
+  color: var(--app-muted);
+}
+.team-leader-info strong {
+  color: var(--app-ink);
+  overflow-wrap: anywhere;
+}
+.team-score-details {
+  color: var(--app-muted);
+  font-size: 0.72rem;
+}
+.brain-team-members summary {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+.brain-team-members ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1rem;
+  font-size: 0.75rem;
+}
+.brain-team-members .leader-member {
+  font-weight: 700;
+}
+.app-content .design-page.brain-live-page .brain-scoreboard .score-points {
+  color: var(--app-navy);
+  text-align: center;
+  min-width: 2rem;
+  font-size: 1.55rem;
+}
+.app-content .design-page.brain-live-page .score-points small {
+  font-size: 0.65rem;
+  line-height: 1;
+}
+.score-row .team-leader-summary b {
+  color: var(--app-ink);
+  font-weight: 800;
+}
+@media (max-width: 850px) {
+  .app-content .design-page.brain-live-page .game-grid.brain-play-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-content .design-page.brain-live-page .score-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  }
+}
+@media (max-width: 560px) {
+  .brain-match-header {
+    gap: 0.45rem;
+  }
+  .brain-match-heading {
+    flex: 1 1 100%;
+  }
+  .brain-active-turn {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.5rem;
+  }
+  .active-leader {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .active-clock {
+    grid-row: 1;
+    grid-column: 2;
+  }
+  .app-content .design-page.brain-live-page .brain-board {
+    padding: 0.55rem;
+  }
+  .app-content .design-page.brain-live-page .brain-cards .brain-card {
+    min-height: 4.3rem;
+  }
+}

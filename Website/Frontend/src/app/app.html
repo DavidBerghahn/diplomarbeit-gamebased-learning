@@ -1,5 +1,5 @@
-<div class="app-layout" [class.with-sidebar]="hasSidebar()">
-  @if (hasSidebar()) {
+<div class="app-layout" [class.with-sidebar]="showSidebar()">
+  @if (showSidebar()) {
     <aside class="app-sidebar">
       <a routerLink="/home" class="app-brand">Play2Learn</a>
       <nav aria-label="Hauptnavigation">

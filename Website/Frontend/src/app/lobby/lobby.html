@@ -2,12 +2,15 @@
   class="design-page lobby-page multiplayer-page"
   [style.--clue-accent]="clueAccent()"
   [class.clue-team-accent]="clueAccent() !== null"
+  [class.brain-live-page]="playingBrain12()"
 >
-  <div class="page-nav">
-    <button type="button" class="secondary-button" (click)="leave()">
-      {{ room() ? 'Raum verlassen' : 'Lobby abbrechen' }}
-    </button>
-  </div>
+  @if (!playingBrain12()) {
+    <div class="page-nav">
+      <button type="button" class="secondary-button" (click)="leave()">
+        {{ room() ? 'Raum verlassen' : 'Lobby abbrechen' }}
+      </button>
+    </div>
+  }
   @if (loading()) {
     <p>Spielraum wird vorbereitet …</p>
   }
@@ -83,45 +86,58 @@
   @if (room(); as r) {
     @let brainPlaying = r.phase === 'PLAYING' && r.gameType === 'Smart10';
     @let clueGame = r.gameType === 'JustOne' && r.phase !== 'LOBBY';
-    @if (brainPlaying || clueGame) {
-      <header class="brain-round-bar" [class.clue-round-bar]="clueGame">
+    @if (brainPlaying) {
+      <header class="brain-match-header">
+        <div class="brain-match-heading">
+          <h1>Brain 12</h1>
+          <span>{{ gameTitleLabel(r.gameName) }}</span>
+        </div>
+        <div class="brain-match-meta">
+          <strong>Frageblock {{ r.questionIndex + 1 }} / {{ r.questionsTotal }}</strong>
+          <span>Code {{ r.code }}</span>
+          @if (r.demo) {
+            <span>Demo · Ergebnis wird nicht gespeichert</span>
+          }
+        </div>
+        <button
+          type="button"
+          class="design-button design-button--secondary brain-leave"
+          (click)="leave()"
+        >
+          Raum verlassen
+        </button>
+      </header>
+    } @else if (clueGame) {
+      <header class="brain-round-bar clue-round-bar">
         <div class="brain-round-name">
           <h1 class="brain-brand">{{ gameTypeLabel(r.gameType) }}</h1>
           <span>{{ gameTitleLabel(r.gameName) }}</span>
         </div>
         <div class="brain-round-meta">
-          <strong>
-            {{ clueGame ? 'Runde' : 'Frage' }} {{ r.questionIndex + 1 }} / {{ r.questionsTotal }}
-          </strong>
+          <strong>Runde {{ r.questionIndex + 1 }} / {{ r.questionsTotal }}</strong>
           <span>Spielcode {{ r.code }} · Host {{ r.hostName }} {{ isHost() ? '(du)' : '' }}</span>
         </div>
-        @if (brainPlaying) {
-          <div class="brain-round-counter" role="timer" aria-label="Restzeit">
-            <span>Restzeit</span><strong>{{ turnClock(turnSeconds()) }}</strong>
-          </div>
-        } @else {
-          <div class="brain-round-counter clue-round-stage">
-            <strong>
-              @switch (r.justOne?.phase) {
-                @case ('CLUES') {
-                  Hinweise
-                }
-                @case ('GUESS') {
-                  Raten
-                }
-                @case ('DECISION') {
-                  Bewertung
-                }
-                @case ('WAITING') {
-                  Warten
-                }
-                @case ('RESULT') {
-                  Ergebnis
-                }
+        <div class="brain-round-counter clue-round-stage">
+          <strong>
+            @switch (r.justOne?.phase) {
+              @case ('CLUES') {
+                Hinweise
               }
-            </strong>
-          </div>
-        }
+              @case ('GUESS') {
+                Raten
+              }
+              @case ('DECISION') {
+                Bewertung
+              }
+              @case ('WAITING') {
+                Warten
+              }
+              @case ('RESULT') {
+                Ergebnis
+              }
+            }
+          </strong>
+        </div>
       </header>
     } @else {
       <header class="room-header">
@@ -144,7 +160,7 @@
         <span class="phase-badge">{{ r.players.length }} Spieler</span>
       </header>
     }
-    @if (r.demo) {
+    @if (r.demo && !brainPlaying) {
       <p class="temporary-note">Demo: Dieses Ergebnis wird nicht gespeichert.</p>
     }
     @if (!brainPlaying && !clueGame) {
@@ -205,8 +221,40 @@
       <div>
         @if (r.phase === 'PLAYING' && r.gameType === 'Smart10') {
           <section class="board-card brain-board">
-            <div class="brain-turn" [style.--team-color]="teamColor(r.currentTeam)">
-              Team {{ r.currentTeam + 1 }} ist am Zug
+            <div
+              class="brain-active-turn"
+              [style.--team-color]="teamColor(r.currentTeam)"
+              [class.own-turn]="currentPlayer()?.team === r.currentTeam"
+            >
+              <div class="active-team" role="status">
+                <span>{{
+                  currentPlayer()?.team === r.currentTeam ? 'Dein Team ist am Zug' : 'Aktives Team'
+                }}</span>
+                <strong>Team {{ r.currentTeam + 1 }}</strong>
+              </div>
+              <div class="active-leader">
+                <span>Teamleiter</span>
+                <strong
+                  ><app-player-name
+                    [name]="playerName(currentTeam()?.leader)"
+                    [effect]="playerEffect(currentTeam()?.leader)"
+                  />
+                  @if (isCurrentLeader()) {
+                    <span class="leader-you">Du</span>
+                  }
+                </strong>
+              </div>
+              <div class="active-clock">
+                <span>Restzeit</span
+                ><strong role="timer" aria-label="Restzeit des aktiven Teams">{{
+                  turnClock(turnSeconds())
+                }}</strong>
+                <progress
+                  [max]="r.turnSeconds"
+                  [value]="turnSeconds()"
+                  aria-label="Verbleibende Zugzeit"
+                ></progress>
+              </div>
             </div>
             <h2>{{ r.currentQuestion.prompt }}</h2>
             @if (r.lastAnswer; as feedback) {
@@ -217,7 +265,7 @@
                 [class.incorrect]="!feedback.correct"
               >
                 <strong>{{ feedback.correct ? 'Richtig!' : 'Falsch!' }}</strong
-                ><span>{{ feedback.answeredBy }} · Lösung: {{ feedback.solution }}</span>
+                ><span>{{ feedback.answeredBy }} · Lösung: {{ answerLabel(feedback.solution) }}</span>
               </div>
             }
             <div class="cards-grid brain-cards">
@@ -239,71 +287,70 @@
                   <span class="brain-card-number">{{ position + 1 }}</span>
                   <strong class="brain-card-text">{{ card.text }}</strong>
                   @if (card.solution !== undefined) {
-                    <small>Lösung: {{ card.solution }}</small>
+                    <small>Lösung: {{ answerLabel(card.solution) }}</small>
                   }
                 </button>
               }
             </div>
-          </section>
-          <section class="control-card brain-controls">
-            @if (!isCurrentLeader()) {
-              <h2>
-                {{
-                  currentPlayer()?.team === r.currentTeam
-                    ? 'Besprich dich mit deinem Teamleiter'
-                    : 'Das andere Team ist am Zug'
-                }}
-              </h2>
-              <p>Teamleiter: {{ playerName(currentTeam()?.leader) }}</p>
-            } @else if (r.selectedCard === null) {
-              <h2>Dein Zug</h2>
-              <p>Wähle eine offene Karte.</p>
-              <button
-                type="button"
-                [disabled]="busy() || multiplayer.reconnecting()"
-                class="design-button design-button--secondary pass-button"
-                (click)="passTurn()"
-              >
-                Für diese Runde aussteigen · Punkte behalten
-              </button>
-            } @else if (r.currentQuestion.mode === 'TRUE_FALSE') {
-              <div class="answer-actions">
+            <section class="brain-controls brain-inline-controls" aria-label="Zugaktionen">
+              @if (!isCurrentLeader()) {
+                <p class="brain-turn-hint">
+                  {{
+                    currentPlayer()?.team === r.currentTeam
+                      ? 'Besprich dich mit deinem Teamleiter.'
+                      : 'Warte auf deinen nächsten Zug.'
+                  }}
+                </p>
+              } @else if (r.selectedCard === null) {
+                <p class="brain-turn-hint">Wähle eine offene Karte.</p>
                 <button
+                  type="button"
+                  [disabled]="busy() || multiplayer.reconnecting()"
+                  class="design-button design-button--secondary pass-button"
+                  (click)="passTurn()"
+                >
+                  Für diesen Frageblock passen · Punkte behalten
+                </button>
+              } @else if (r.currentQuestion.mode === 'TRUE_FALSE') {
+                <p class="brain-turn-hint">Ist die gewählte Aussage wahr oder falsch?</p>
+                <div class="answer-actions">
+                  <button
+                    type="button"
+                    class="design-button"
+                    [disabled]="busy() || multiplayer.reconnecting()"
+                    (click)="answerTrueFalse(true)"
+                  >
+                    Wahr</button
+                  ><button
+                    type="button"
+                    class="design-button design-button--secondary"
+                    [disabled]="busy() || multiplayer.reconnecting()"
+                    (click)="answerTrueFalse(false)"
+                  >
+                    Falsch
+                  </button>
+                </div>
+              } @else {
+                <label
+                  >Deine Antwort<input
+                    class="filter-field"
+                    [type]="r.currentQuestion.mode === 'ORDERING' ? 'number' : 'text'"
+                    min="1"
+                    max="12"
+                    [(ngModel)]="answerDraft"
+                    (keyup.enter)="
+                      r.currentQuestion.mode === 'ORDERING' ? answerOrdering() : answerText()
+                    " /></label
+                ><button
                   type="button"
                   class="design-button"
                   [disabled]="busy() || multiplayer.reconnecting()"
-                  (click)="answerTrueFalse(true)"
+                  (click)="r.currentQuestion.mode === 'ORDERING' ? answerOrdering() : answerText()"
                 >
-                  Wahr</button
-                ><button
-                  type="button"
-                  class="design-button design-button--secondary"
-                  [disabled]="busy() || multiplayer.reconnecting()"
-                  (click)="answerTrueFalse(false)"
-                >
-                  Falsch
+                  Antwort abgeben
                 </button>
-              </div>
-            } @else {
-              <label
-                >Deine Antwort<input
-                  class="filter-field"
-                  [type]="r.currentQuestion.mode === 'ORDERING' ? 'number' : 'text'"
-                  min="1"
-                  max="12"
-                  [(ngModel)]="answerDraft"
-                  (keyup.enter)="
-                    r.currentQuestion.mode === 'ORDERING' ? answerOrdering() : answerText()
-                  " /></label
-              ><button
-                type="button"
-                class="design-button"
-                [disabled]="busy() || multiplayer.reconnecting()"
-                (click)="r.currentQuestion.mode === 'ORDERING' ? answerOrdering() : answerText()"
-              >
-                Antwort abgeben
-              </button>
-            }
+              }
+            </section>
           </section>
         }
         @if (r.phase === 'FINISHED') {
@@ -580,89 +627,155 @@
       >
         <h2 class="brain-score-title">{{ r.phase === 'LOBBY' ? 'Teams' : 'Punktestand' }}</h2>
         <div class="score-list">
-          @for (team of r.teams; track team.number) {
-            @let clueWinner = clueGame && clueWinners().includes(team);
-            <article
-              class="score-row"
-              [style.--team-color]="teamColor(team.number)"
-              [class.current]="
-                r.phase === 'PLAYING' &&
-                team.number === (clueGame ? activeClueTeam() : r.currentTeam) &&
-                !team.passed &&
-                !team.eliminated
-              "
-              [class.out]="team.passed || team.eliminated"
-              [class.clue-winning-team]="clueWinner"
-            >
-              <div>
-                <strong class="team-name">
-                  @if (r.gameType === 'JustOne') {
-                    <span class="clue-team-dot" aria-hidden="true"></span>
-                  }
-                  Team {{ team.number + 1 }}
-                </strong>
-                <small>Teamleiter: {{ playerName(team.leader) }}</small>
-                @if (r.phase !== 'LOBBY') {
-                  <em>{{
-                    team.eliminated
-                      ? clueGame
-                        ? 'zu wenige Spieler'
-                        : 'für diese Frage ausgeschieden'
-                      : team.passed
-                        ? 'für diese Runde ausgesetzt'
-                        : r.phase === 'FINISHED'
-                          ? clueWinner
-                            ? 'Siegerteam'
-                            : 'beendet'
-                          : clueGame
-                            ? r.justOne?.phase === 'DECISION' &&
-                              team.number === r.justOne?.reviewTeam
-                              ? 'wird bewertet'
-                              : team.number === activeClueTeam()
-                                ? r.justOne?.phase === 'CLUES'
-                                  ? 'sammelt Hinweise'
-                                  : 'rät'
-                                : ''
-                            : team.number === r.currentTeam
-                              ? 'am Zug'
-                              : 'wartet'
-                  }}</em>
-                }
-                <div class="members">
-                  @for (id of team.members; track id) {
-                    <span
-                      ><app-player-name
-                        [name]="playerName(id)"
-                        [effect]="playerEffect(id)"
-                        [animate]="r.phase === 'LOBBY'"
-                    /></span>
-                    @if (isHost() && r.phase === 'LOBBY') {
-                      <select
-                        aria-label="Spieler umverteilen"
-                        [ngModel]="team.number"
-                        (ngModelChange)="chooseTeam(+$event, id)"
-                      >
-                        @for (target of r.teams; track target.number) {
-                          <option [ngValue]="target.number">Team {{ target.number + 1 }}</option>
-                        }
-                      </select>
+          @if (brainPlaying) {
+            @for (team of displayedTeams(); track team.number) {
+              @let active = team.number === r.currentTeam && !team.eliminated && !team.passed;
+              <article
+                class="score-row brain-team-score"
+                [style.--team-color]="teamColor(team.number)"
+                [class.current]="active"
+                [class.out]="team.eliminated || team.passed"
+                [class.own-team]="currentPlayer()?.team === team.number"
+              >
+                <div class="brain-score-body">
+                  <div class="brain-score-name">
+                    <strong>Team {{ team.number + 1 }}</strong>
+                    @if (active) {
+                      <span class="team-turn-badge">Am Zug</span>
+                    } @else if (team.members.length === 0) {
+                      <span class="team-score-status">Leer</span>
+                    } @else if (team.eliminated) {
+                      <span class="team-score-status">Für Block ausgeschieden</span>
+                    } @else if (team.passed) {
+                      <span class="team-score-status">Gepasst</span>
                     }
-                  } @empty {
-                    <small>Noch keine Spieler</small>
+                    @if (currentPlayer()?.team === team.number) {
+                      <span class="own-team-label">Dein Team</span>
+                    }
+                  </div>
+                  <div class="team-leader-info">
+                    <span>Teamleiter</span
+                    ><strong
+                      ><app-player-name
+                        [name]="playerName(team.leader)"
+                        [effect]="playerEffect(team.leader)"
+                    /></strong>
+                  </div>
+                  <div class="team-score-details">
+                    <span
+                      >{{ team.securedPoints ?? team.points }} gesichert ·
+                      {{ team.blockPoints ?? 0 }} im Block</span
+                    >
+                    @if (team.members.length) {
+                      <details class="brain-team-members">
+                        <summary>{{ team.members.length }} Spieler</summary>
+                        <ul>
+                          @for (id of team.members; track id) {
+                            <li [class.leader-member]="id === team.leader">
+                              <app-player-name
+                                [name]="playerName(id)"
+                                [effect]="playerEffect(id)"
+                              />
+                              @if (id === team.leader) {
+                                <span>· Teamleiter</span>
+                              }
+                            </li>
+                          }
+                        </ul>
+                      </details>
+                    }
+                  </div>
+                </div>
+                <b class="score-points">{{ team.points }}<small>Pkt.</small></b>
+              </article>
+            }
+          } @else {
+            @for (team of displayedTeams(); track team.number) {
+              @let clueWinner = clueGame && clueWinners().includes(team);
+              <article
+                class="score-row"
+                [style.--team-color]="teamColor(team.number)"
+                [class.current]="
+                  r.phase === 'PLAYING' &&
+                  team.number === (clueGame ? activeClueTeam() : r.currentTeam) &&
+                  !team.passed &&
+                  !team.eliminated
+                "
+                [class.out]="team.passed || team.eliminated"
+                [class.clue-winning-team]="clueWinner"
+              >
+                <div>
+                  <strong class="team-name">
+                    @if (r.gameType === 'JustOne') {
+                      <span class="clue-team-dot" aria-hidden="true"></span>
+                    }
+                    Team {{ team.number + 1 }}
+                  </strong>
+                  <small class="team-leader-summary"
+                    >Teamleiter: <b>{{ playerName(team.leader) }}</b></small
+                  >
+                  @if (r.phase !== 'LOBBY') {
+                    <em>{{
+                      team.eliminated
+                        ? clueGame
+                          ? 'zu wenige Spieler'
+                          : 'für diese Frage ausgeschieden'
+                        : team.passed
+                          ? 'für diese Runde ausgesetzt'
+                          : r.phase === 'FINISHED'
+                            ? clueWinner
+                              ? 'Siegerteam'
+                              : 'beendet'
+                            : clueGame
+                              ? r.justOne?.phase === 'DECISION' &&
+                                team.number === r.justOne?.reviewTeam
+                                ? 'wird bewertet'
+                                : team.number === activeClueTeam()
+                                  ? r.justOne?.phase === 'CLUES'
+                                    ? 'sammelt Hinweise'
+                                    : 'rät'
+                                  : ''
+                              : team.number === r.currentTeam
+                                ? 'am Zug'
+                                : 'wartet'
+                    }}</em>
+                  }
+                  <div class="members">
+                    @for (id of team.members; track id) {
+                      <span
+                        ><app-player-name
+                          [name]="playerName(id)"
+                          [effect]="playerEffect(id)"
+                          [animate]="r.phase === 'LOBBY'"
+                      /></span>
+                      @if (isHost() && r.phase === 'LOBBY') {
+                        <select
+                          aria-label="Spieler umverteilen"
+                          [ngModel]="team.number"
+                          (ngModelChange)="chooseTeam(+$event, id)"
+                        >
+                          @for (target of r.teams; track target.number) {
+                            <option [ngValue]="target.number">Team {{ target.number + 1 }}</option>
+                          }
+                        </select>
+                      }
+                    } @empty {
+                      <small>Noch keine Spieler</small>
+                    }
+                  </div>
+                  @if (r.phase === 'LOBBY' && r.assignmentMode === 'self' && currentPlayer()) {
+                    <button
+                      type="button"
+                      [disabled]="busy() || multiplayer.reconnecting()"
+                      (click)="chooseTeam(team.number)"
+                    >
+                      Diesem Team beitreten
+                    </button>
                   }
                 </div>
-                @if (r.phase === 'LOBBY' && r.assignmentMode === 'self' && currentPlayer()) {
-                  <button
-                    type="button"
-                    [disabled]="busy() || multiplayer.reconnecting()"
-                    (click)="chooseTeam(team.number)"
-                  >
-                    Diesem Team beitreten
-                  </button>
-                }
-              </div>
-              <b class="score-points">{{ team.points }} <small>Pkt.</small></b>
-            </article>
+                <b class="score-points">{{ team.points }} <small>Pkt.</small></b>
+              </article>
+            }
           }
         </div>
       </aside>

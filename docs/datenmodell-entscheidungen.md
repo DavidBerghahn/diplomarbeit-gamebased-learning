@@ -108,3 +108,8 @@ David bestätigt ausdrücklich: Schüler dürfen **alle Klassen wie Lehrkräfte*
 ## Sprintentscheidung vom 15. Dezember 2026 zur Klassenstatistik
 
 Auf Basis des Protokolls von Frau Prof. Ivcevic und des beauftragten Sprintumfangs sehen Schüler nur die Statistik ihrer aktuell gespeicherten Klasse. Bei gemeinsamen Partien sind für Schüler nur Mitspielernamen aus dieser Klasse sichtbar. Schüler ohne Klassenzuordnung erhalten eine leere Liste. Aktive Lehrkräfte und Admins sehen weiterhin alle Klassen. Diese Entscheidung ersetzt die klassenübergreifende Schülerfreigabe vom 5. November.
+
+
+## Brain-12-Spielregeln vom 23. Dezember 2026
+
+David möchte die Punkte abgeschlossener Frageblöcke auch bei Fehlern in späteren Blöcken behalten und eine Partie bei Gastabgang mit den verbleibenden Spielern fortsetzen. Umsetzung: Die richtigen Karten des aktuellen Blocks ergeben Blockpunkte; sie werden beim Passen oder Blockende gesichert. Nur die laufenden Blockpunkte gehen bei Falschantwort oder Zugtimeout verloren. Die gesicherten Zwischenstände sind im laufenden Raum verfügbar; gemäß der früheren Entscheidung werden dauerhaft ausschließlich regulär abgeschlossene Partien gespeichert. Ein leer gewordenes Team spielt nicht weiter. Bei Abgang eines Teamleiters wird ein anderer Teamspieler bestimmt. Bei einem regulären Abschluss erhalten die verbliebenen aktiven Mitglieder den finalen Teamwert. Der endgültige Hostabgang beziehungsweise das Verlassen aller aktiven Spieler führt weiterhin zum Abbruch.

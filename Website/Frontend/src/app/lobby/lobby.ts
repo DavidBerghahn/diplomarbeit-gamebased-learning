@@ -63,6 +63,17 @@ export class Lobby implements OnInit, OnDestroy {
   private timer?: ReturnType<typeof setInterval>;
 
   readonly room = this.multiplayer.room;
+  readonly playingBrain12 = computed(() => {
+    const room = this.room();
+    return room?.phase === 'PLAYING' && room.gameType === 'Smart10';
+  });
+  readonly displayedTeams = computed(() => {
+    const room = this.room();
+    const teams = room?.teams ?? [];
+    return room?.gameType === 'Smart10' && room.phase === 'FINISHED'
+      ? teams.filter((team) => team.members.length > 0)
+      : teams;
+  });
   readonly currentPlayer = computed(
     () =>
       this.room()?.players.find((player) => player.id === this.multiplayer.connectionId) ?? null,
@@ -175,12 +186,19 @@ export class Lobby implements OnInit, OnDestroy {
     return card.state === 'open';
   }
 
+  answerLabel(value: string | boolean | number | null): string {
+    if (value === true) return 'Wahr';
+    if (value === false) return 'Falsch';
+    return value === null ? '–' : String(value);
+  }
+
   playerName(id: string | null | undefined): string {
     return (
-      this.room()?.players.find((player) => player.id === id)?.name ?? 'wird zum Start ausgelost'
+      this.room()?.players.find((player) => player.id === id)?.name ??
+      (this.room()?.phase === 'LOBBY' ? 'wird zum Start ausgelost' : '–')
     );
   }
-  playerEffect(id: string) {
+  playerEffect(id: string | null | undefined) {
     return this.room()?.players.find((player) => player.id === id)?.nameEffect;
   }
 

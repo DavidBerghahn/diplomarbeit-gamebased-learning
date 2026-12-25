@@ -787,45 +787,244 @@ class ClassroomIntegrationTest {
         } finally { engine.stopClock(); }
     }
 
-    @Test void brain12ReactivatesTeamsForTheNextQuestionAfterWrongAnswerAndTimeout() throws Exception {
-        var host = client(user(UserRole.TEACHER));
+    private Game brainGame(AppUser owner, int blocks) {
         var content = new Game();
         content.id = UUID.randomUUID().toString();
-        content.name = "Zwei Fragen";
+        content.name = "Brain-12-Frageblöcke";
         content.gameType = "Smart10";
-        for (String prompt : List.of("Erste Frage", "Zweite Frage")) {
+        for (int block = 1; block <= blocks; block++) {
             var question = new Question();
-            question.text = prompt;
+            question.text = "Frage " + block;
             question.type = "TRUE_FALSE";
             question.smart10Cards = new ArrayList<>();
             for (int i = 1; i <= 12; i++)
                 question.smart10Cards.add(new Smart10Card(null, i, "Aussage " + i, true));
             content.questions.add(question);
         }
-        var game = games.create(content, user(UserRole.TEACHER));
+        return games.create(content, owner);
+    }
+
+    private JsonNode brainAnswer(MultiplayerGameService engine, String code, JsonNode state, Client leader, boolean answer) {
+        for (JsonNode card : state.path("currentQuestion").path("cards")) {
+            if (!card.path("state").asText().equals("open")) continue;
+            engine.selectCard(leader.connection(), request(code).put("cardId", card.path("id").asText()));
+            return mapper.valueToTree(engine.answer(leader.connection(), request(code).put("answer", answer)));
+        }
+        throw new AssertionError("Expected an open card");
+    }
+
+    private void assertBrainPoints(JsonNode team, int secured, int block) {
+        assertEquals(secured, team.path("securedPoints").asInt(-1));
+        assertEquals(block, team.path("blockPoints").asInt(-1));
+        assertEquals(secured + block, team.path("points").asInt(-1));
+    }
+
+    @Test void brain12SecuresBlocksAndLosesOnlyCurrentPointsAfterWrongAnswerAndTimeout() throws Exception {
+        var owner = user(UserRole.TEACHER);
+        var student = user(UserRole.STUDENT);
+        var host = client(owner);
+        var guest = client(student);
+        var game = brainGame(owner, 3);
         var engine = engine();
         try {
-            var guest = client(user(UserRole.STUDENT));
-            String code = engine.createRoom(host.connection(), create(game, 2, true)).get("code").toString();
+            String code = engine.createRoom(host.connection(), create(game, 2, true).put("turnSeconds",120)).get("code").toString();
             engine.joinRoom(guest.connection(), request(code));
-            JsonNode started = mapper.valueToTree(engine.startRoom(host.connection(), request(code)));
-            int startingTeam = started.path("currentTeam").asInt();
-            Client first = startingTeam == 0 ? host : guest;
-            Client second = startingTeam == 0 ? guest : host;
-            String card = started.path("currentQuestion").path("cards").get(0).path("id").asText();
-            engine.selectCard(first.connection(), request(code).put("cardId", card));
-            JsonNode firstOut = mapper.valueToTree(engine.answer(first.connection(), request(code).put("answer", false)));
-            assertTrue(firstOut.path("teams").get(startingTeam).path("eliminated").asBoolean());
-            expire(engine, code, "turnDeadline");
-            JsonNode next = mapper.valueToTree(engine.pass(second.connection(), request(code)));
-            assertEquals("PLAYING", next.path("phase").asText());
-            assertEquals(1, next.path("questionIndex").asInt());
-            assertEquals("Zweite Frage", next.path("currentQuestion").path("prompt").asText());
-            assertTrue(next.path("sessionId").isNull());
-            next.path("teams").forEach(team -> {
-                assertFalse(team.path("eliminated").asBoolean());
-                assertEquals(0, team.path("points").asInt());
+            List<Client> leaders = List.of(host, guest);
+            JsonNode state = mapper.valueToTree(engine.startRoom(host.connection(), request(code)));
+            for (int block = 0; block < 3; block++) {
+                int secured = block == 0 ? 0 : 1;
+                assertEquals(block, state.path("questionIndex").asInt());
+                for (int answer = 0; answer < 2; answer++) {
+                    int current = state.path("currentTeam").asInt();
+                    state = brainAnswer(engine, code, state, leaders.get(current), true);
+                    assertBrainPoints(state.path("teams").get(current), secured, 1);
+                }
+                int current = state.path("currentTeam").asInt();
+                if (block == 1) {
+                    state = brainAnswer(engine, code, state, leaders.get(current), false);
+                    assertTrue(state.path("teams").get(current).path("eliminated").asBoolean());
+                    assertBrainPoints(state.path("teams").get(current), 1, 0);
+                    expire(engine, code, "turnDeadline");
+                    state = mapper.valueToTree(engine.pass(leaders.get(state.path("currentTeam").asInt()).connection(), request(code)));
+                    for (JsonNode team : state.path("teams")) assertBrainPoints(team, 1, 0);
+                } else if (block == 0) {
+                    state = mapper.valueToTree(engine.pass(leaders.get(current).connection(), request(code)));
+                    assertBrainPoints(state.path("teams").get(current), secured + 1, 0);
+                    state = mapper.valueToTree(engine.pass(leaders.get(state.path("currentTeam").asInt()).connection(), request(code)));
+                    for (JsonNode team : state.path("teams")) assertBrainPoints(team, secured + 1, 0);
+                } else {
+                    // Finish the final block by resolving every card, without requiring a pass.
+                    for (int answer = 2; answer < 12; answer++) {
+                        state = brainAnswer(engine, code, state, leaders.get(state.path("currentTeam").asInt()), true);
+                    }
+                    for (JsonNode team : state.path("teams")) assertBrainPoints(team, 7, 0);
+                }
+                if (block < 2) {
+                    assertEquals("PLAYING", state.path("phase").asText());
+                    assertTrue(state.path("sessionId").isNull());
+                    for (JsonNode team : state.path("teams")) assertFalse(team.path("eliminated").asBoolean());
+                }
+            }
+            assertEquals("FINISHED", state.path("phase").asText());
+            assertTrue(state.path("sessionId").isTextual(), state.toString());
+            assertEquals(7, store.totalPoints(owner.id));
+            assertEquals(7, store.totalPoints(student.id));
+            engine.leaveRoom(guest.connection(), request(code));
+            JsonNode historical = mapper.valueToTree(engine.retrySave(host.connection(), request(code)));
+            for (JsonNode team : historical.path("teams")) assertBrainPoints(team, 7, 0);
+            assertEquals(1, countGameSessions(game));
+        } finally { engine.stopClock(); }
+    }
+
+    private int countGameSessions(Game game) {
+        return QuarkusTransaction.requiringNew().call(() -> ((Number) em.createNativeQuery(
+                "select count(*) from game_sessions where game_id=?1").setParameter(1, game.id).getSingleResult()).intValue());
+    }
+
+    private JsonNode lastRoomState(Client client) throws Exception {
+        return mapper.readTree(client.messages().getLast()).path("data");
+    }
+
+    private Object roomField(MultiplayerGameService engine, String code, String field) throws Exception {
+        Field rooms = MultiplayerGameService.class.getDeclaredField("rooms");
+        rooms.setAccessible(true);
+        Object room = ((Map<?,?>) rooms.get(engine)).get(code);
+        Field value = room.getClass().getDeclaredField(field);
+        value.setAccessible(true);
+        return value.get(room);
+    }
+
+    @Test void brain12GuestDepartureTransfersSelectedCardAndPermanentlySkipsEmptyTeam() throws Exception {
+        var owner = user(UserRole.TEACHER);
+        var host = client(owner);
+        var game = brainGame(owner, 2);
+        var engine = engine();
+        try {
+            List<Client> guests = new ArrayList<>();
+            String code = engine.createRoom(host.connection(), create(game, 2, false).put("turnSeconds",120)).get("code").toString();
+            for (int i = 0; i < 6; i++) {
+                Client guest = client(user(UserRole.STUDENT));
+                guests.add(guest);
+                engine.joinRoom(guest.connection(), request(code));
+            }
+            JsonNode state = mapper.valueToTree(engine.startRoom(host.connection(), request(code)));
+            int current = state.path("currentTeam").asInt();
+            JsonNode currentTeam = state.path("teams").get(current);
+            String oldLeader = currentTeam.path("leader").asText();
+            var leader = guests.stream().filter(c -> c.connection().id().equals(oldLeader)).findFirst().orElseThrow();
+            var nonLeader = guests.stream().filter(c -> !c.connection().id().equals(oldLeader)
+                    && currentTeam.path("members").toString().contains(c.connection().id())).findFirst().orElseThrow();
+            long deadline = state.path("turnDeadline").asLong();
+            engine.leaveRoom(nonLeader.connection(), request(code));
+            state = lastRoomState(host);
+            assertEquals(deadline, state.path("turnDeadline").asLong());
+            assertEquals(oldLeader, state.path("teams").get(current).path("leader").asText());
+            String card = state.path("currentQuestion").path("cards").get(0).path("id").asText();
+            engine.selectCard(leader.connection(), request(code).put("cardId", card));
+            Thread.sleep(25);
+            engine.leaveRoom(leader.connection(), request(code));
+            state = lastRoomState(host);
+            assertEquals(card, state.path("selectedCard").asText());
+            assertTrue(state.path("turnDeadline").asLong() > deadline);
+            assertEquals(current, state.path("currentTeam").asInt());
+            String replacement = state.path("teams").get(current).path("leader").asText();
+            var survivor = guests.stream().filter(c -> c.connection().id().equals(replacement)).findFirst().orElseThrow();
+            engine.answer(survivor.connection(), request(code).put("answer", true));
+            state = lastRoomState(host);
+            int other = state.path("currentTeam").asInt();
+            assertNotEquals(current, other);
+            // All three players on the active opposing team time out of the reconnect grace together.
+            String otherMembers = state.path("teams").get(other).path("members").toString();
+            @SuppressWarnings("unchecked") var deadlines = (Map<String,Instant>) roomField(engine, code, "disconnected");
+            for (Client guest : guests) {
+                if (!otherMembers.contains(guest.connection().id())) continue;
+                engine.leave(guest.connection());
+                deadlines.put(guest.connection().id(), Instant.now().minusSeconds(1));
+            }
+            Method tick = MultiplayerGameService.class.getDeclaredMethod("tick");
+            tick.setAccessible(true);
+            tick.invoke(engine);
+            state = lastRoomState(host);
+            assertEquals("PLAYING", state.path("phase").asText());
+            assertEquals(current, state.path("currentTeam").asInt());
+            assertEquals(1, state.path("players").size());
+            assertTrue(state.path("teams").get(other).path("members").isEmpty());
+            state = mapper.valueToTree(engine.pass(survivor.connection(), request(code)));
+            assertEquals(1, state.path("questionIndex").asInt());
+            assertTrue(state.path("teams").get(other).path("eliminated").asBoolean());
+            assertEquals(current, state.path("currentTeam").asInt());
+            assertBrainPoints(state.path("teams").get(current), 1, 0);
+            state = brainAnswer(engine, code, state, survivor, true);
+            state = mapper.valueToTree(engine.pass(survivor.connection(), request(code)));
+            assertEquals("FINISHED", state.path("phase").asText());
+            assertBrainPoints(state.path("teams").get(current), 2, 0);
+            UUID session = UUID.fromString(state.path("sessionId").asText());
+            QuarkusTransaction.requiringNew().run(() -> {
+                assertEquals(1, ((Number) em.createNativeQuery("select count(*) from teams where session_id=?1")
+                        .setParameter(1, session).getSingleResult()).intValue());
+                assertEquals(1, ((Number) em.createNativeQuery("select count(*) from session_participants where session_id=?1 and score=2")
+                        .setParameter(1, session).getSingleResult()).intValue());
             });
+            assertEquals(2, store.totalPoints(tickets.actor(survivor.connection().id()).userId()));
+            assertEquals(1, countGameSessions(game));
+        } finally { engine.stopClock(); }
+    }
+
+    @Test void brain12ExpiredTurnTakesPrecedenceOverDepartingLeader() throws Exception {
+        var owner = user(UserRole.TEACHER);
+        var host = client(owner);
+        var first = client(user(UserRole.STUDENT));
+        var second = client(user(UserRole.STUDENT));
+        var game = brainGame(owner, 2);
+        var engine = engine();
+        try {
+            String code = engine.createRoom(host.connection(), create(game, 1, false).put("turnSeconds",120)).get("code").toString();
+            engine.joinRoom(first.connection(), request(code));
+            engine.joinRoom(second.connection(), request(code));
+            JsonNode state = mapper.valueToTree(engine.startRoom(host.connection(), request(code)));
+            Client leader = state.path("teams").get(0).path("leader").asText().equals(first.connection().id()) ? first : second;
+            Client survivor = leader == first ? second : first;
+            state = brainAnswer(engine, code, state, leader, true);
+            state = mapper.valueToTree(engine.pass(leader.connection(), request(code)));
+            assertEquals(1, state.path("questionIndex").asInt());
+            assertBrainPoints(state.path("teams").get(0), 1, 0);
+            state = brainAnswer(engine, code, state, leader, true);
+            assertBrainPoints(state.path("teams").get(0), 1, 1);
+            expire(engine, code, "turnDeadline");
+            engine.leaveRoom(leader.connection(), request(code));
+            state = lastRoomState(host);
+            assertEquals("FINISHED", state.path("phase").asText());
+            assertEquals(1, state.path("players").size());
+            assertEquals(survivor.connection().id(), state.path("teams").get(0).path("leader").asText());
+            assertBrainPoints(state.path("teams").get(0), 1, 0);
+            UUID session = UUID.fromString(state.path("sessionId").asText());
+            UUID survivorId = tickets.actor(survivor.connection().id()).userId();
+            UUID departingId = tickets.actor(leader.connection().id()).userId();
+            QuarkusTransaction.requiringNew().run(() -> {
+                assertEquals(1, ((Number) em.createNativeQuery("select count(*) from session_participants where session_id=?1")
+                        .setParameter(1, session).getSingleResult()).intValue());
+                assertEquals(1, ((Number) em.createNativeQuery("select score from session_participants where session_id=?1 and user_id=?2")
+                        .setParameter(1, session).setParameter(2, survivorId).getSingleResult()).intValue());
+            });
+            assertEquals(0, store.totalPoints(departingId));
+            assertEquals(1, countGameSessions(game));
+        } finally { engine.stopClock(); }
+    }
+
+    @Test void brain12AbortsWithoutPersistenceWhenLastGuestLeaves() throws Exception {
+        var owner = user(UserRole.TEACHER);
+        var host = client(owner);
+        var guest = client(user(UserRole.STUDENT));
+        var game = brainGame(owner, 2);
+        var engine = engine();
+        try {
+            String code = engine.createRoom(host.connection(), create(game, 1, false)).get("code").toString();
+            engine.joinRoom(guest.connection(), request(code));
+            engine.startRoom(host.connection(), request(code));
+            engine.leaveRoom(guest.connection(), request(code));
+            assertEquals("room_closed", mapper.readTree(host.messages().getLast()).path("type").asText());
+            assertEquals(0, countGameSessions(game));
+            assertThrows(IllegalStateException.class, () -> engine.startRoom(host.connection(), request(code)));
         } finally { engine.stopClock(); }
     }
 

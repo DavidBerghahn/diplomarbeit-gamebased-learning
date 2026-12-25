@@ -5,7 +5,7 @@ import { Router, provideRouter } from '@angular/router';
 import { AdminViewService } from './admin-view.service';
 import { AuthService, UserProfile } from './auth.service';
 import { ApiService } from './api.service';
-import { MultiplayerWebSocketService } from './multiplayer-websocket.service';
+import { MultiplayerRoomState, MultiplayerWebSocketService } from './multiplayer-websocket.service';
 
 @Component({ template: '' })
 class Page {}
@@ -18,7 +18,10 @@ describe('App', () => {
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [
-        provideRouter([{ path: 'home', component: Page }]),
+        provideRouter([
+          { path: 'home', component: Page },
+          { path: 'lobby', component: Page },
+        ]),
         { provide: AuthService, useValue: { loadProfile } },
         { provide: ApiService, useValue: { request: vi.fn().mockResolvedValue([]) } },
       ],
@@ -52,6 +55,19 @@ describe('App', () => {
     service.waitingSeconds.set(null);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.connection-status')).toBeNull();
+  });
+
+  it('uses the entire viewport for an active Brain 12 match and restores navigation afterwards', async () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const service = TestBed.inject(MultiplayerWebSocketService);
+    await TestBed.inject(Router).navigateByUrl('/lobby');
+    service.room.set({ phase: 'PLAYING', gameType: 'Smart10' } as MultiplayerRoomState);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.app-sidebar')).toBeNull();
+    service.room.set({ phase: 'FINISHED', gameType: 'Smart10' } as MultiplayerRoomState);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.app-sidebar')).not.toBeNull();
   });
 
   it('shows the shared class statistics link on application pages', async () => {

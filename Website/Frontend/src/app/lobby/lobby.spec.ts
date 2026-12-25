@@ -81,6 +81,107 @@ describe('Lobby', () => {
     fixture.detectChanges();
   }
 
+  it('shows Brain 12 turn, leader, nearby clock, and banked points in the compact play view', () => {
+    component.room.set({
+      code: '4321',
+      gameId: 'brain',
+      gameName: 'Beispiel',
+      phase: 'PLAYING',
+      gameType: 'Smart10',
+      hostId: 'host',
+      hostName: 'Host',
+      selfId: 'leader',
+      teams: [
+        {
+          number: 0,
+          members: ['leader', 'member'],
+          leader: 'leader',
+          points: 7,
+          securedPoints: 5,
+          blockPoints: 2,
+          eliminated: false,
+          passed: false,
+        },
+        {
+          number: 1,
+          members: ['other'],
+          leader: 'other',
+          points: 3,
+          securedPoints: 3,
+          blockPoints: 0,
+          eliminated: false,
+          passed: false,
+        },
+      ],
+      players: [
+        { id: 'leader', name: 'Lea', host: false, team: 0 },
+        { id: 'member', name: 'Max', host: false, team: 0 },
+        { id: 'other', name: 'Kim', host: false, team: 1 },
+      ],
+      currentTeam: 0,
+      currentQuestion: {
+        prompt: 'Welche Aussagen stimmen?',
+        mode: 'TRUE_FALSE',
+        cards: Array.from({ length: 12 }, (_, i) => ({
+          id: String(i),
+          text: 'Aussage ' + i,
+          state: 'open',
+        })),
+      },
+      questionIndex: 1,
+      questionsTotal: 3,
+      selectedCard: null,
+      turnDeadline: Date.now() + 14_000,
+      lastAnswer: null,
+      assignmentMode: 'random',
+      demo: false,
+      expiresAt: 0,
+      turnSeconds: 20,
+      sessionId: null,
+      saveError: null,
+    });
+    component.turnSeconds.set(14);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const board = root.querySelector('.brain-board')!;
+    expect(root.querySelector('.brain-live-page')).not.toBeNull();
+    expect(board.querySelector('.active-team')?.textContent).toContain('Dein Team ist am Zug');
+    expect(board.querySelector('.active-team')?.textContent).toContain('Team 1');
+    expect(board.querySelector('.active-leader')?.textContent).toContain('Lea');
+    expect(board.querySelector('.active-leader')?.textContent).toContain('Du');
+    expect(board.querySelector('[role="timer"]')?.textContent).toContain('00:14');
+    expect(board.querySelectorAll('.brain-card').length).toBe(12);
+    expect(board.querySelectorAll('.brain-card:disabled').length).toBe(0);
+    expect(board.querySelector('.brain-inline-controls .pass-button')).not.toBeNull();
+    expect(root.querySelector('.brain-team-score.current')?.textContent).toContain(
+      '5 gesichert · 2 im Block',
+    );
+    expect(root.querySelector('.brain-team-score.current .score-points')?.textContent).toContain(
+      '7',
+    );
+    expect(root.querySelectorAll('.brain-team-members[open]').length).toBe(0);
+
+    component.room.update((room) => ({ ...room!, currentTeam: 1 }));
+    fixture.detectChanges();
+    expect(board.querySelector('.active-team')?.textContent).toContain('Team 2');
+    expect(board.querySelector('.active-leader')?.textContent).toContain('Kim');
+    expect(board.querySelectorAll('.brain-card:disabled').length).toBe(12);
+    expect(board.querySelector('.pass-button')).toBeNull();
+
+    component.room.update((room) => ({
+      ...room!,
+      phase: 'FINISHED',
+      teams: room!.teams.map((team) =>
+        team.number === 1 ? { ...team, members: [], leader: null } : team,
+      ),
+    }));
+    fixture.detectChanges();
+    const finalScores = root.querySelector('.score-list')!;
+    expect(finalScores.querySelectorAll('.score-row').length).toBe(1);
+    expect(finalScores.textContent).toContain('Team 1');
+    expect(finalScores.textContent).not.toContain('Team 2');
+  });
+
   it('starts on clues with the assigned card number and no manual card selection', () => {
     showClueJam({ number: 2 });
     const board = fixture.nativeElement.querySelector('.clue-board');

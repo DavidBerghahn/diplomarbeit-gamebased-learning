@@ -31,6 +31,14 @@ export class App {
       )
     );
   });
+  protected readonly showSidebar = computed(() => {
+    const path =
+      this.router?.lastSuccessfulNavigation()?.finalUrl?.root.children['primary']?.segments[0]
+        ?.path;
+    const room = this.multiplayer.room();
+    const brainMatch = path === 'lobby' && room?.phase === 'PLAYING' && room.gameType === 'Smart10';
+    return this.hasSidebar() && !brainMatch;
+  });
   protected readonly canManageGames = computed(() => {
     const profile = this.profile();
     return (

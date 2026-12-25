@@ -26,6 +26,8 @@ export interface MultiplayerTeam {
   members: string[];
   leader: string | null;
   points: number;
+  securedPoints?: number;
+  blockPoints?: number;
   eliminated: boolean;
   passed: boolean;
 }

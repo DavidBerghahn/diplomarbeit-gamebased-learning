@@ -50,6 +50,14 @@ Quelle ist das von David übergebene Protokoll von Frau Prof. Ivcevic. Die Rück
 - CPU-Konfiguration des API-Deployments: Request 1 Kern, Limit 2 Kerne. Der Rollout erfolgt nach erfolgreicher GitHub-CI. Die lokalen Lastmessungen sind keine reale Klassenmessung auf LeoCloud.
 
 
+## Brain 12: gesicherte Frageblöcke und kompakte Partie (23. Dezember 2026)
+
+- Basis `c34d907` (Fabians Katalogkorrektur der gespielten Runden). Brain 12 unterscheidet gesicherte und aktuelle Blockpunkte. Pass und Blockende sichern die aktuellen Punkte; Fehler und Zugtimeout setzen ausschließlich den laufenden Block auf null. Ausschließlich der reguläre Abschluss schreibt ein dauerhaftes Ergebnis mit dem gesamten Teamwert.
+- Gastabgang oder Ablauf der Wiederverbindungsfrist entfernt den Gast; verbleibende Spieler spielen weiter, ein fehlender Teamleiter wird ersetzt. Leere Teams werden übersprungen und aus der Abschlusswertung ausgeschlossen; eine bereits abgelaufene Zugfrist wird vor der Fristerneuerung ausgewertet. Hostabgang und fehlende aktive Spieler brechen die Partie ab. Clue-Jam-Regeln bleiben bestehen.
+- Die aktive Brain-12-Partie nutzt den Bildschirm ohne Seitennavigation: Teamfarbe, aktueller Teamleiter, Zugcountdown, Frage, zwölf Karten, Zugaktionen und Punktestand befinden sich im selben Spielfeld. Mitgliederlisten pro Team sind aufklappbar. Chrome-Test mit 30 simulierten Spielern/6 Teams und zwölf Karten bei 1280×720, 1366×768 und 1600×900 ohne Seitenscrollen; bei 390×844 vertikal scrollbar ohne horizontalen Überlauf.
+- Lokal geprüft: 129 Backendtests bestanden (10 übersprungen), 146 Frontendtests und Produktionsbuild erfolgreich. Die neuen Tests prüfen die Sicherung über mehrere Blöcke, Falschantwort und Timeout, Teamleiterverlust und eindeutige reguläre Speicherung sowie die kompakte UI.
+
+
 ## Clue Jam aus PDF und Ganz-PDF-Auswahl (16. Dezember)
 
 - Lokaler Branch `codex/clue-jam-pdf`, Basis `9d259c8`. Der Editor verwendet für Clue Jam und Brain 12 standardmäßig das ganze PDF. „Seitenbereich auswählen“ begrenzt den Auszug bei Bedarf. Die bestehenden Upload-, Text- und Zeitgrenzen gelten weiterhin. Die Datei wird nicht abgelegt.

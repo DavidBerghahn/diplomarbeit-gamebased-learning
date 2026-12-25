@@ -212,9 +212,9 @@ public class MultiplayerGameService {
         room.resolvedCards.put(room.selectedCard, correct);
         room.selectedCard = null;
         if (correct) {
-            team.points++;
+            team.blockPoints++;
         } else {
-            team.points = 0;
+            team.blockPoints = 0;
             team.eliminated = true;
         }
         advance(room);
@@ -229,6 +229,7 @@ public class MultiplayerGameService {
         room.selectedCard = null;
         room.lastAnswer = null;
         team.passed = true;
+        team.secureBlock();
         advance(room);
         return snapshotAndBroadcast(room, connection);
     }
@@ -247,6 +248,13 @@ public class MultiplayerGameService {
 
     private void expireDisconnected(Room room) {
         Instant now = Instant.now();
+        if (!room.justOne && room.phase == Phase.PLAYING) {
+            List<String> expired = room.disconnected.entrySet().stream()
+                    .filter(entry -> !now.isBefore(entry.getValue())).map(Map.Entry::getKey).toList();
+            if (expired.contains(room.hostId)) leaveActiveRoom(room, room.hostId);
+            else if (!expired.isEmpty()) leaveBrainPlayers(room, expired);
+            return;
+        }
         for (var entry : List.copyOf(room.disconnected.entrySet())) {
             if (now.isBefore(entry.getValue())) continue;
             room.disconnected.remove(entry.getKey());
@@ -301,22 +309,57 @@ public class MultiplayerGameService {
             close(room, "Der Host hat den Raum verlassen. Das Spiel wurde abgebrochen.");
             return;
         }
-        room.disconnected.remove(connectionId);
-        Player player = room.players.get(connectionId);
-        if (player == null) return;
         if (!room.justOne && room.phase == Phase.PLAYING) {
-            close(room, "Ein Spieler hat den Raum verlassen. Das Spiel wurde abgebrochen.");
+            leaveBrainPlayers(room, List.of(connectionId));
             return;
         }
-        room.players.remove(player.id);
+        room.disconnected.remove(connectionId);
+        Player player = room.players.remove(connectionId);
+        if (player == null) return;
         Team team = room.teams.get(player.team);
         team.members.remove(player.id);
         if (player.id.equals(team.leader)) team.leader = team.members.stream().findFirst().orElse(null);
-        if (room.phase == Phase.PLAYING && !continueClueJam(room, team, player)) {
+        if (room.phase == Phase.PLAYING && room.justOne && !continueClueJam(room, team, player)) {
             close(room, "Kein Clue-Jam-Team hat noch mindestens zwei Spieler. Das Spiel wurde abgebrochen.");
             return;
         }
         if (room.justOne) room.clueRevision++;
+        broadcast(room);
+    }
+
+    private void leaveBrainPlayers(Room room, List<String> ids) {
+        Team current = currentTeam(room);
+        String oldLeader = current.leader;
+        // Remove all members whose grace period ended before advancing or saving the round.
+        for (String id : ids) {
+            room.disconnected.remove(id);
+            Player player = room.players.remove(id);
+            if (player == null) continue;
+            room.answers.remove(id);
+            room.teams.get(player.team).members.remove(id);
+        }
+        if (room.players.isEmpty()) {
+            close(room, "Keine Spieler mehr im Raum. Das Spiel wurde abgebrochen.");
+            return;
+        }
+        for (Team team : room.teams.values()) {
+            if (team.members.isEmpty()) {
+                team.leader = null;
+                team.blockPoints = 0;
+                team.eliminated = true;
+            } else if (!team.members.contains(team.leader)) {
+                team.leader = team.members.stream().filter(id -> !room.disconnected.containsKey(id)).findFirst()
+                        .orElse(team.members.getFirst());
+            }
+        }
+        if (current.members.isEmpty()) {
+            room.selectedCard = null;
+            room.lastAnswer = null;
+            advance(room);
+        } else if (!expireTurn(room) && !java.util.Objects.equals(oldLeader, current.leader)
+                && !current.eliminated && !current.passed) {
+            room.turnDeadline = Instant.now().plusSeconds(room.turnSeconds);
+        }
         broadcast(room);
     }
 
@@ -399,13 +442,14 @@ public class MultiplayerGameService {
 
     private void advance(Room room) {
         if (allCardsResolved(room) || activeTeams(room).isEmpty()) {
+            room.teams.values().forEach(Team::secureBlock);
             if (room.questionIndex + 1 < questions(room).size()) {
                 room.questionIndex++;
                 room.resolvedCards.clear();
                 room.lastAnswer = null;
                 room.teams.values().forEach(team -> {
                     team.passed = false;
-                    team.eliminated = false;
+                    team.eliminated = team.members.isEmpty();
                 });
             } else {
                 room.phase = Phase.FINISHED;
@@ -422,7 +466,7 @@ public class MultiplayerGameService {
         if (room.phase != Phase.PLAYING || room.turnDeadline == null || Instant.now().isBefore(room.turnDeadline)) return false;
         Team team = currentTeam(room);
         room.selectedCard = null;
-        team.points = 0;
+        team.blockPoints = 0;
         team.eliminated = true;
         advance(room);
         return true;
@@ -439,7 +483,7 @@ public class MultiplayerGameService {
 
     private List<Integer> activeTeams(Room room) {
         List<Integer> active = new ArrayList<>();
-        room.teams.forEach((index, team) -> { if (!team.eliminated && !team.passed) active.add(index); });
+        room.teams.forEach((index, team) -> { if (!team.members.isEmpty() && !team.eliminated && !team.passed) active.add(index); });
         Collections.sort(active);
         return active;
     }
@@ -456,7 +500,7 @@ public class MultiplayerGameService {
 
     private void requireLeader(Room room, Team team, WebSocketConnection connection) {
         if (room.phase != Phase.PLAYING || room.justOne) throw new IllegalStateException("Kein Brain-12-Zug aktiv");
-        if (!team.leader.equals(connection.id())) throw new IllegalStateException("Nur der Teamleader darf auswählen und antworten.");
+        if (!connection.id().equals(team.leader)) throw new IllegalStateException("Nur der Teamleader darf auswählen und antworten.");
         if (room.pinned != null) {
             Smart10Tickets.Actor actor = tickets.actor(connection.id());
             Player player = room.players.get(connection.id());
@@ -511,7 +555,7 @@ public class MultiplayerGameService {
         snapshot.put("hostName", room.hostName);
         snapshot.put("hostNameEffect", room.hostNameEffect);
         snapshot.put("players", room.players.values().stream().map(Player::asMap).toList());
-        snapshot.put("teams", room.teams.values().stream().map(Team::asMap).toList());
+        snapshot.put("teams", room.teams.values().stream().map(team -> team.asMap(room.justOne)).toList());
         snapshot.put("currentQuestion", questionSnapshot(room));
         snapshot.put("questionIndex", room.questionIndex);
         snapshot.put("questionsTotal", questions(room).size());
@@ -649,23 +693,26 @@ public class MultiplayerGameService {
 
     private void finish(Room room) {
         if (room.versionId == null || room.finalPayload != null) return;
-        List<Team> sorted = room.teams.values().stream()
-                .sorted(java.util.Comparator.comparingInt((Team team) -> team.points).reversed()).toList();
+        List<Team> participating = room.teams.values().stream()
+                .filter(team -> room.justOne || !team.members.isEmpty()).toList();
+        List<Team> sorted = participating.stream()
+                .sorted(java.util.Comparator.comparingInt((Team team) -> team.totalPoints(room.justOne)).reversed()).toList();
         Map<Integer, Integer> places = new LinkedHashMap<>();
         int previousScore = Integer.MIN_VALUE;
         int place = 0;
         for (int i = 0; i < sorted.size(); i++) {
             Team team = sorted.get(i);
-            if (team.points != previousScore) place = i + 1;
+            int points = team.totalPoints(room.justOne);
+            if (points != previousScore) place = i + 1;
             places.put(team.number, place);
-            previousScore = team.points;
+            previousScore = points;
         }
-        List<CompletedRoundStore.Team> teams = room.teams.values().stream()
-                .map(team -> new CompletedRoundStore.Team(teamName(team.number), team.points,
+        List<CompletedRoundStore.Team> teams = participating.stream()
+                .map(team -> new CompletedRoundStore.Team(teamName(team.number), team.totalPoints(room.justOne),
                         places.get(team.number))).toList();
         List<CompletedRoundStore.Participant> participants = room.players.values().stream().map(player -> {
             Team team = room.teams.get(player.team);
-            return new CompletedRoundStore.Participant(player.userId, teamName(team.number), team.points,
+            return new CompletedRoundStore.Participant(player.userId, teamName(team.number), team.totalPoints(room.justOne),
                     places.get(team.number), room.startedAt,
                     List.copyOf(room.answers.getOrDefault(player.id, List.of())));
         }).toList();
@@ -1016,17 +1063,30 @@ public class MultiplayerGameService {
         final int number;
         final List<String> members = new ArrayList<>();
         String leader;
-        int points;
+        int points; // Clue Jam
+        int securedPoints;
+        int blockPoints;
         boolean eliminated;
         boolean passed;
 
         Team(int number) { this.number = number; }
-        Map<String, Object> asMap() {
+        void secureBlock() {
+            securedPoints += blockPoints;
+            blockPoints = 0;
+        }
+
+        int totalPoints(boolean clueJam) { return clueJam ? points : securedPoints + blockPoints; }
+
+        Map<String, Object> asMap(boolean clueJam) {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("number", number);
             result.put("members", List.copyOf(members));
             result.put("leader", leader);
-            result.put("points", points);
+            result.put("points", totalPoints(clueJam));
+            if (!clueJam) {
+                result.put("securedPoints", securedPoints);
+                result.put("blockPoints", blockPoints);
+            }
             result.put("eliminated", eliminated);
             result.put("passed", passed);
             return result;
