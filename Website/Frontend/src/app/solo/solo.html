@@ -91,7 +91,7 @@
           }}</span>
         </div>
         <div class="cards-grid brain-cards">
-          @for (card of question.cards; track card.id) {
+          @for (card of question.cards; track card.id; let index = $index) {
             <button
               type="button"
               class="answer-card brain-card"
@@ -101,7 +101,7 @@
               [disabled]="card.state !== 'open'"
               (click)="selectCard(card)"
             >
-              <span class="brain-card-number">{{ card.position || card.id }}</span>
+              <span class="brain-card-number">{{ card.position ?? index + 1 }}</span>
               <strong class="brain-card-text">{{ card.text }}</strong>
               @if (card.state === 'correct') {
                 <small>Richtig</small>
@@ -115,7 +115,6 @@
 
       <aside class="answer-panel brain-controls" aria-label="Antwort abgeben">
         @if (selectedCard(); as card) {
-          <span class="eyebrow">Karte {{ card.id }}</span>
           <h2>{{ card.text }}</h2>
           @if (isTrueFalseMode()) {
             <p>Ist die Aussage wahr oder falsch?</p>

@@ -39,6 +39,21 @@ describe('Server-backed solo sessions', () => {
     expect(solo.correctCards()).toBe(1);
     expect(request).not.toHaveBeenCalled();
   });
+  it('shows the card number without exposing the server ID in the answer panel', async () => {
+    const id = '4f844949-28fb-4297-83a0-60634baa3ae6';
+    const fixture = await setup('stored-game', vi.fn().mockResolvedValue({
+      roundId: 'round-1',
+      title: 'Test',
+      questions: [{ prompt: 'Test?', mode: 'TRUE_FALSE', cards: [{ id, text: 'Aussage' }] }],
+    }));
+    fixture.detectChanges();
+    const page = fixture.nativeElement as HTMLElement;
+    page.querySelector<HTMLButtonElement>('.brain-card')!.click();
+    fixture.detectChanges();
+    expect(page.querySelector('.brain-card-number')?.textContent).toBe('1');
+    expect(page.querySelector('.answer-panel')?.textContent).toContain('Aussage');
+    expect(page.textContent).not.toContain(id);
+  });
   it('only confirms saving after a successful server commit and supports retry', async () => {
     let answers = 0,
       finishes = 0;

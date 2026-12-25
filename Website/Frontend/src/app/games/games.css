@@ -224,12 +224,12 @@ h2 {
   overflow-wrap: anywhere;
 }
 .game-card:nth-child(3n + 2) {
-  --tile-accent: #a52e24;
-  --tile-paper: #f9ded8;
+  --tile-accent: #e75239;
+  --tile-paper: #fce4de;
 }
 .game-card:nth-child(3n + 3) {
-  --tile-accent: var(--app-violet);
-  --tile-paper: var(--app-lavender);
+  --tile-accent: #dc8d0b;
+  --tile-paper: #fff3dc;
 }
 .game-card.hostable:hover {
   border-color: var(--tile-accent);
@@ -280,4 +280,41 @@ h2 {
 }
 .library-filters :is(input, select, button) {
   min-height: 2.75rem;
+}
+
+.games-list {
+  counter-reset: game;
+}
+.game-card.design-tile {
+  counter-increment: game;
+  background: linear-gradient(135deg, var(--tile-paper), color-mix(in srgb, var(--tile-paper) 78%, white));
+}
+.game-card .game-format {
+  margin: -1rem 0 0 -1.15rem;
+  padding: 0.4rem 1.65rem 0.45rem 0.7rem;
+  border-radius: 0.45rem 0 0;
+  clip-path: polygon(0 0, 100% 0, 90% 95%, 0 100%);
+  font: 800 1rem/1.1 var(--app-display);
+  text-transform: uppercase;
+}
+.game-card .game-format::before {
+  content: counter(game, decimal-leading-zero);
+  margin-right: 0.45rem;
+  font-size: 1.4rem;
+  vertical-align: middle;
+}
+.game-card .tile-title {
+  margin: 0.4rem 0;
+  transform: rotate(-2.5deg);
+  font-size: clamp(1.85rem, 2.75vw, 3rem);
+}
+.games-list .game-card.design-tile p {
+  margin-left: -1.15rem;
+  padding: 0.65rem 1.3rem 0.65rem 1.15rem;
+  background: var(--tile-accent);
+  color: #fff;
+  font: 800 1.1rem/1.15 var(--app-display);
+  text-transform: uppercase;
+  transform: skewY(-3deg);
+  clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%);
 }

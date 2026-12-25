@@ -214,3 +214,41 @@ th {
   border-radius: var(--app-radius);
   padding: var(--panel-padding);
 }
+
+.class-section > .table-wrap > table {
+  background: #fff;
+  color: #101d2a;
+}
+.class-section > .table-wrap > table > thead {
+  background: #e7e9eb;
+}
+.class-section > .table-wrap > table > :is(thead, tbody) > tr > :is(th, td) {
+  border: 1px solid #d5d9dc;
+  padding: 0.55rem 0.75rem;
+}
+.class-section > .table-wrap > table > thead th:nth-child(2) {
+  background: #cde7f5;
+}
+.class-section > .table-wrap > table > thead th:nth-child(3) {
+  background: #ffdf97;
+}
+.class-section > .table-wrap > table > thead th:nth-child(4) {
+  background: #f9d6cd;
+}
+.class-section > .table-wrap > table > tbody > tr:not(.history-row) > td:nth-child(2) {
+  background: #eff7fc;
+}
+.class-section > .table-wrap > table .student-points {
+  background: #fff3d8;
+  color: #101d2a;
+  font: 800 1.4rem/1 var(--app-display);
+}
+.class-section > .table-wrap > table > tbody > tr:not(.history-row) > td:nth-child(4) {
+  background: #fff6f3;
+}
+.class-heading {
+  background: #f3f4f5;
+}
+.class-total strong {
+  font-family: var(--app-display);
+}

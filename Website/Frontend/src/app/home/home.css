@@ -84,7 +84,7 @@ button {
   outline-offset: -2px;
 }
 .home-tiles .design-tile:first-child .tile-caption {
-  background: #a52e24;
+  background: #e84c2d;
 }
 .tile-icon {
   position: absolute;
@@ -108,8 +108,8 @@ button {
   align-items: center;
   margin-top: 1.25rem;
   padding: var(--panel-padding);
-  background: var(--app-navy);
-  border-inline-start: 0.35rem solid var(--app-gold);
+  background: linear-gradient(110deg, #f9fafa, #edf0f2);
+  border: 1px solid var(--app-border);
   border-radius: var(--app-radius);
   color: #fff;
   scroll-margin-top: 1rem;
@@ -134,11 +134,11 @@ button {
   margin: 0;
   font: 800 clamp(1.45rem, 2.5vw, 2rem)/1 var(--app-display);
   text-transform: uppercase;
-  color: white;
+  color: var(--app-ink);
 }
 .join-intro p {
   margin: 0.35rem 0 0;
-  color: #d7eaf6;
+  color: var(--app-muted);
   font-size: 0.9rem;
 }
 .join-controls {
@@ -163,8 +163,8 @@ button {
   height: 3rem;
   border: 1px solid #6d8bad;
   border-radius: 0.35rem;
-  background: #244b70;
-  color: #adc8e2;
+  background: white;
+  color: #667886;
   font: 800 1.6rem/1 var(--app-display);
   font-variant-numeric: tabular-nums;
 }
@@ -193,12 +193,12 @@ button {
 .join-button {
   gap: 0.55rem;
   min-height: 3rem;
-  background: var(--app-gold);
-  border-color: var(--app-gold);
-  color: var(--app-ink);
+  background: var(--app-blue);
+  border-color: var(--app-blue);
+  color: white;
 }
 .join-button:hover:not(:disabled) {
-  background: #ffd269;
+  background: var(--app-navy);
 }
 .join-button:disabled {
   opacity: 0.7;
@@ -219,7 +219,7 @@ button {
 }
 .join-error {
   margin: 0.65rem 0 0;
-  color: #ffd3cb;
+  color: #a22d1e;
 }
 app-footer {
   display: block;
@@ -249,7 +249,8 @@ app-footer {
   box-shadow: 0 0.25rem 0.8rem rgb(9 46 82 / 22%);
 }
 .home-info-button:hover {
-  background: #ffd269;
+  background: var(--app-navy);
+  color: #fff;
 }
 .home-info-dialog {
   box-sizing: border-box;
@@ -403,4 +404,49 @@ app-footer {
   .home-profile a:has([data-effect='EMBER_GOLD']):hover {
     background: #153f65;
   }
+}
+
+.home-tiles {
+  counter-reset: game-type;
+}
+.home-tiles .design-tile {
+  counter-increment: game-type;
+  padding: 2.6rem 1.55rem 1.6rem;
+  background: linear-gradient(125deg, var(--tile-paper), color-mix(in srgb, var(--tile-paper) 75%, white));
+}
+.home-tiles .design-tile:first-child {
+  --tile-accent: #06477a;
+  --tile-paper: #bdd9ec;
+}
+.home-tiles .design-tile--lavender {
+  --tile-paper: #fff2d9;
+  --tile-accent: #ed593a;
+}
+.home-tiles .design-tile::before {
+  content: counter(game-type, decimal-leading-zero);
+  position: absolute;
+  inset: 0 auto auto 0;
+  background: var(--tile-accent);
+  color: #fff;
+  padding: 0.3rem 1.55rem 0.4rem 0.8rem;
+  border-radius: 0.45rem 0 0;
+  clip-path: polygon(0 0, 100% 0, 80% 93%, 0 100%);
+  font: 800 1.7rem/1 var(--app-display);
+}
+.home-tiles .tile-icon {
+  opacity: 0.08;
+}
+.home-tiles .tile-title {
+  font-size: clamp(2.15rem, 5vw, 4.8rem);
+  transform: rotate(-3deg);
+}
+.home-tiles .tile-caption {
+  font: 800 clamp(1.05rem, 1.5vw, 1.4rem)/1.1 var(--app-display);
+  text-transform: uppercase;
+  background: #e6950c;
+  padding: 0.65rem 1.35rem 0.65rem 0.85rem;
+  margin-left: -1.55rem;
+  max-width: calc(100% + 1.55rem);
+  transform: skewY(-3deg);
+  clip-path: polygon(0 0, 100% 0, 95% 100%, 0 100%);
 }
