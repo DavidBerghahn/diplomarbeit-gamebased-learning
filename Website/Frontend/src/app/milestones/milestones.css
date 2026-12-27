@@ -31,7 +31,7 @@
 .equipped-effect h2 {
   margin: 0.3rem 0 0.55rem;
   color: #fff;
-  font: 800 2rem/1.1 var(--app-display);
+  font: 400 2rem/1.1 var(--app-display);
 }
 
 .next-milestone {
@@ -45,7 +45,7 @@
 
 .next-milestone h2 {
   margin: 0.25rem 0 0.6rem;
-  font: 800 1.5rem/1 var(--app-display);
+  font: 400 1.5rem/1 var(--app-display);
 }
 
 .milestone-group + .milestone-group {
@@ -54,7 +54,7 @@
 
 .milestone-group h2 {
   margin: 0 0 0.55rem;
-  font: 800 1.65rem/1.1 var(--app-display);
+  font: 400 1.65rem/1.1 var(--app-display);
 }
 
 .milestone-grid {

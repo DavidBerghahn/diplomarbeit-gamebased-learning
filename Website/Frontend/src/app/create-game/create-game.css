@@ -154,6 +154,7 @@
 }
 h1 {
   font-family: var(--app-display);
+  font-weight: 400;
   font-size: clamp(2rem, 5vw, 3.6rem);
   margin: 0.5rem 0;
 }

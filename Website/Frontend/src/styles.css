@@ -1,7 +1,7 @@
 @font-face {
-  font-family: 'Barlow Condensed';
-  src: url('./assets/fonts/Barlow_Condensed/BarlowCondensed-ExtraBold.ttf') format('truetype');
-  font-weight: 800;
+  font-family: 'Bungee';
+  src: url('./assets/fonts/Bungee/Bungee-Regular.ttf') format('truetype');
+  font-weight: 400;
   font-display: swap;
 }
 @font-face {
@@ -31,7 +31,7 @@
   --page-width: 82rem;
   --panel-padding: clamp(0.9rem, 2vw, 1.4rem);
   --app-radius: 0.45rem;
-  --app-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --app-display: 'Bungee', 'Arial Narrow', sans-serif;
   --app-body: 'LT Superior', system-ui, sans-serif;
   --team-sse: #095188;
   --team-medt: #42a5ec;
@@ -68,8 +68,8 @@ body {
 }
 .app-content .design-page h1 {
   font-family: var(--app-display);
-  font-weight: 800;
-  font-size: clamp(2.35rem, 5vw, 4.4rem);
+  font-weight: 400;
+  font-size: clamp(1.7rem, 4.2vw, 3.8rem);
   line-height: 1;
   margin: 0;
   overflow-wrap: anywhere;
@@ -262,7 +262,7 @@ body {
   --tile-paper: #fff3dc;
 }
 .tile-title {
-  font: 800 clamp(1.7rem, 4vw, 3.6rem)/0.98 var(--app-display);
+  font: 400 clamp(1.45rem, 3vw, 2.45rem)/0.98 var(--app-display);
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
@@ -295,7 +295,7 @@ body {
 }
 .app-content .design-page .brain-round-bar .brain-brand {
   color: #fff;
-  font-size: clamp(1.7rem, 3.9vw, 3.25rem);
+  font-size: clamp(1.3rem, 2.6vw, 2.1rem);
 }
 .app-content .design-page .brain-brand::after {
   width: 3rem;
@@ -307,7 +307,7 @@ body {
   line-height: 1.25;
 }
 .brain-round-meta strong {
-  font: 800 clamp(1.05rem, 2.4vw, 1.65rem)/1 var(--app-display);
+  font: 400 clamp(1.05rem, 2.4vw, 1.65rem)/1 var(--app-display);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -325,7 +325,7 @@ body {
   text-transform: uppercase;
 }
 .brain-round-counter strong {
-  font: 800 clamp(1.7rem, 3.7vw, 3.05rem)/0.9 var(--app-display);
+  font: 400 clamp(1.25rem, 2.3vw, 1.9rem)/0.9 var(--app-display);
   font-variant-numeric: tabular-nums;
 }
 .app-content .design-page .brain-play-grid {
@@ -385,7 +385,7 @@ body {
 }
 .app-content .design-page .brain-card .brain-card-number {
   color: inherit;
-  font: 800 clamp(1.65rem, 3vw, 2.5rem)/0.9 var(--app-display);
+  font: 400 clamp(1.25rem, 2.1vw, 1.65rem)/1 var(--app-display);
   opacity: 1;
 }
 .brain-card-text {
@@ -448,7 +448,7 @@ body {
   border-radius: 0.25rem;
   background: #dfe7ef;
   color: var(--app-navy);
-  font: 800 1.45rem/1 var(--app-display);
+  font: 400 1.1rem/1 var(--app-display);
   text-transform: uppercase;
 }
 .app-content .design-page .brain-scoreboard .score-row.current em {
@@ -470,7 +470,7 @@ body {
   opacity: 1;
 }
 .app-content .design-page .brain-scoreboard .score-points {
-  font: 800 1.65rem/1 var(--app-display);
+  font: 400 1.4rem/1 var(--app-display);
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 950px) {
@@ -510,7 +510,7 @@ body {
   gap: 0.15rem;
 }
 .app-content .design-page.brain-live-page .brain-match-heading h1 {
-  font-size: clamp(1.5rem, 2.7vw, 2.15rem);
+  font-size: clamp(1.25rem, 2.3vw, 1.8rem);
   line-height: 1;
   color: white;
 }
@@ -573,7 +573,7 @@ body {
   line-height: 1.15;
 }
 .active-team > strong {
-  font: 800 clamp(1.6rem, 3vw, 2.4rem)/1 var(--app-display);
+  font: 400 clamp(1.25rem, 2.4vw, 1.9rem)/1 var(--app-display);
   text-transform: uppercase;
 }
 .active-leader > strong {
@@ -594,7 +594,7 @@ body {
   text-align: center;
 }
 .active-clock strong {
-  font: 800 clamp(1.6rem, 3vw, 2.2rem)/1 var(--app-display);
+  font: 400 clamp(1.35rem, 2.1vw, 1.8rem)/1 var(--app-display);
   font-variant-numeric: tabular-nums;
 }
 .active-clock progress {
@@ -604,7 +604,7 @@ body {
 }
 .app-content .design-page.brain-live-page .brain-play-grid .brain-board h2 {
   margin: 0 0 0.65rem;
-  font-size: clamp(1.15rem, 2.15vw, 1.8rem);
+  font-size: clamp(1rem, 1.55vw, 1.35rem);
   line-height: 1.18;
 }
 .app-content .design-page.brain-live-page .answer-feedback {
@@ -691,7 +691,7 @@ body {
 .app-content .design-page.brain-live-page .brain-scoreboard .brain-score-title {
   margin: 0 0 0.45rem;
   padding: 0.4rem 0.55rem;
-  font-size: 1.4rem;
+  font-size: 1.1rem;
 }
 .app-content .design-page.brain-live-page .score-list {
   gap: 0.4rem;
@@ -829,7 +829,7 @@ body {
 
 .app-content .design-page.solo-page.brain-live-page .brain-board .panel-heading h2 {
   margin: 0;
-  font-size: clamp(1.15rem, 1.8vw, 1.6rem);
+  font-size: clamp(1rem, 1.55vw, 1.35rem);
 }
 
 /* Shared game typography and score panels */
@@ -856,7 +856,7 @@ body {
 }
 .app-content .design-page .brain-play-grid .brain-board h2 {
   font-family: var(--app-display);
-  font-weight: 800;
+  font-weight: 400;
   letter-spacing: 0;
 }
 .app-content .design-page .brain-cards .brain-card {
@@ -931,7 +931,7 @@ body {
 }
 .app-content .design-page .brain-scoreboard .score-points {
   color: #0b1824;
-  font: 800 2rem/1 var(--app-display);
+  font: 400 1.55rem/1 var(--app-display);
   padding-left: 0.55rem;
   border-left: 1px solid #c9cdd0;
 }
@@ -940,7 +940,7 @@ body {
 }
 .team-turn-badge {
   background: #126fc1;
-  font: 800 0.8rem/1 var(--app-display);
+  font: 400 0.8rem/1 var(--app-display);
   text-transform: uppercase;
   padding: 0.2rem 0.45rem;
   clip-path: polygon(9% 0, 100% 0, 100% 100%, 0 100%);

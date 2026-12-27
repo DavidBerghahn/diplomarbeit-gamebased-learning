@@ -17,6 +17,7 @@ p {
 }
 h1 {
   font-family: var(--app-display);
+  font-weight: 400;
 }
 h2 {
   font-size: 1.1rem;

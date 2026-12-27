@@ -18,7 +18,7 @@
 }
 .footer-title {
   color: white;
-  font: 800 1.25rem/1 var(--app-display);
+  font: 400 1rem/1 var(--app-display);
 }
 @media (max-width: 760px) {
   .site-footer {

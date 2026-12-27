@@ -23,7 +23,8 @@
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  font: 800 1.75rem/1.1 var(--app-display);
+  font: 400 clamp(1rem, 3.8vw, 1.45rem)/1.15 var(--app-display);
+  overflow-wrap: anywhere;
   text-transform: uppercase;
   margin: 0 0 0.75rem;
 }

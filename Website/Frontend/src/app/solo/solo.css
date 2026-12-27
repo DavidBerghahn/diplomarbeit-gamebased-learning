@@ -274,7 +274,7 @@ button:hover,
   font-weight: 700;
 }
 .solo-score strong {
-  font: 800 1.8rem/1 var(--app-display);
+  font: 400 1.8rem/1 var(--app-display);
 }
 .stats-grid {
   margin: 0.65rem auto;

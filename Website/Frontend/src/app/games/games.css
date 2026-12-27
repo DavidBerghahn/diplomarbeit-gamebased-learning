@@ -294,7 +294,7 @@ h2 {
   padding: 0.4rem 1.65rem 0.45rem 0.7rem;
   border-radius: 0.45rem 0 0;
   clip-path: polygon(0 0, 100% 0, 90% 95%, 0 100%);
-  font: 800 1rem/1.1 var(--app-display);
+  font: 400 1rem/1.1 var(--app-display);
   text-transform: uppercase;
 }
 .game-card .game-format::before {
@@ -306,14 +306,14 @@ h2 {
 .game-card .tile-title {
   margin: 0.4rem 0;
   transform: rotate(-2.5deg);
-  font-size: clamp(1.85rem, 2.75vw, 3rem);
+  font-size: clamp(1.4rem, 2vw, 2.1rem);
 }
 .games-list .game-card.design-tile p {
   margin-left: -1.15rem;
   padding: 0.65rem 1.3rem 0.65rem 1.15rem;
   background: var(--tile-accent);
   color: #fff;
-  font: 800 1.1rem/1.15 var(--app-display);
+  font: 400 1.1rem/1.15 var(--app-display);
   text-transform: uppercase;
   transform: skewY(-3deg);
   clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%);

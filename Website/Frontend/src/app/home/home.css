@@ -132,7 +132,7 @@ button {
 }
 .join-intro h2 {
   margin: 0;
-  font: 800 clamp(1.45rem, 2.5vw, 2rem)/1 var(--app-display);
+  font: 400 1.45rem/1 var(--app-display);
   text-transform: uppercase;
   color: var(--app-ink);
 }
@@ -165,7 +165,7 @@ button {
   border-radius: 0.35rem;
   background: white;
   color: #667886;
-  font: 800 1.6rem/1 var(--app-display);
+  font: 400 1.6rem/1 var(--app-display);
   font-variant-numeric: tabular-nums;
 }
 .pin-slot.filled {
@@ -245,7 +245,7 @@ app-footer {
   border-radius: 50%;
   background: var(--app-gold);
   color: var(--app-navy);
-  font: 800 1.65rem/1 var(--app-display);
+  font: 400 1.65rem/1 var(--app-display);
   box-shadow: 0 0.25rem 0.8rem rgb(9 46 82 / 22%);
 }
 .home-info-button:hover {
@@ -281,7 +281,7 @@ app-footer {
 }
 .home-info-header h2 {
   margin: 0;
-  font: 800 1.8rem/1 var(--app-display);
+  font: 400 1.8rem/1 var(--app-display);
 }
 .home-info-close {
   display: grid;
@@ -341,7 +341,7 @@ app-footer {
 }
 .info-game-title h3 {
   margin: 0;
-  font: 800 1.65rem/1.05 var(--app-display);
+  font: 400 1.65rem/1.05 var(--app-display);
 }
 .info-game-title p {
   margin: 0.25rem 0 0;
@@ -431,17 +431,17 @@ app-footer {
   padding: 0.3rem 1.55rem 0.4rem 0.8rem;
   border-radius: 0.45rem 0 0;
   clip-path: polygon(0 0, 100% 0, 80% 93%, 0 100%);
-  font: 800 1.7rem/1 var(--app-display);
+  font: 400 1.7rem/1 var(--app-display);
 }
 .home-tiles .tile-icon {
   opacity: 0.08;
 }
 .home-tiles .tile-title {
-  font-size: clamp(2.15rem, 5vw, 4.8rem);
+  font-size: clamp(1.75rem, 4.1vw, 3.6rem);
   transform: rotate(-3deg);
 }
 .home-tiles .tile-caption {
-  font: 800 clamp(1.05rem, 1.5vw, 1.4rem)/1.1 var(--app-display);
+  font: 400 1.04rem/1.1 var(--app-display);
   text-transform: uppercase;
   background: #e6950c;
   padding: 0.65rem 1.35rem 0.65rem 0.85rem;

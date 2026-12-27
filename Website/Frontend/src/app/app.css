@@ -19,9 +19,9 @@
 }
 .app-brand {
   display: inline-block;
-  max-width: 10rem;
+  max-width: 100%;
   margin: 0 0.45rem 2rem;
-  font: 800 2rem/0.97 var(--app-display);
+  font: 400 2rem/0.97 var(--app-display);
 }
 .app-brand::after {
   content: '';
@@ -111,7 +111,7 @@
 }
 
 .app-brand {
-  font-size: 2.1rem;
+  font-size: 1.35rem;
   letter-spacing: -0.02em;
 }
 .app-brand::after {
